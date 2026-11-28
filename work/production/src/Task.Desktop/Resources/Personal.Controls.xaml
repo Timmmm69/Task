@@ -42,11 +42,11 @@
                 <ControlTemplate TargetType="TabItem">
                     <Border x:Name="Chrome" BorderThickness="0,0,0,2" BorderBrush="Transparent"
                             Padding="{TemplateBinding Padding}" Background="White">
-                        <ContentPresenter ContentSource="Header"/>
+                        <ContentPresenter x:Name="HeaderContent" ContentSource="Header"/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter Property="FontWeight" Value="Bold"/>
+                            <Setter TargetName="HeaderContent" Property="TextElement.FontWeight" Value="Bold"/>
                             <Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource Personal.Airbnb.Ink}"/>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocusWithin" Value="True">
