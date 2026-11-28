@@ -25,7 +25,6 @@
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
   <StackPanel Grid.Row="1">
-   <Label Content="Поиск в личном пространстве" Target="{Binding ElementName=QueryInput}" FontWeight="Bold" Padding="0,0,0,8"/>
    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
     <Grid><TextBox x:Name="QueryInput" Text="{Binding Query,UpdateSourceTrigger=PropertyChanged}" MinHeight="48" AutomationProperties.Name="Поиск в личном пространстве" AutomationProperties.AutomationId="PersonalSearchInput" ToolTip="От 2 до 200 символов · Enter — найти · Ctrl+F — к запросу"/>
      <TextBlock TextTrimming="CharacterEllipsis" Text="Название или фрагмент текста…" Margin="16,0" VerticalAlignment="Center" Foreground="{StaticResource Personal.Airbnb.Secondary}" IsHitTestVisible="False"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Query}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger><DataTrigger Binding="{Binding IsKeyboardFocusWithin, ElementName=QueryInput}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>

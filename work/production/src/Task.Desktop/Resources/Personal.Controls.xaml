@@ -52,9 +52,9 @@
                         <Trigger Property="IsKeyboardFocusWithin" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{StaticResource Personal.Airbnb.Soft}"/>
                         </Trigger>
-                        <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Value="Collapsed">
+                        <Trigger Property="Tag" Value="{x:Static Visibility.Collapsed}">
                             <Setter TargetName="Chrome" Property="Visibility" Value="Collapsed"/>
-                        </DataTrigger>
+                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
