@@ -25,7 +25,10 @@
    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
     <Grid><TextBox Style="{StaticResource Personal.Airbnb.Input}" x:Name="CaptureInput" Text="{Binding CaptureText,UpdateSourceTrigger=PropertyChanged}" MaxLength="500" Height="48" MinHeight="48" VerticalContentAlignment="Center"
      state:FormKeyboard.Capture="{Binding CaptureCommand}" AutomationProperties.AutomationId="PersonalCaptureText" AutomationProperties.Name="Быстрая запись" AutomationProperties.HelpText="Не более 500 символов. Enter — записать"/>
-     <TextBlock Text="Записать мысль или задачу…" Margin="16,0" VerticalAlignment="Center" Foreground="#717171" IsHitTestVisible="False"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding CaptureText}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+     <TextBlock Text="Записать мысль или задачу…" Margin="16,0" VerticalAlignment="Center" Foreground="#717171" IsHitTestVisible="False"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><MultiDataTrigger><MultiDataTrigger.Conditions>
+       <Condition Binding="{Binding CaptureText}" Value=""/>
+       <Condition Binding="{Binding IsKeyboardFocusWithin,ElementName=CaptureInput}" Value="False"/>
+      </MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Visible"/></MultiDataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
     </Grid>
     <Button Grid.Column="1" Content="Записать" Command="{Binding CaptureCommand}" MinHeight="48" Margin="12,0,0,0" Padding="24,10" Background="{StaticResource Personal.Airbnb.Accent}" Foreground="White" AutomationProperties.AutomationId="PersonalCapture"/>
    </Grid>

@@ -11,7 +11,15 @@
    <StackPanel Margin="0,0,12,8"><TextBlock Text="Сортировка" Style="{StaticResource Personal.Airbnb.Muted}"/><ComboBox Width="236" ItemsSource="{Binding ProjectSortOrders}" SelectedIndex="{Binding ProjectSort}" Margin="0,4,0,0" AutomationProperties.Name="Сортировка проектов"/></StackPanel>
    <Button Content="Сбросить" Click="OnReset" IsEnabled="{Binding HasProjectFilters}" VerticalAlignment="Bottom" Margin="0,0,0,8"/>
   </WrapPanel>
-  <ScrollViewer Grid.Row="2" x:Name="BodyScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><Grid x:Name="BrowserGrid"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition x:Name="DetailsColumn" Width="1.3*"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition x:Name="DetailsRow" Height="0"/></Grid.RowDefinitions>
+  <ScrollViewer Grid.Row="2" x:Name="BodyScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><Grid x:Name="BrowserGrid">
+   <Grid.Style><Style TargetType="Grid"><Style.Triggers><MultiDataTrigger>
+    <MultiDataTrigger.Conditions>
+     <Condition Binding="{Binding HasProjectSelection}" Value="False"/>
+     <Condition Binding="{Binding IsProjectEditing}" Value="False"/>
+    </MultiDataTrigger.Conditions>
+    <Setter Property="MaxHeight" Value="{Binding ActualHeight,ElementName=BodyScroll}"/>
+   </MultiDataTrigger></Style.Triggers></Style></Grid.Style>
+   <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition x:Name="DetailsColumn" Width="1.3*"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition x:Name="DetailsRow" Height="0"/></Grid.RowDefinitions>
    <Grid x:Name="ListRegion" Margin="0,0,20,0"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <Border Background="{StaticResource Personal.Airbnb.Soft}" CornerRadius="8" Padding="14,9" Margin="0,0,0,4"><TextBlock Text="Проект · статус · даты" FontWeight="Bold"/></Border>
     <ListBox x:Name="ProjectList" Grid.Row="1" ItemsSource="{Binding VisibleProjects}" SelectedItem="{Binding SelectedProject}" IsEnabled="{Binding CanSelectProject}" Background="White" BorderThickness="0" HorizontalContentAlignment="Stretch" ItemContainerStyle="{StaticResource Personal.Airbnb.BrowserRow}" ScrollViewer.CanContentScroll="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Личные проекты" AutomationProperties.AutomationId="PersonalProjectsList">

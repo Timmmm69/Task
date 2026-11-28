@@ -54,6 +54,18 @@ public sealed class CalendarAttendeeEditorTests
         Assert.Equal(source.StartAtUtc, command.StartAtUtc);
         Assert.Equal(source.EndAtUtc, command.EndAtUtc);
         Assert.Equal("Europe/Minsk", command.TimeZoneId);
+        Assert.Equal("UTC+03:00", editor.TimeZoneText);
+        Assert.Contains(editor.TimeZoneText, editor.VersionText);
+    }
+
+    [Fact]
+    public void NewEvent_DisplayOffsetFollowsEventDateAcrossDaylightSavingTime()
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("Eastern Standard Time");
+        using var editor = new CalendarEventEditorViewModel(null, zone) { Date = new DateTime(2026, 1, 15) };
+        Assert.Equal("UTC-05:00", editor.VersionText);
+        editor.Date = new DateTime(2026, 7, 15);
+        Assert.Equal("UTC-04:00", editor.VersionText);
     }
 
     [Fact]

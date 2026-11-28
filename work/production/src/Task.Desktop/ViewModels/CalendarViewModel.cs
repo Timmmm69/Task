@@ -283,14 +283,39 @@ public sealed partial class CalendarEventEditorViewModel : ViewModelBase
     }
     public bool IsNew => Source is null;
     public string EditorTitle => IsNew ? "Новое событие" : "Редактор события";
-    public string VersionText => IsNew ? $"Новое событие · {_eventTimeZone.Id}" : $"Версия {Source!.Version} · {_eventTimeZone.Id}";
-    public string TimeZoneText => _eventTimeZone.Id;
+    public string VersionText => IsNew ? TimeZoneText : $"Версия {Source!.Version} · {TimeZoneText}";
+    public string TimeZoneText
+    {
+        get
+        {
+            var day = DateOnly.FromDateTime(Date ?? TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, _eventTimeZone).Date);
+            var time = !IsAllDay && TimeOnly.TryParseExact(StartTime, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var start)
+                ? start : new TimeOnly(12, 0);
+            return CalendarViewModel.FormatUtcOffset(_eventTimeZone, day, time);
+        }
+    }
+    private void NotifyTimeZoneText()
+    {
+        OnPropertyChanged(nameof(TimeZoneText));
+        OnPropertyChanged(nameof(VersionText));
+    }
     public string Title { get => _title; set { if (SetProperty(ref _title, value)) ValidationMessage = null; } }
     public string? Description { get => _description; set => SetProperty(ref _description, value); }
-    public DateTime? Date { get => _date; set { var previous = _date; if (SetProperty(ref _date, value)) { if (value.HasValue) EndDate = previous.HasValue && EndDate.HasValue ? value.Value.AddDays((EndDate.Value.Date - previous.Value.Date).Days) : value; ValidationMessage = null; } } }
+    public DateTime? Date
+    {
+        get => _date;
+        set
+        {
+            var previous = _date;
+            if (!SetProperty(ref _date, value)) return;
+            if (value.HasValue) EndDate = previous.HasValue && EndDate.HasValue ? value.Value.AddDays((EndDate.Value.Date - previous.Value.Date).Days) : value;
+            ValidationMessage = null;
+            NotifyTimeZoneText();
+        }
+    }
     public DateTime? EndDate { get => _endDate; set { if (SetProperty(ref _endDate, value)) ValidationMessage = null; } }
-    public bool IsAllDay { get => _isAllDay; set { if (SetProperty(ref _isAllDay, value)) ValidationMessage = null; } }
-    public string StartTime { get => _startTime; set { if (SetProperty(ref _startTime, value)) ValidationMessage = null; } }
+    public bool IsAllDay { get => _isAllDay; set { if (SetProperty(ref _isAllDay, value)) { ValidationMessage = null; NotifyTimeZoneText(); } } }
+    public string StartTime { get => _startTime; set { if (SetProperty(ref _startTime, value)) { ValidationMessage = null; NotifyTimeZoneText(); } } }
     public string EndTime { get => _endTime; set { if (SetProperty(ref _endTime, value)) ValidationMessage = null; } }
     public string? ValidationMessage { get => _validationMessage; set => SetProperty(ref _validationMessage, value); }
     public string ProjectId { get => _projectId; set { if (SetProperty(ref _projectId, value)) ValidationMessage = null; } }
@@ -564,13 +589,12 @@ public sealed partial class CalendarViewModel : ViewModelBase, IDisposable
         }
     }
 
-    public string SelectedDateUtcOffsetText
+    public string SelectedDateUtcOffsetText => FormatUtcOffset(_timeZone, _selectedDate, new TimeOnly(12, 0));
+
+    internal static string FormatUtcOffset(TimeZoneInfo zone, DateOnly date, TimeOnly time)
     {
-        get
-        {
-            var offset = _timeZone.GetUtcOffset(_selectedDate.ToDateTime(new TimeOnly(12, 0)));
-            return $"UTC{(offset < TimeSpan.Zero ? "-" : "+")}{offset.Duration():hh\\:mm}";
-        }
+        var offset = zone.GetUtcOffset(date.ToDateTime(time));
+        return $"UTC{(offset < TimeSpan.Zero ? "-" : "+")}{offset.Duration():hh\\:mm}";
     }
 
     public CalendarScreenState State { get => _state; private set { if (SetProperty(ref _state, value)) { OnPropertyChanged(nameof(IsBusy)); OnPropertyChanged(nameof(IsSaving)); OnPropertyChanged(nameof(ShowMessage)); OnPropertyChanged(nameof(ShowInitialLoading)); OnPropertyChanged(nameof(ShowEmptyState)); OnPropertyChanged(nameof(ShowStateBanner)); OnPropertyChanged(nameof(StateTitle)); OnPropertyChanged(nameof(StateDescription)); RaiseCommands(); } } }

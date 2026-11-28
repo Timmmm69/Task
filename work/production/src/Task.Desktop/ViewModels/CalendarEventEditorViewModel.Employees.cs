@@ -22,9 +22,9 @@ public sealed partial class CalendarEventEditorViewModel : IDisposable
     public bool CanEditAttendees => !_peopleDisposed && _canEditAttendees && !IsSaving;
     public string AttendeeEntryHint => Attendees.Count(a => a.IsUser == IsUserAttendee) >= 500
         ? "Достигнут лимит: 500 участников этого типа. Удалите участника перед добавлением нового."
-        : !IsUserAttendee ? "Укажите UUID контакта."
+        : !IsUserAttendee ? "Введите идентификатор контакта."
         : UsesEmployeePicker ? "Найдите сотрудника, подтвердите выбор и нажмите «Добавить»."
-        : "Без User.Read каталог недоступен. Сохранён ввод UUID учётной записи.";
+        : "Список сотрудников недоступен. Введите идентификатор учётной записи сотрудника.";
     public AsyncTask PeopleOperation { get; private set; } = AsyncTask.CompletedTask;
     private Guid? AttendeeAccountId => ShowEmployeePicker ? AttendeePicker?.SelectedUserAccountId
         : Guid.TryParse(AttendeeId, out var id) && id != Guid.Empty ? id : null;
@@ -122,7 +122,7 @@ public sealed partial class CalendarEventEditorViewModel : IDisposable
         {
             foreach (var row in Attendees.Where(a => a.IsUser && _newEmployees.Contains(a.Id)).ToArray())
             {
-                if (_directoryForbidden) { ValidationMessage = "Не удалось проверить новых сотрудников (User.Read). Удалите их или восстановите доступ."; return false; }
+                if (_directoryForbidden) { ValidationMessage = "Не удалось проверить новых сотрудников. Удалите их из списка участников или восстановите доступ к справочнику."; return false; }
                 var result = await _directory!.GetUserAsync(row.Id, request.Token);
                 if (_peopleDisposed || generation != _peopleGeneration || request.IsCancellationRequested) return false;
                 if (result is DesktopWorkResult<DesktopAdminUser>.Succeeded found && found.Value.Id == row.Id && found.Value.AccountStatus == "active") continue;

@@ -9,6 +9,7 @@ namespace Task.Desktop.Personal;
 
 public sealed record PersonalTaskItem(DesktopTaskDto Source)
 {
+    public bool HasDescription => !string.IsNullOrWhiteSpace(Source.Card?.Description);
     public string CompactDurationText => Source.Card?.PlannedDurationMinutes is { } minutes ? $" · {minutes} мин" : "";
     // WPF automation must never expose the compatibility DTO's technical actor.
     public override string ToString() => Title;

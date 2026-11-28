@@ -35,8 +35,12 @@ public sealed partial class PersonalWorkspaceViewModel
     public bool CatalogLoadFailed => IsCatalog && !Hub.IsLoading && (Hub.IsFeedbackError || !Hub.CatalogSnapshotCurrent);
     public bool ShowCatalogEmpty => !Hub.IsLoading && !CatalogLoadFailed && VisibleCatalogRows.Count == 0;
     public string CatalogEmptyTitle => _catalogRows.Count == 0 ? "Каталог пока пуст" : CatalogQuery.Length > 0 || CatalogTypeFilter != "Все типы" ? "Ничего не найдено" : "В этой папке пусто";
-    public string CatalogEmptyHint => _catalogRows.Count == 0 ? "Добавьте ссылку на файл или создайте виртуальную папку." : "Измените поиск, сбросьте фильтры или перейдите в другую папку.";
+    public string CatalogEmptyHint => _catalogRows.Count == 0 ? "Добавьте ссылку на файл или создайте виртуальную папку." : ShowCatalogFilterReset ? "Измените поиск или сбросьте фильтры." : "Добавьте запись или перейдите в другую папку.";
     public string CatalogLocation => _catalogFolderId is { } id ? _catalogRows.FirstOrDefault(r => r.Id == id)?.Location ?? "Каталог" : "Каталог";
+    public bool HasCatalogFilters => CatalogQuery.Length > 0 || CatalogTypeFilter != CatalogTypeFilters[0]
+        || CatalogSort != CatalogSortOrders[0] || CatalogEverywhere;
+    public bool ShowCatalogFilterReset => ShowCatalogEmpty && (CatalogQuery.Trim().Length > 0 || CatalogTypeFilter != CatalogTypeFilters[0])
+        && _catalogRows.Any(row => row.Source.ParentId == _catalogFolderId);
     public bool CanGoCatalogUp => _catalogFolderId is not null;
     public PersonalCatalogRow? CatalogSelection
     {
@@ -162,7 +166,7 @@ public sealed partial class PersonalWorkspaceViewModel
         _replacingCatalogRows = true;
         try { OnPropertyChanged(nameof(VisibleCatalogRows)); OnPropertyChanged(nameof(CatalogSelection)); }
         finally { _replacingCatalogRows = false; }
-        foreach (var name in new[] { nameof(CatalogCountText), nameof(ShowCatalogEmpty), nameof(CatalogEmptyTitle), nameof(CatalogEmptyHint), nameof(CatalogLocation), nameof(CanGoCatalogUp) }) OnPropertyChanged(name);
+        foreach (var name in new[] { nameof(CatalogCountText), nameof(ShowCatalogEmpty), nameof(CatalogEmptyTitle), nameof(CatalogEmptyHint), nameof(CatalogLocation), nameof(CanGoCatalogUp), nameof(HasCatalogFilters), nameof(ShowCatalogFilterReset) }) OnPropertyChanged(name);
     }
     public void ResetCatalogFilters()
     {

@@ -16,7 +16,7 @@
    <StackPanel Margin="0,0,12,8"><TextBlock Text="Поиск по названию" Style="{StaticResource Personal.Airbnb.Muted}"/><TextBox x:Name="CatalogSearch" Width="230" Text="{Binding CatalogQuery,UpdateSourceTrigger=PropertyChanged,Delay=150}" Margin="0,4,0,0" AutomationProperties.Name="Поиск в каталоге по названию"/></StackPanel>
    <StackPanel Margin="0,0,12,8"><TextBlock Text="Тип записи" Style="{StaticResource Personal.Airbnb.Muted}"/><ComboBox Width="174" ItemsSource="{Binding CatalogTypeFilters}" SelectedItem="{Binding CatalogTypeFilter}" Margin="0,4,0,0" AutomationProperties.Name="Тип записи в каталоге"/></StackPanel>
    <StackPanel Margin="0,0,12,8"><TextBlock Text="Сортировка" Style="{StaticResource Personal.Airbnb.Muted}"/><ComboBox Width="190" ItemsSource="{Binding CatalogSortOrders}" SelectedItem="{Binding CatalogSort}" Margin="0,4,0,0" AutomationProperties.Name="Сортировка каталога"/></StackPanel>
-   <Button Content="Сбросить" Click="OnReset" VerticalAlignment="Bottom" Margin="0,0,12,8"/>
+   <Button Content="Сбросить" Click="OnReset" IsEnabled="{Binding HasCatalogFilters}" VerticalAlignment="Bottom" Margin="0,0,12,8"/>
    <CheckBox Content="Во всём каталоге" IsChecked="{Binding CatalogEverywhere}" VerticalAlignment="Bottom" Margin="0,0,0,18"/>
   </WrapPanel>
   <ScrollViewer x:Name="BodyScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -24,7 +24,7 @@
     <Grid x:Name="ListRegion" Margin="0,0,20,0"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
      <StackPanel Margin="0,0,0,10">
       <WrapPanel><Button Content="Каталог" Click="OnRoot" Padding="12,6" Margin="0,0,8,4"/><Button Content="↑ Выше" Click="OnUp" IsEnabled="{Binding CanGoCatalogUp}" Padding="12,6" Margin="0,0,0,4"/></WrapPanel>
-      <TextBlock Text="{Binding CatalogLocation}" ToolTip="{Binding CatalogLocation}" TextTrimming="CharacterEllipsis" Margin="2,4,0,6"/>
+      <TextBlock Text="{Binding CatalogLocation}" Visibility="{Binding CanGoCatalogUp,Converter={StaticResource Task.BooleanToVisibilityConverter}}" ToolTip="{Binding CatalogLocation}" TextTrimming="CharacterEllipsis" Margin="2,4,0,6"/>
       <TextBlock Text="{Binding CatalogCountText}" Style="{StaticResource Personal.Airbnb.Muted}" FontSize="12" AutomationProperties.LiveSetting="Polite"/>
      </StackPanel>
      <Border Grid.Row="1" Background="{StaticResource Personal.Airbnb.Soft}" CornerRadius="8" Padding="14,9" Margin="0,0,0,4"><TextBlock Text="Название · тип · путь" FontWeight="SemiBold"/></Border>
@@ -36,7 +36,7 @@
        <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding PathLabel}" FontSize="12" Foreground="{StaticResource Personal.Airbnb.Secondary}" TextTrimming="CharacterEllipsis" ToolTip="{Binding PathLabel}" Margin="0,6,0,0"/>
       </Grid></DataTemplate></ListBox.ItemTemplate>
      </ListBox>
-     <Border Grid.Row="2" Background="White" Visibility="{Binding ShowCatalogEmpty,Converter={StaticResource Task.BooleanToVisibilityConverter}}"><StackPanel VerticalAlignment="Center" Margin="20"><TextBlock Text="{Binding CatalogEmptyTitle}" Style="{StaticResource Personal.Airbnb.Heading}" FontSize="18"/><TextBlock Text="{Binding CatalogEmptyHint}" Style="{StaticResource Personal.Airbnb.Muted}" Margin="0,8,0,16"/><Button Content="Сбросить фильтры" Click="OnReset" HorizontalAlignment="Left"/></StackPanel></Border>
+     <Border Grid.Row="2" Background="White" Visibility="{Binding ShowCatalogEmpty,Converter={StaticResource Task.BooleanToVisibilityConverter}}"><StackPanel VerticalAlignment="Center" Margin="20"><TextBlock Text="{Binding CatalogEmptyTitle}" Style="{StaticResource Personal.Airbnb.Heading}" FontSize="18"/><TextBlock Text="{Binding CatalogEmptyHint}" Style="{StaticResource Personal.Airbnb.Muted}" Margin="0,8,0,16"/><Button Content="Сбросить фильтры" Click="OnReset" Visibility="{Binding ShowCatalogFilterReset,Converter={StaticResource Task.BooleanToVisibilityConverter}}" HorizontalAlignment="Left"/></StackPanel></Border>
      <Border Grid.Row="2" Background="White" Visibility="{Binding Hub.IsLoading,Converter={StaticResource Task.BooleanToVisibilityConverter}}"><StackPanel VerticalAlignment="Center"><ProgressBar IsIndeterminate="True" Width="160"/><TextBlock Text="Загружаем каталог…" HorizontalAlignment="Center" Margin="0,12,0,0"/></StackPanel></Border>
      <Border Grid.Row="2" Background="White" Visibility="{Binding CatalogLoadFailed,Converter={StaticResource Task.BooleanToVisibilityConverter}}"><StackPanel VerticalAlignment="Center" Margin="20"><TextBlock Text="Не удалось обновить каталог" FontSize="18" FontWeight="Bold" TextWrapping="Wrap"/><TextBlock Text="{Binding Hub.Message}" Style="{StaticResource Personal.Airbnb.Muted}" Margin="0,8,0,16"/><Button Content="Повторить" Command="{Binding Hub.RefreshCommand}" HorizontalAlignment="Left"/></StackPanel></Border>
     </Grid>

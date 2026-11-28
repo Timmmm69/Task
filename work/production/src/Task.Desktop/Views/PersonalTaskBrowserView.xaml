@@ -37,9 +37,11 @@
  <TextBlock Text="{Binding SelectedProject}" Style="{StaticResource Personal.Airbnb.Muted}" Margin="0,8,0,0"/>
  <TextBlock Text="{Binding Selected.ScheduleText, StringFormat=Запланировать на: {0}}" Style="{StaticResource Personal.Airbnb.Muted}" Margin="0,4,0,0" TextWrapping="Wrap"/>
  <TextBlock Text="{Binding Selected.DeadlineText, StringFormat=Выполнить до: {0}}" Style="{StaticResource Personal.Airbnb.Muted}" Margin="0,4,0,0" TextWrapping="Wrap"/>
- <TextBlock Text="Описание и инструкция" FontWeight="SemiBold" Margin="0,12,0,4"/>
- <TextBlock Text="{Binding Selected.Source.Card.Description}" TextWrapping="Wrap" Margin="0,0,0,12"/>
- <WrapPanel><Button Content="Изменить" Command="{Binding EditCommand}" Margin="0,0,8,8"/><Button Content="Подзадача" Command="{Binding AddSubtaskCommand}" AutomationProperties.AutomationId="PersonalTasksBrowserAddSubtask" ToolTip="{Binding SubtaskActionHint}" Margin="0,0,0,8"/></WrapPanel>
+ <StackPanel Visibility="{Binding Selected.HasDescription,Converter={StaticResource Task.BooleanToVisibilityConverter}}" Margin="0,12,0,0">
+  <TextBlock Text="Описание и инструкция" FontWeight="SemiBold" Margin="0,0,0,4"/>
+  <TextBlock Text="{Binding Selected.Source.Card.Description}" TextWrapping="Wrap"/>
+ </StackPanel>
+ <WrapPanel Margin="0,12,0,0"><Button Content="Изменить" Command="{Binding EditCommand}" Margin="0,0,8,8"/><Button Content="Подзадача" Command="{Binding AddSubtaskCommand}" AutomationProperties.AutomationId="PersonalTasksBrowserAddSubtask" ToolTip="{Binding SubtaskActionHint}" Margin="0,0,0,8"/></WrapPanel>
  <Expander Header="Шаги чек-листа" Margin="0,8" IsExpanded="True"><views:TaskChecklistView Margin="0,8,0,0"/></Expander>
  <Expander Header="Файлы и папки" Margin="0,8" IsExpanded="True"><views:TaskDocumentsView DataContext="{Binding Documents}" Margin="0,8,0,0"/></Expander>
  <Expander Header="Изменить статус" Margin="0,8"><WrapPanel Margin="0,8,0,0"><Button Content="В работу" Command="{Binding TransitionCommand}" CommandParameter="{x:Static api:DesktopTaskStatus.InProgress}" Margin="0,0,8,8"/><Button Content="На проверку" Command="{Binding TransitionCommand}" CommandParameter="{x:Static api:DesktopTaskStatus.Review}" Margin="0,0,8,8"/><Button Content="Выполнить" Command="{Binding TransitionCommand}" CommandParameter="{x:Static api:DesktopTaskStatus.Completed}" Margin="0,0,8,8"/><Button Content="Отменить задачу" Command="{Binding TransitionCommand}" CommandParameter="{x:Static api:DesktopTaskStatus.Cancelled}"/></WrapPanel></Expander>

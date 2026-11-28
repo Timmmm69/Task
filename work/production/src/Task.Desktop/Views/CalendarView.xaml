@@ -1135,7 +1135,7 @@
                                                  Visibility="{Binding ShowAttendeeId, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                  Style="{StaticResource Calendar.Form.Text}"
                                                  AutomationProperties.AutomationId="CalendarAttendeeId"
-                                                 AutomationProperties.Name="UUID сотрудника или контакта" />
+                                                 AutomationProperties.Name="Идентификатор сотрудника или контакта" />
                                         <TextBlock Text="{Binding AttendeeEntryHint}" TextWrapping="Wrap" Margin="0,6,0,8"
                                                    Foreground="{DynamicResource Task.Brush.Text.Secondary}" />
                                         <Button Content="Добавить" Command="{Binding AddAttendeeCommand}"

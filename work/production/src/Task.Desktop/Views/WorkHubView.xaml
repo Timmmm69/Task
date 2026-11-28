@@ -5,17 +5,6 @@
             <ResourceDictionary Source="../Resources/CorporateCatalog.xaml" />
         </ResourceDictionary.MergedDictionaries>
         <converters:WindowWidthAtLeastConverter x:Key="Task.WindowWidthAtLeastConverter"/>
-        <Style x:Key="WorkHub.SectionChrome" TargetType="Border" BasedOn="{StaticResource Task.Surface.Base}">
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding IsCatalog}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
-                <DataTrigger Binding="{Binding IsSearch}" Value="True">
-                    <Setter Property="Visibility" Value="Collapsed"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding IsContacts}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
-                <DataTrigger Binding="{Binding IsLifecycle}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
-                <DataTrigger Binding="{Binding IsSettings}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
-            </Style.Triggers>
-        </Style>
         <Style x:Key="WorkHub.SectionFeedback" TargetType="Border" BasedOn="{StaticResource Task.State.Inline}">
             <Setter Property="Visibility" Value="{Binding HasFeedback, Converter={StaticResource Task.BooleanToVisibilityConverter}}"/>
             <Style.Triggers>
@@ -182,58 +171,6 @@
             </Grid>
         </Border>
 
-        <Border Style="{StaticResource WorkHub.SectionChrome}" Padding="20,16" BorderThickness="0,0,0,1" Grid.Row="0">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-                <StackPanel Margin="44,0,16,0">
-                    <TextBlock Text="{Binding AreaTitle}" FontSize="{DynamicResource Task.Font.Size.DetailTitle}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding AccessText}" Foreground="{DynamicResource Task.Brush.Text.Secondary}" Margin="0,4,0,0" TextWrapping="Wrap"/>
-                </StackPanel>
-                <WrapPanel VerticalAlignment="Top">
-                    <Button Content="Загрузить ещё" Command="{Binding LoadMoreCommand}" Margin="0,0,8,0" Visibility="{Binding HasMoreResults, Converter={StaticResource Task.BooleanToVisibilityConverter}}" Style="{StaticResource Task.Button.Secondary}" AutomationProperties.AutomationId="WorkHubLoadMoreButton"/>
-                    <Button Content="Обновить" Command="{Binding RefreshCommand}" Style="{StaticResource Task.Button.Secondary}" AutomationProperties.AutomationId="WorkHubRefreshButton"/>
-                    <WrapPanel.Style>
-                        <Style TargetType="WrapPanel">
-                            <Setter Property="Grid.Column" Value="1"/>
-                            <Setter Property="Margin" Value="16,4,0,0"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding ActualWidth, ElementName=WorkHubRoot, Converter={StaticResource Task.WindowWidthAtLeastConverter}, ConverterParameter=620}" Value="False">
-                                    <Setter Property="Grid.Column" Value="0"/>
-                                    <Setter Property="Grid.ColumnSpan" Value="2"/>
-                                    <Setter Property="Grid.Row" Value="1"/>
-                                    <Setter Property="Margin" Value="44,12,0,0"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </WrapPanel.Style>
-                </WrapPanel>
-                <Path Width="24" Height="24" Stretch="Uniform" Fill="{DynamicResource Task.Brush.Brand.Primary}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,6,0,0" IsHitTestVisible="False">
-                    <Path.Style>
-                        <Style TargetType="Path">
-                            <Setter Property="Data" Value="{StaticResource Task.Icon.Catalog}"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsContacts}" Value="True">
-                                    <Setter Property="Data" Value="{StaticResource Task.Icon.Contacts}"/>
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding IsNotifications}" Value="True">
-                                    <Setter Property="Data" Value="{StaticResource Task.Icon.Notifications}"/>
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding IsSettings}" Value="True">
-                                    <Setter Property="Data" Value="{StaticResource Task.Icon.Settings}"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Path.Style>
-                </Path>
-            </Grid>
-        </Border>
         <Border Grid.Row="1" Style="{StaticResource WorkHub.SectionFeedback}" Margin="0" AutomationProperties.Name="Сообщение раздела" AutomationProperties.AutomationId="WorkHubFeedback" AutomationProperties.LiveSetting="Polite" Padding="20,10">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -283,7 +220,7 @@
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
                             </Grid.RowDefinitions>
-                            <Border Padding="16,12" BorderThickness="0,0,0,1"
+                            <Border x:Name="CatalogListHeader" Padding="16,12" BorderThickness="0,0,0,1"
                                     BorderBrush="{DynamicResource Task.Brush.Border.Default}">
                                     <DockPanel>
                                         <Button x:Name="CatalogRootDropButton" DockPanel.Dock="Right" Content="В корень"
@@ -399,6 +336,7 @@
 
                     <Border Grid.Column="2" Style="{StaticResource Catalog.Card}" AutomationProperties.Name="Файл и расположения"
                             AutomationProperties.AutomationId="FilesInspectorRegion">
+                        <Grid>
                         <ScrollViewer x:Name="CatalogInspector" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Margin="16">
                                 <Border x:Name="CatalogCreationPanel" Style="{StaticResource Catalog.Card}" Visibility="Collapsed"
@@ -447,25 +385,6 @@
                                     </StackPanel>
                                 </Border>
 
-                                <StackPanel Margin="8,28" HorizontalAlignment="Center">
-                                    <StackPanel.Style>
-                                        <Style TargetType="StackPanel">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding SelectedCatalogItem}" Value="{x:Null}">
-                                                    <Setter Property="Visibility" Value="Visible" />
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding Visibility, ElementName=CatalogCreationPanel}" Value="Visible">
-                                                    <Setter Property="Visibility" Value="Collapsed" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </StackPanel.Style>
-                                    <Path Data="{StaticResource Task.Icon.Catalog}" Style="{StaticResource Task.Files.Icon}" Width="24" Height="24" />
-                                    <TextBlock Text="Выберите запись" Style="{StaticResource Catalog.Heading}" TextAlignment="Center" Margin="0,8,0,0" />
-                                    <TextBlock Text="Здесь откроются сведения и действия для файла или папки."
-                                               Style="{StaticResource Task.Files.Hint}" TextAlignment="Center" />
-                                </StackPanel>
                                 <StackPanel>
                                     <StackPanel.Style>
                                         <Style TargetType="StackPanel">
@@ -548,6 +467,29 @@
                                 </StackPanel>
                             </StackPanel>
                         </ScrollViewer>
+                        <DockPanel IsHitTestVisible="False">
+                            <Border DockPanel.Dock="Top" Height="{Binding ActualHeight,ElementName=CatalogListHeader}"/>
+                            <StackPanel Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedCatalogItem}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Visibility, ElementName=CatalogCreationPanel}" Value="Visible">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <Path Data="{StaticResource Task.Icon.Catalog}" Style="{StaticResource Task.Files.Icon}" Width="24" Height="24" />
+                                <TextBlock Text="Выберите запись" Style="{StaticResource Catalog.Heading}" TextAlignment="Center" Margin="0,8,0,0" />
+                                <TextBlock Text="Здесь откроются сведения и действия для файла или папки."
+                                           Style="{StaticResource Task.Files.Hint}" TextAlignment="Center" />
+                            </StackPanel>
+                        </DockPanel>
+                        </Grid>
                     </Border>
                 </Grid>
             </Border>
@@ -570,7 +512,10 @@
                     <ComboBox ItemsSource="{Binding NotificationFilters}" SelectedItem="{Binding NotificationFilter}" MinWidth="170" Style="{StaticResource Task.Input.Combo}" AutomationProperties.Name="Фильтр уведомлений"/>
                     <TextBlock Text="{Binding UnreadCount, StringFormat=Непрочитано: {0}}" Margin="14,0,0,0" VerticalAlignment="Center"/>
                 </StackPanel>
-                <Button Grid.Column="1" Content="Прочитать все" Command="{Binding MarkAllReadCommand}" Style="{StaticResource Task.Button.Secondary}" AutomationProperties.AutomationId="MarkAllNotificationsReadButton"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button Content="Обновить" Command="{Binding RefreshCommand}" Style="{StaticResource Task.Button.Secondary}" Margin="0,0,8,0" AutomationProperties.AutomationId="WorkHubRefreshButton"/>
+                    <Button Content="Прочитать все" Command="{Binding MarkAllReadCommand}" Style="{StaticResource Task.Button.Secondary}" AutomationProperties.AutomationId="MarkAllNotificationsReadButton"/>
+                </StackPanel>
             </Grid>
             <Grid Grid.Row="1" Grid.RowSpan="2" Margin="20,0,20,12">
                 <Grid.ColumnDefinitions>

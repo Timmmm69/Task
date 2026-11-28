@@ -377,7 +377,20 @@
                                 </Border>
                             </UniformGrid>
                         </StackPanel>
-                        <StackPanel x:Name="OrganizationFields" IsEnabled="{Binding CanEditCurrentSettings}" Visibility="{Binding IsServerSettings, Converter={StaticResource Task.BooleanToVisibilityConverter}}">
+                        <StackPanel x:Name="OrganizationFields" Visibility="{Binding IsServerSettings, Converter={StaticResource Task.BooleanToVisibilityConverter}}">
+                            <StackPanel.Resources>
+                                <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                    <Setter Property="IsReadOnly" Value="True"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding CanEditCurrentSettings}" Value="True">
+                                            <Setter Property="IsReadOnly" Value="False"/>
+                                        </DataTrigger>
+                                        <Trigger Property="IsReadOnly" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource Task.Brush.Surface.Subtle}"/>
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Resources>
                             <UniformGrid Style="{StaticResource Settings.Cards}">
                                 <Border Style="{StaticResource Settings.Card}">
                                     <StackPanel>

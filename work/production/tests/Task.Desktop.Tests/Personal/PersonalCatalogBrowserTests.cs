@@ -26,8 +26,23 @@ public sealed class PersonalCatalogBrowserTests : IDisposable
         vm.CatalogTypeFilter = "Папка на диске"; Assert.Equal(2, vm.VisibleCatalogRows.Count);
         vm.CatalogSort = "Название: Я–А"; Assert.Equal("Документ 005.txt", vm.VisibleCatalogRows[0].Name);
         vm.CatalogQuery = "Нет такого документа"; Assert.True(vm.ShowCatalogEmpty); Assert.Equal("Ничего не найдено", vm.CatalogEmptyTitle);
-        vm.ResetCatalogFilters(); Assert.Equal(305, vm.VisibleCatalogRows.Count); Assert.Equal("Документ 000.txt", vm.VisibleCatalogRows[0].Name);
+        Assert.True(vm.ShowCatalogFilterReset);
+        vm.ResetCatalogFilters();
+        Assert.False(vm.HasCatalogFilters);
+        Assert.False(vm.ShowCatalogFilterReset);
+        Assert.Equal(305, vm.VisibleCatalogRows.Count); Assert.Equal("Документ 000.txt", vm.VisibleCatalogRows[0].Name);
     }
+    [Fact]
+    public async System.Threading.Tasks.Task EmptyCatalog_HidesEmptyStateResetEvenWithSearchText()
+    {
+        using var vm = await Open();
+        Assert.False(vm.HasCatalogFilters);
+        vm.CatalogQuery = "Файл";
+        Assert.True(vm.HasCatalogFilters);
+        Assert.True(vm.ShowCatalogEmpty);
+        Assert.False(vm.ShowCatalogFilterReset);
+    }
+
     [Fact]
     public async System.Threading.Tasks.Task Hierarchy_UsesExistingParents_AndSearchCanIncludeDescendants()
     {

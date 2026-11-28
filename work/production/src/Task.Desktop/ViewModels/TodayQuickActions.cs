@@ -23,6 +23,8 @@ public sealed partial class TodayViewModel
         ? _taskSnapshots.GetValueOrDefault(item.Id) : null;
 
     public bool ShowTaskActions => SelectedIsTask && CanReadTasks && _tasksClient is not null;
+    public bool HasVisibleTaskActions => CanStart || CanReturnForRework || CanSubmitForReview || CanComplete || CanCancel
+        || IsTransitionConfirmationVisible || NeedsTaskReload;
     internal bool HasUnconfirmedMutation => _unconfirmedCommands.Count > 0 || _planningRetries.Count > 0;
 
     public bool IsActionBusy => _isActionBusy;
@@ -109,7 +111,7 @@ public sealed partial class TodayViewModel
     private void NotifyQuickActions()
     {
         NotifyPlanning();
-        foreach (var property in new[] { nameof(ShowTaskActions), nameof(NeedsTaskReload), nameof(CanStart), nameof(CanReturnForRework),
+        foreach (var property in new[] { nameof(ShowTaskActions), nameof(HasVisibleTaskActions), nameof(NeedsTaskReload), nameof(CanStart), nameof(CanReturnForRework),
             nameof(CanSubmitForReview), nameof(CanComplete), nameof(CanCancel),
             nameof(IsTransitionConfirmationVisible), nameof(PendingTransitionText), nameof(TransitionConfirmationLabel) }) OnPropertyChanged(property);
         TransitionCommand?.RaiseCanExecuteChanged();

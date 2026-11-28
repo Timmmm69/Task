@@ -46,22 +46,16 @@
             <Setter Property="Template" Value="{StaticResource Today.ControlChrome}" />
         </Style>
 
-        <Style x:Key="Today.Create" TargetType="Button" BasedOn="{StaticResource Today.Action}">
+        <Style x:Key="Today.Create" TargetType="Button" BasedOn="{StaticResource Task.Button.Primary}">
             <Setter Property="Padding" Value="14,8" />
             <Setter Property="MinHeight" Value="40" />
             <Style.Triggers>
                 <Trigger Property="Command" Value="{x:Null}">
                     <Setter Property="IsEnabled" Value="False" />
                 </Trigger>
-                <MultiDataTrigger>
-                    <MultiDataTrigger.Conditions>
-                        <Condition Binding="{Binding IsEnabled, RelativeSource={RelativeSource Self}}" Value="True" />
-                        <Condition Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="False" />
-                    </MultiDataTrigger.Conditions>
-                    <Setter Property="Background" Value="{StaticResource Today.CoralInk}" />
-                    <Setter Property="BorderBrush" Value="{StaticResource Today.CoralInk}" />
-                    <Setter Property="Foreground" Value="White" />
-                </MultiDataTrigger>
+                <DataTrigger Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="False">
+                    <Setter Property="BorderThickness" Value="0" />
+                </DataTrigger>
             </Style.Triggers>
         </Style>
 
@@ -585,7 +579,7 @@
                                             AutomationProperties.AutomationId="TodayOpenSelectedButton" />
 
                                     <StackPanel DataContext="{Binding DataContext, ElementName=TodayRoot}" Margin="0,16,0,0"
-                                                Visibility="{Binding ShowTaskActions, Converter={StaticResource Task.BooleanToVisibilityConverter}}"
+                                                Visibility="{Binding HasVisibleTaskActions, Converter={StaticResource Task.BooleanToVisibilityConverter}}"
                                                 AutomationProperties.Name="Действия с задачей">
                                         <TextBlock Text="Действия" FontWeight="Bold" />
                                         <WrapPanel Margin="0,8,0,0">

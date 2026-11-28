@@ -40,7 +40,7 @@ public sealed class NavigationSection
     {
         "today" or "inbox" or "calendar" or "tasks" or "monthly-plan" or "projects" => "Работа",
         "inventory" => "Работа",
-        "catalog" or "contacts" => "Материалы",
+        "catalog" or "contacts" => "Справочники",
         "search" or "notifications" or "archive" or "trash" => "Сервис",
         _ => string.Empty,
     };
