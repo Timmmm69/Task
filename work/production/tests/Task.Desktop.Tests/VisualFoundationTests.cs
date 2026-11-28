@@ -368,26 +368,24 @@ public sealed class VisualFoundationTests
     }
 
     [Fact]
-    public void CalendarXaml_UsesDirection2WeekEditorStateAndScalingContracts()
+    public void CalendarXaml_UsesAgendaEditorStateAndScalingContracts()
     {
         var xaml = File.ReadAllText(ProjectFile("src", "Task.Desktop", "Views", "CalendarView.xaml"));
-        var app = File.ReadAllText(ProjectFile("src", "Task.Desktop", "App.xaml"));
-
-        Assert.Contains("Height=\"69\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("ItemsSource=\"{Binding AgendaWeekCards}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("ItemsSource=\"{Binding AgendaHours}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("AutomationProperties.AutomationId=\"CalendarTimeline\"", xaml, StringComparison.Ordinal);
         Assert.Contains("AutomationProperties.AutomationId=\"CalendarTimelineItem\"", xaml, StringComparison.Ordinal);
         Assert.Contains("AutomationProperties.AutomationId=\"CalendarSelectionInspector\"", xaml, StringComparison.Ordinal);
         Assert.Contains("AutomationProperties.AutomationId=\"CalendarEventEditor\"", xaml, StringComparison.Ordinal);
         Assert.Contains("AutomationProperties.AutomationId=\"CalendarReadOnlyBanner\"", xaml, StringComparison.Ordinal);
         Assert.Contains("AutomationProperties.AutomationId=\"CalendarRollbackBanner\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("x:Name=\"CalendarMonthScroll\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("x:Name=\"CalendarMonthItems\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("ItemsSource=\"{Binding VisibleMonthPlans}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("KeyboardNavigation.TabNavigation=\"Cycle\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("x:Name=\"CalendarHorizontalScroll\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("HorizontalScrollBarVisibility=\"Disabled\"", xaml, StringComparison.Ordinal);
         Assert.Contains("Command=\"{Binding DayModeCommand}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("Command=\"{Binding WeekModeCommand}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("Command=\"{Binding MonthModeCommand}\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("Task.CalendarLaneWidthConverter", app, StringComparison.Ordinal);
-        Assert.Contains("Task.CalendarLaneLeftConverter", app, StringComparison.Ordinal);
     }
 
     [Fact]

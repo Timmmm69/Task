@@ -75,6 +75,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
             };
             Calendar.CanRecordThought = () => IsConnected && Inbox?.CanBeginCalendarCapture == true;
             Calendar.RecordThoughtAtDate = OpenCalendarThoughtAsync;
+            Calendar.CanCreateTaskDraft = () => IsConnected && Tasks is { CanCreateFromShell: true, Editor: null };
+            Calendar.CreateTaskDraft = OpenNewTaskAsync;
+            Calendar.OpenAgendaTask = async (id, token) => { await OpenTaskCardAsync(id, token); };
         }
         if (Projects is not null)
         {

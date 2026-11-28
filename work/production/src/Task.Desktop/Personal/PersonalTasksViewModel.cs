@@ -53,8 +53,12 @@ public sealed partial class PersonalTasksViewModel : ViewModelBase, IDisposable
         _dayClock = clock ?? TimeProvider.System;
         _client = client; _section = sections.First(s => s.Title == "Задачи");
         RefreshCommand = new(async (_, _) => await RefreshAsync(), _ => !IsBusy && string.IsNullOrEmpty(CheckText));
-        NewCommand = new(async (parameter, _) => await OpenAsync(null, parameter is Calendar.FreeTimeSlot slot
-            ? draft => draft.SeedCalendarSlot(slot) : null), _ => CanSelectTask);
+        NewCommand = new(async (parameter, _) => await OpenAsync(null, parameter switch
+        {
+            Calendar.FreeTimeSlot slot => draft => draft.SeedCalendarSlot(slot),
+            CalendarDraftPosition position => draft => draft.SeedCalendarPosition(position),
+            _ => null,
+        }), _ => CanSelectTask);
         CreateAnotherTaskCommand = new(async (_, _) => await OpenAsync(null, _savedCreateContext), _ => ShowCreateSuccess && CanNavigate);
         OpenTasksCommand = new((_, _) => { OpenTasksRequested?.Invoke(null); return System.Threading.Tasks.Task.CompletedTask; }, _ => CanNavigate);
         OpenSavedTaskCommand = new((_, _) => { OpenTasksRequested?.Invoke(_savedTaskId); return System.Threading.Tasks.Task.CompletedTask; }, _ => CanNavigate && _savedTaskId.HasValue);

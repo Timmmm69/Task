@@ -294,12 +294,13 @@ public sealed partial class CalendarEmployeePickerTests
 
     private sealed class Client : IDesktopCalendarApiClient
     {
+        public IReadOnlyList<DesktopScheduleItem> Schedule = [];
         public DesktopCalendarEvent Source = Event([]);
         public DesktopCalendarEventCommand? Command;
         public long ExpectedVersion;
         public string? Failure;
         public System.Threading.Tasks.Task<DesktopCalendarResult<DesktopSchedulePage>> GetScheduleAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, string timeZoneId, CancellationToken cancellationToken) =>
-            AsyncTask.FromResult<DesktopCalendarResult<DesktopSchedulePage>>(new DesktopCalendarResult<DesktopSchedulePage>.Succeeded(new([], fromUtc, toUtc)));
+            AsyncTask.FromResult<DesktopCalendarResult<DesktopSchedulePage>>(new DesktopCalendarResult<DesktopSchedulePage>.Succeeded(new(Schedule, fromUtc, toUtc)));
         public System.Threading.Tasks.Task<DesktopCalendarResult<IReadOnlyList<DesktopScheduleConflict>>> GetConflictsAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken cancellationToken) =>
             AsyncTask.FromResult<DesktopCalendarResult<IReadOnlyList<DesktopScheduleConflict>>>(new DesktopCalendarResult<IReadOnlyList<DesktopScheduleConflict>>.Succeeded([]));
         public System.Threading.Tasks.Task<DesktopCalendarResult<DesktopCalendarEvent>> GetEventAsync(Guid eventId, CancellationToken cancellationToken) =>

@@ -21,7 +21,7 @@ public sealed class CalendarItemViewModel : ViewModelBase
         TypeText = source.ItemType == DesktopScheduleItemType.CalendarEvent ? "Событие" : source.RecurrenceSeriesId.HasValue ? "Повторяющаяся задача" : "Задача";
         var zone = timeZone ?? TimeZoneInfo.Local;
         string Time(DateTimeOffset value) => TimeZoneInfo.ConvertTime(value, zone).ToString("HH:mm");
-        TimeText = source.IsAllDay ? "Весь день" : source.StartAtUtc is null
+        TimeText = source.IsAllDay ? source.ItemType == DesktopScheduleItemType.CalendarEvent ? "Весь день" : "Без времени" : source.StartAtUtc is null
             ? source.EndAtUtc.HasValue ? $"Срок {Time(source.EndAtUtc.Value)}" : "Без времени"
             : source.EndAtUtc.HasValue ? $"{Time(source.StartAtUtc.Value)}–{Time(source.EndAtUtc.Value)}" : Time(source.StartAtUtc.Value);
         CompactTimeText = source.StartAtUtc is { } startAtUtc ? Time(startAtUtc)
@@ -410,7 +410,7 @@ public sealed partial class CalendarEventEditorViewModel : ViewModelBase
 public sealed partial class CalendarViewModel : ViewModelBase, IDisposable
 {
     private readonly Infrastructure.ClosePendingOperations _closeOperations = new();
-    internal bool HasUnconfirmedMutation => _closeOperations.HasPending;
+    internal bool HasUnconfirmedMutation => _closeOperations.HasPending || _pendingCompletions.Count > 0;
 
     private const double TimelineHourHeight = 69d;
     private readonly IDesktopCalendarApiClient _client;
@@ -477,16 +477,19 @@ public sealed partial class CalendarViewModel : ViewModelBase, IDisposable
             var date = parameter switch
             {
                 CalendarDayViewModel day => day.Date,
+                CalendarAgendaDay agenda => agenda.Day.Date,
                 DateOnly selected => selected,
                 _ => _selectedDate,
             };
             if (RecordThoughtAtDate is { } open) await open(date, token);
-        }, parameter => parameter is CalendarDayViewModel or DateOnly && IsActive && CanRead && !IsReadOnly && !IsBusy &&
+        }, parameter => parameter is CalendarDayViewModel or CalendarAgendaDay or DateOnly && IsActive && CanRead && !IsReadOnly && !IsBusy &&
             Editor is null && Recurrence?.IsOpen != true && RecordThoughtAtDate is not null && CanRecordThought?.Invoke() == true);
-        NewEventCommand = new AsyncCommand((_, _) => { Editor = CreateEditor(null); return global::System.Threading.Tasks.Task.CompletedTask; }, _ => CanCreate && Editor is null);
+        NewEventCommand = new AsyncCommand((parameter, _) => { Editor = CreateEditor(null, parameter as CalendarDraftPosition); return global::System.Threading.Tasks.Task.CompletedTask; },
+            parameter => CanCreate && Editor is null && parameter is not CalendarDraftPosition { MonthOnly: true });
         EditEventCommand = new AsyncCommand((_, _) => { if (SelectedEvent is not null) Editor = CreateEditor(SelectedEvent); return global::System.Threading.Tasks.Task.CompletedTask; }, _ => CanEdit);
         SaveEventCommand = new AsyncCommand((_, token) => SaveAsync(token), _ => CanSave);
         CancelEditorCommand = new AsyncCommand((_, _) => { Editor = null; return global::System.Threading.Tasks.Task.CompletedTask; }, _ => Editor is not null && !IsBusy);
+        InitializeAgenda();
         InitializeFreeTime(userSettings);
     }
 
@@ -499,6 +502,7 @@ public sealed partial class CalendarViewModel : ViewModelBase, IDisposable
             OnPropertyChanged(nameof(MonthWeeks));
             OnPropertyChanged(nameof(MonthWeekdays));
             OnPropertyChanged(nameof(CorporateTimelineHeight));
+            RebuildAgenda();
         }
     }
 
@@ -569,6 +573,7 @@ public sealed partial class CalendarViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(WeekRangeText));
         OnPropertyChanged(nameof(CorporatePeriodText));
         OnPropertyChanged(nameof(SelectedDateUtcOffsetText));
+        OnPropertyChanged(nameof(AgendaPosition));
     }
 
     public string WeekRangeText => ViewMode switch
@@ -652,10 +657,21 @@ public sealed partial class CalendarViewModel : ViewModelBase, IDisposable
     public AsyncCommand SaveEventCommand { get; }
     public AsyncCommand CancelEditorCommand { get; }
 
-    private CalendarEventEditorViewModel CreateEditor(DesktopCalendarEvent? source)
+    private CalendarEventEditorViewModel CreateEditor(DesktopCalendarEvent? source, CalendarDraftPosition? position = null)
     {
         var editor = new CalendarEventEditorViewModel(source, _timeZone, IsPersonal) { ProjectChoices = _projects?.Invoke() ?? [] };
-        if (source is null && _eventCreationDate is { } date) editor.Date = date;
+        if (position is not null)
+        {
+            editor.Date = position.Date.ToDateTime(TimeOnly.MinValue);
+            if (position.Time is { } time)
+            {
+                editor.IsAllDay = false;
+                editor.StartTime = time.ToString("HH:mm", CultureInfo.InvariantCulture);
+                editor.EndTime = time.AddMinutes(30, out var days).ToString("HH:mm", CultureInfo.InvariantCulture);
+                editor.EndDate = editor.Date.Value.AddDays(days);
+            }
+        }
+        else if (source is null && _eventCreationDate is { } date) editor.Date = date;
         editor.AuthenticationRequired += () => UpdateSessionState(false);
         editor.InitializePeople(_employeeDirectory, _capabilities, _active && CanRead && _sessionAllowsWrites && _networkAvailable
             && (source is null ? _capabilities.Contains("CalendarEvent.Create") : _capabilities.Contains("CalendarEvent.Update")));
@@ -738,6 +754,11 @@ public sealed partial class CalendarViewModel : ViewModelBase, IDisposable
         UpdateEditorAccess();
         Recurrence?.SetAccess(_capabilities, _active && _sessionAllowsWrites); OnPropertyChanged(nameof(CanRead)); OnPropertyChanged(nameof(CanCreate)); OnPropertyChanged(nameof(CanEdit)); OnPropertyChanged(nameof(WriteAccessText)); RaiseCommands();
         OnPropertyChanged(nameof(IsReadOnly)); OnPropertyChanged(nameof(ShowReadOnlyState));
+        if (!IsPersonal && !_capabilities.Contains("Task.Read"))
+        {
+            ApplyAgendaMonth(null);
+            RebuildAgenda();
+        }
         if (!CanRead) { Interlocked.Increment(ref _generation); _requestCancellation?.Cancel(); ClearProtectedData(); State = CalendarScreenState.Forbidden; Message = "Право Calendar.Read отозвано. Данные календаря очищены."; }
         else if (_active && State == CalendarScreenState.Forbidden) _ = LoadAsync(false, CancellationToken.None);
     }
@@ -817,7 +838,12 @@ public sealed partial class CalendarViewModel : ViewModelBase, IDisposable
         _requestCancellation?.Cancel(); _requestCancellation?.Dispose();
         _requestCancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
         var generation = Interlocked.Increment(ref _generation); var ct = _requestCancellation.Token;
-        if (!refresh) Days = [];
+        if (!refresh)
+        {
+            ApplyAgendaMonth(null);
+            AgendaActionMessage = null;
+            Days = [];
+        }
         var hadData = Days.Count > 0; State = refresh && hadData ? CalendarScreenState.Refreshing : CalendarScreenState.Loading;
         Message = refresh && hadData ? "Обновляем календарь; подтверждённые данные остаются видимыми." : "Загрузка расписания…";
         try
@@ -828,12 +854,19 @@ public sealed partial class CalendarViewModel : ViewModelBase, IDisposable
             var (fromUtc, toUtc) = GetUtcRange(firstDate, lastDateExclusive, _timeZone);
             var scheduleTask = _client.GetScheduleAsync(fromUtc, toUtc, _timeZone.Id, ct);
             var conflictsTask = _client.GetConflictsAsync(fromUtc, toUtc, ct);
-            await global::System.Threading.Tasks.Task.WhenAll(scheduleTask, conflictsTask);
+            var monthPlansTask = ReadAgendaMonthAsync(ct);
+            await global::System.Threading.Tasks.Task.WhenAll(scheduleTask, conflictsTask, monthPlansTask);
             if (!_active || generation != _generation || ct.IsCancellationRequested) return;
+            if (monthPlansTask.Result is Task.Desktop.TaskApi.DesktopTasksApiResult<Task.Desktop.TaskApi.DesktopTaskPage>.AuthenticationFailure)
+            {
+                UpdateSessionState(false);
+                return;
+            }
             if (scheduleTask.Result is DesktopCalendarResult<DesktopSchedulePage>.Succeeded schedule
                 && conflictsTask.Result is DesktopCalendarResult<IReadOnlyList<DesktopScheduleConflict>>.Succeeded conflicts)
             {
                 _freeTimeSearch.Remember(schedule.Value);
+                ApplyAgendaMonth(monthPlansTask.Result);
                 Apply(schedule.Value, conflicts.Value, firstDate, lastDateExclusive); _lastRefresh = DateTimeOffset.UtcNow; OnPropertyChanged(nameof(LastSuccessfulRefreshText));
                 State = schedule.Value.Items.Count == 0 ? CalendarScreenState.Empty : CalendarScreenState.Loaded;
                 Message = schedule.Value.Items.Count == 0 ? "В выбранном периоде нет записей." : null;
@@ -864,6 +897,8 @@ public sealed partial class CalendarViewModel : ViewModelBase, IDisposable
 
     private void Apply(DesktopSchedulePage page, IReadOnlyList<DesktopScheduleConflict> conflicts, DateOnly firstDate, DateOnly lastDateExclusive)
     {
+        foreach (var item in page.Items.Where(item => item.ItemType == DesktopScheduleItemType.Task && item.Status == "completed"))
+            _pendingCompletions.Remove(item.ObjectId);
         var byId = conflicts.SelectMany(c => new[] { (c.LeftObjectId, c), (c.RightObjectId, c) }).GroupBy(x => x.Item1).ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.c.Severity).First().c);
         var items = page.Items.Select(i => new CalendarItemViewModel(i, byId.GetValueOrDefault(i.ObjectId), _timeZone)).ToArray();
         Days = Enumerable.Range(0, lastDateExclusive.DayNumber - firstDate.DayNumber).Select(offset =>
@@ -994,19 +1029,32 @@ public sealed partial class CalendarViewModel : ViewModelBase, IDisposable
     private void ClearSelection() { SelectedItem = null; SelectedEvent = null; }
     private void UpdateSelectionFlags()
     {
-        foreach (var item in Days.SelectMany(day => day.Items).Distinct()) item.IsSelected = item.Id == SelectedItem?.Id;
+        foreach (var item in Days.SelectMany(day => day.Items).Concat(_monthPlans).Distinct())
+            item.IsSelected = item.Id == SelectedItem?.Id && item.Source.ItemType == SelectedItem?.Source.ItemType;
     }
     private void ClearProtectedData(bool preserveEditor = false)
     {
         CloseFreeTime(); _freeTimeSearch.Clear(); _freeTimeSettings = null;
         Recurrence?.SetAccess(_capabilities, false);
+        ApplyAgendaMonth(null);
+        AgendaActionMessage = null;
+        if (!_sessionAllowsWrites) _pendingCompletions.Clear();
         Days = Array.Empty<CalendarDayViewModel>();
         ClearSelection();
         if (!preserveEditor) Editor = null;
     }
     private void UpdateEditorAccess() => Editor?.UpdatePeopleAccess(_capabilities, _active && CanRead && _sessionAllowsWrites && _networkAvailable
         && (Editor.Source is null ? _capabilities.Contains("CalendarEvent.Create") : _capabilities.Contains("CalendarEvent.Update")));
-    private void RaiseCommands() { RaiseFreeTimeCommands(); RefreshCommand.RaiseCanExecuteChanged(); PreviousWeekCommand.RaiseCanExecuteChanged(); NextWeekCommand.RaiseCanExecuteChanged(); TodayCommand.RaiseCanExecuteChanged(); DayModeCommand.RaiseCanExecuteChanged(); WeekModeCommand.RaiseCanExecuteChanged(); MonthModeCommand.RaiseCanExecuteChanged(); SelectItemCommand.RaiseCanExecuteChanged(); RecordThoughtCommand.RaiseCanExecuteChanged(); NewEventCommand.RaiseCanExecuteChanged(); EditEventCommand.RaiseCanExecuteChanged(); SaveEventCommand.RaiseCanExecuteChanged(); CancelEditorCommand.RaiseCanExecuteChanged(); }
+    private void RaiseCommands()
+    {
+        RaiseFreeTimeCommands();
+        foreach (var command in new[] { RefreshCommand, PreviousWeekCommand, NextWeekCommand, TodayCommand, DayModeCommand,
+            WeekModeCommand, MonthModeCommand, SelectItemCommand, RecordThoughtCommand, NewEventCommand, EditEventCommand,
+            SaveEventCommand, CancelEditorCommand, CompleteAgendaTaskCommand })
+            command.RaiseCanExecuteChanged();
+        OnPropertyChanged(nameof(CanCreateAgendaTask));
+        OnPropertyChanged(nameof(CanAddAgendaEntry));
+    }
     internal static DateOnly StartOfWeek(DateOnly date, DayOfWeek firstDay = DayOfWeek.Monday) => date.AddDays(-(((int)date.DayOfWeek - (int)firstDay + 7) % 7));
     internal static (DateOnly FirstDate, DateOnly LastDateExclusive) GetVisibleDateRange(DateOnly anchor, CalendarViewMode mode, DayOfWeek firstDay = DayOfWeek.Monday) => mode switch
     {
@@ -1034,6 +1082,6 @@ public sealed partial class CalendarViewModel : ViewModelBase, IDisposable
         if (_disposed) return;
         DisposeFreeTime();
         _disposed = true; Deactivate(); Editor = null; Recurrence?.Dispose(); _requestCancellation?.Dispose();
-        foreach (var command in new[] { RefreshCommand, PreviousWeekCommand, NextWeekCommand, TodayCommand, DayModeCommand, WeekModeCommand, MonthModeCommand, SelectItemCommand, RecordThoughtCommand, NewEventCommand, EditEventCommand, SaveEventCommand, CancelEditorCommand }) command.Dispose();
+        foreach (var command in new[] { RefreshCommand, PreviousWeekCommand, NextWeekCommand, TodayCommand, DayModeCommand, WeekModeCommand, MonthModeCommand, SelectItemCommand, RecordThoughtCommand, NewEventCommand, EditEventCommand, SaveEventCommand, CancelEditorCommand, CompleteAgendaTaskCommand }) command.Dispose();
     }
 }

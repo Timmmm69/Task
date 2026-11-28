@@ -48,6 +48,47 @@ public sealed class PersonalPlanningTests : IDisposable
         public DateTimeOffset Now { get; set; } = now;
         public override DateTimeOffset GetUtcNow() => Now;
     }
+
+    [Fact]
+    public async System.Threading.Tasks.Task CalendarAgenda_FiltersWithoutChangingTotalsAndCompletesPersistedTasks()
+    {
+        var date = new DateOnly(2026, 11, 28);
+        var timed = date.ToDateTime(new TimeOnly(9, 7), DateTimeKind.Utc);
+        using var store = Open();
+        var dated = store.Create(new("Проверить поставку", DesktopTaskPriority.Normal, startAtUtc: timed,
+            card: new() { ScheduledDate = date, StartTimeLocal = new(9, 7), ScheduleTimeZone = "UTC", PlannedDurationMinutes = 30 }));
+        var plan = store.Create(new("Сверить счета", DesktopTaskPriority.Normal, card: new() { PlanningMonth = "2026-11" }));
+        using var calendar = new CalendarViewModel(new PersonalCalendarClient(store), ["Calendar.Read", "CalendarEvent.Create"],
+            TimeZoneInfo.Utc, date.ToDateTime(TimeOnly.MinValue), personal: true)
+        { AgendaTasks = new PersonalTasksClient(store) };
+        await calendar.ActivateAsync();
+        await calendar.DayModeCommand.ExecuteAsync();
+
+        var row = Assert.Single(calendar.AgendaHours.Single(hour => hour.Label == "09:00").Items);
+        Assert.Equal(dated.Id, row.Id);
+        Assert.StartsWith("09:07", row.TimeText, StringComparison.Ordinal);
+        calendar.AgendaQuery = "отсутствующая запись";
+        Assert.True(calendar.HasNoFilterMatches);
+        Assert.Equal(1, calendar.AgendaTotals.Remaining);
+        calendar.AgendaQuery = "";
+
+        await calendar.CompleteAgendaTaskCommand.ExecuteAsync(row);
+        Assert.Equal(DesktopTaskStatus.Completed, store.Get(dated.Id)!.Status);
+        Assert.Equal(1, calendar.AgendaTotals.Completed);
+        calendar.ShowFinished = false;
+        Assert.Empty(calendar.AgendaHours.SelectMany(hour => hour.Items));
+        Assert.Equal(1, calendar.AgendaTotals.Completed);
+
+        await calendar.MonthModeCommand.ExecuteAsync();
+        Assert.Equal(plan.Id, Assert.Single(calendar.VisibleMonthPlans).Id);
+        Assert.Equal(new CalendarTotals(1, 1, 0), calendar.AgendaTotals);
+        Assert.DoesNotContain(calendar.AgendaDays.SelectMany(day => day.Items), item => item.Id == plan.Id);
+        var monthDraft = new TaskEditorViewModel(TaskEditorMode.Create, personal: true);
+        monthDraft.SeedCalendarPosition(calendar.MonthPosition);
+        Assert.Equal("2026-11", monthDraft.Card.PlanningMonthText);
+        Assert.False(monthDraft.Card.DerivePlanningMonth);
+        Assert.Equal("", monthDraft.Card.Date);
+    }
     [Fact]
     public void PlanningMonth_RestartPatchClearAndTransition()
     {

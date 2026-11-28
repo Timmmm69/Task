@@ -6,6 +6,7 @@ using System.Windows.Automation.Peers;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Task.Desktop.Calendar;
 using Task.Desktop.ViewModels;
 using Task.Desktop.Views;
 using AsyncTask = System.Threading.Tasks.Task;
@@ -50,11 +51,44 @@ public sealed partial class CalendarEmployeePickerTests
                 Window? window = null;
                 try
                 {
-                    using var vm = new CalendarViewModel(new Client(), Grants, employeeDirectory: Directory()); await vm.ActivateAsync();
-                    await vm.NewEventCommand.ExecuteAsync(); vm.Editor!.Title = "Рабочая встреча";
+                    var day = new DateOnly(2026, 11, 28);
+                    var start = new DateTimeOffset(2026, 11, 28, 9, 7, 0, TimeSpan.Zero);
+                    var client = new Client { Schedule =
+                    [
+                        new(Guid.NewGuid(), DesktopScheduleItemType.Task, "Проверить счета поставщиков", day, start, start.AddMinutes(45), false, null, "new", null),
+                        new(Guid.NewGuid(), DesktopScheduleItemType.Task, "Проверить поставку", day, start, start.AddMinutes(45), false, null, "completed", null),
+                        new(Guid.NewGuid(), DesktopScheduleItemType.CalendarEvent, "Совещание по проекту", day, start.AddHours(1), start.AddHours(2), false, null, "scheduled", null),
+                        new(Guid.NewGuid(), DesktopScheduleItemType.Task, "Подготовить документы", day, null, null, true, null, "in_progress", null),
+                    ] };
+                    using var vm = new CalendarViewModel(client, Grants, TimeZoneInfo.Utc, day.ToDateTime(TimeOnly.MinValue),
+                        clock: () => start, employeeDirectory: Directory());
+                    await vm.ActivateAsync();
                     var view = new CalendarView { DataContext = vm };
-                    window = new Window { Content = view, Width = 1120, Height = 900, Title = "Варава Дент · Calendar Picker test" };
+                    window = new Window { Content = view, Width = 1148, Height = 768, Title = "Варава Дент · Calendar Picker test" };
                     window.Show(); window.Activate(); Pump();
+                    SaveFrame(view, "calendar-week-1366-workspace.png");
+                    var more = Assert.Single(Descendants<Button>(view), button => button.IsVisible && Equals(button.Content, 1));
+                    more.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Pump();
+                    Assert.Equal(4, vm.AgendaDayList!.Items.Count);
+                    var closeList = Descendants<Button>((Border)view.FindName("DayListPanel")).Single(button => Equals(button.Content, "Закрыть"));
+                    closeList.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Pump();
+                    Assert.Null(vm.AgendaDayList);
+
+                    await vm.DayModeCommand.ExecuteAsync(); Pump();
+                    Assert.Equal(2, vm.AgendaHours.Single(hour => hour.Label == "09:00").Items.Count);
+                    SaveFrame(view, "calendar-day-1366-workspace.png");
+                    await vm.MonthModeCommand.ExecuteAsync(); Pump();
+                    Assert.Equal(42, vm.AgendaDays.Count);
+                    SaveFrame(view, "calendar-month-1366-workspace.png");
+                    window.Width = 804; window.Height = 610; view.LayoutTransform = new ScaleTransform(1.5, 1.5); Pump();
+                    var scroll = (ScrollViewer)view.FindName("CalendarTimelineScroll");
+                    Assert.Equal(0d, scroll.ScrollableWidth);
+                    SaveFrame(view, "calendar-month-compact-scaled.png");
+                    await vm.WeekModeCommand.ExecuteAsync(); Pump();
+                    SaveFrame(view, "calendar-week-compact-scaled.png");
+                    view.LayoutTransform = Transform.Identity;
+                    window.Width = 1120; window.Height = 900; Pump();
+                    await vm.NewEventCommand.ExecuteAsync(); vm.Editor!.Title = "Рабочая встреча"; Pump();
                     var details = (StackPanel)view.FindName("CalendarEditorDetails");
                     var attendeePanel = (Border)view.FindName("CalendarEditorAttendees");
                     var actions = (Grid)view.FindName("CalendarEditorActions");

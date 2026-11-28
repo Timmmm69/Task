@@ -79,6 +79,24 @@ public sealed class CalendarModesTests
         Assert.Equal(vm.SelectedDate, vm.Editor!.Date);
     }
 
+    [Theory]
+    [InlineData(0, 0, "00:00", "00:30", 0)]
+    [InlineData(9, 1, "09:01", "09:31", 0)]
+    [InlineData(11, 23, "11:23", "11:53", 0)]
+    [InlineData(23, 59, "23:59", "00:29", 1)]
+    public async global::System.Threading.Tasks.Task AgendaEventDraft_PreservesExactMinuteAndCrossesMidnight(int hour, int minute,
+        string start, string end, int nextDay)
+    {
+        using var vm = new CalendarViewModel(new EmptyCalendarClient(), ["Calendar.Read", "CalendarEvent.Create"], TimeZoneInfo.Utc);
+        await vm.ActivateAsync();
+        var date = new DateOnly(2026, 11, 28);
+        await vm.NewEventCommand.ExecuteAsync(new CalendarDraftPosition(date, TimeZoneInfo.Utc, new TimeOnly(hour, minute)));
+        var editor = Assert.IsType<CalendarEventEditorViewModel>(vm.Editor);
+        Assert.Equal(start, editor.StartTime);
+        Assert.Equal(end, editor.EndTime);
+        Assert.Equal(date.AddDays(nextDay).ToDateTime(TimeOnly.MinValue), editor.EndDate);
+    }
+
     [Fact]
     public async global::System.Threading.Tasks.Task CorporateCalendar_ConnectionIndicatesWriteAccessWithOpenEditor()
     {

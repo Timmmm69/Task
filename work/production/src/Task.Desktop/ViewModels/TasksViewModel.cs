@@ -380,6 +380,7 @@ public sealed partial class TasksViewModel : ViewModelBase, IDisposable
                 {
                     TaskChoice { Id: { } id } project => draft => draft.Card.SeedProject(id, project.Name),
                     Calendar.FreeTimeSlot slot => draft => draft.SeedCalendarSlot(slot),
+                    CalendarDraftPosition position => draft => draft.SeedCalendarPosition(position),
                     DateOnly date => draft =>
                     {
                         draft.Card.Date = date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);

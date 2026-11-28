@@ -37,18 +37,29 @@ public partial class PersonalWindow : Window
         _model = model;
         _shell = new(model, viewState);
         if (model.Calendar is { } calendar)
+        {
             calendar.CreateTaskAtFreeTime = async (slot, token) =>
             {
                 if (model.Tasks is not { } tasks || tasks.Editor is not null || !tasks.NewCommand.CanExecute(null)) return;
                 Navigate("tasks");
                 await tasks.NewCommand.ExecuteAsync(slot, token);
             };
+            calendar.CanCreateTaskDraft = () => _shell.CanNavigate && model.Tasks is { Editor: null } tasks
+                && tasks.NewCommand.CanExecute(null);
+            calendar.CreateTaskDraft = async (position, token) =>
+            {
+                if (!calendar.CanCreateAgendaTask || model.Tasks is not { } tasks) return;
+                Navigate("tasks");
+                await tasks.NewCommand.ExecuteAsync(position, token);
+            };
+            calendar.OpenAgendaTask = (id, _) =>
+            {
+                if (_shell.CanNavigate) _shell.OpenTasks(id);
+                return System.Threading.Tasks.Task.CompletedTask;
+            };
+        }
         InitializeComponent();
-        AddHandler(Views.PersonalCalendarView.OpenTaskRequestedEvent, new RoutedEventHandler((_, _) =>
-        {
-            if (_shell.CanNavigate && model.Calendar?.SelectedItem is { IsCalendarEvent: false } item) _shell.OpenTasks(item.Id);
-        }));
-        AddHandler(Views.PersonalCalendarView.OpenRemindersRequestedEvent, new RoutedEventHandler((_, _) =>
+        AddHandler(Views.CalendarView.OpenRemindersRequestedEvent, new RoutedEventHandler((_, _) =>
         {
             if (!_shell.CanNavigate || model.Calendar?.SelectedItem is not { } item || model.Planning is not { } planning) return;
             planning.Refresh();

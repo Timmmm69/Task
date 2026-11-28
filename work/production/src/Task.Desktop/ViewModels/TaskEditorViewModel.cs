@@ -60,6 +60,22 @@ public sealed partial class TaskEditorViewModel : ViewModelBase
         SetStatus($"Черновик на выбранное время · {slot.Zone.Id}. Окно не зарезервировано; сохраните задачу после проверки.");
     }
 
+    internal void SeedCalendarPosition(CalendarDraftPosition position)
+    {
+        if (Mode != TaskEditorMode.Create) throw new InvalidOperationException("Only a create draft can be seeded.");
+        if (position.MonthOnly)
+        {
+            Card.DerivePlanningMonth = false;
+            Card.PlanningMonthText = position.Date.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+            return;
+        }
+        _slotZone = position.Zone;
+        Card.ScheduleZone = position.Zone;
+        Card.Date = position.Date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+        if (position.Time is { } time)
+            StartText = position.Date.ToDateTime(time).ToString("g", RussianCulture);
+    }
+
     public TaskEditorViewModel(TaskEditorMode mode, DesktopTaskDto? source = null, bool personal = false)
     {
         _personal = personal;

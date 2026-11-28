@@ -317,7 +317,7 @@ internal sealed class CorporateApplicationContext : IApplicationExecutionContext
             recurrence: new RecurrencePaneViewModel(new DesktopRecurrenceApiClient(CreateHttpClient(), serverEndpoint, sessionService),
                 sessionService.CurrentSessionMetadata!.UserId, tasksClient), userSettings: workClient.GetUserSettingsAsync,
             employeeDirectory: new DesktopAdministrationApiClient(CreateHttpClient(), serverEndpoint, sessionService, connectivity))
-        { Usage = RecordUsage };
+        { Usage = RecordUsage, AgendaTasks = tasksClient };
         var today = new TodayViewModel(
             calendarClient,
             sessionService.CurrentSessionMetadata?.Capabilities ?? Array.Empty<string>(),
