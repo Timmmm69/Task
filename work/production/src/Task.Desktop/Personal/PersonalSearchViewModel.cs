@@ -47,14 +47,11 @@ public sealed class PersonalSearchViewModel : ViewModelBase, IDisposable
     public IReadOnlyList<PersonalSearchRow> Results => _visible;
     public PersonalSearchRow? Selected { get => _selected; set { if ((!_replacing || value is not null) && SetProperty(ref _selected, value)) { _openMessage = null; NotifyState(); } } }
     public bool HasSelection => Selected is not null;
-    public bool ShowSelectionHint => !HasSelection;
     public bool IsLoading => Hub.IsSearchLoading;
     public bool HasError => !IsLoading && (_openMessage is not null || _submitted && Hub.FeedbackKind is WorkHubFeedbackKind.Error or WorkHubFeedbackKind.Warning);
     public string? ErrorText => _openMessage ?? Hub.SearchMessage ?? Hub.Message;
     public bool ShowPrompt => !IsLoading && !HasError && !_submitted;
     public bool ShowEmpty => !IsLoading && !HasError && _submitted && Results.Count == 0;
-    public string PromptTitle => Query.Trim().Length is < 2 or > 200 ? "Что хотите найти?" : "Запрос готов к поиску";
-    public string PromptText => "Введите от 2 до 200 символов и нажмите Enter или «Найти». Поиск проверяет названия, описания, имена, заметки и пути каталога.";
     public string Summary => IsLoading ? "Ищем в личной базе…" : !_submitted ? "Только активные записи · архив и корзина не входят в поиск" : $"Найдено: {Results.Count} из {_rows.Count} · {Hub.SearchTypeFilter}";
     public string Constraint => Hub.SearchTypeFilter == "Все" ? "Все типы записей" : $"Тип: {Hub.SearchTypeFilter}";
     private void OnSearchFailed(Exception _) { _openMessage = "Не удалось выполнить поиск. Повторите запрос."; NotifyState(); }
@@ -99,7 +96,7 @@ public sealed class PersonalSearchViewModel : ViewModelBase, IDisposable
     }
     private void NotifyState()
     {
-        foreach (var name in new[] { nameof(IsLoading), nameof(HasError), nameof(ErrorText), nameof(ShowPrompt), nameof(ShowEmpty), nameof(PromptTitle), nameof(Summary), nameof(Constraint), nameof(HasSelection), nameof(ShowSelectionHint) }) OnPropertyChanged(name);
+        foreach (var name in new[] { nameof(IsLoading), nameof(HasError), nameof(ErrorText), nameof(ShowPrompt), nameof(ShowEmpty), nameof(Summary), nameof(Constraint), nameof(HasSelection) }) OnPropertyChanged(name);
         OpenCommand.RaiseCanExecuteChanged();
     }
     public void Dispose()

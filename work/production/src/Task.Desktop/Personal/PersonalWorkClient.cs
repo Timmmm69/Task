@@ -36,6 +36,9 @@ public sealed class PersonalWorkClient(PersonalTaskStore store) : IDesktopWorkAp
     }, cancellationToken);
     public System.Threading.Tasks.Task<DesktopWorkResult<IReadOnlyList<DesktopLifecycleItem>>> GetArchiveAsync(CancellationToken cancellationToken = default) => Run(() => store.WorkspaceLifecycle("archived"), cancellationToken);
     public System.Threading.Tasks.Task<DesktopWorkResult<IReadOnlyList<DesktopLifecycleItem>>> GetTrashAsync(CancellationToken cancellationToken = default) => Run(() => store.WorkspaceLifecycle("trashed"), cancellationToken);
+    internal System.Threading.Tasks.Task<DesktopWorkResult<bool>> TrashAsync(Guid id, long version, CancellationToken token) =>
+        Run(() => { store.ChangeWorkspaceLifecycle(id, version, "trash"); return true; }, token);
+
     public System.Threading.Tasks.Task<DesktopWorkResult<bool>> RestoreArchiveAsync(Guid objectId, long version, CancellationToken cancellationToken = default) => Run(() => { store.ChangeWorkspaceLifecycle(objectId, version, "unarchive"); return true; }, cancellationToken);
     public System.Threading.Tasks.Task<DesktopWorkResult<bool>> RestoreTrashAsync(Guid objectId, long version, CancellationToken cancellationToken = default) => Run(() => { store.ChangeWorkspaceLifecycle(objectId, version, "restore"); return true; }, cancellationToken);
     public System.Threading.Tasks.Task<DesktopWorkResult<DesktopUserSettings>> GetUserSettingsAsync(CancellationToken cancellationToken = default) => Run(store.WorkspaceSettings, cancellationToken);

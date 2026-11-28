@@ -37,5 +37,13 @@ public partial class PersonalTaskBrowserView : UserControl
         Inspector.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
         Inspector.BringIntoView(new Rect(0, 0, 1, 32));
     }
+    private async void OnTrash(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not PersonalTasksViewModel model || model.Selected is not { } item || !model.TrashTaskCommand.CanExecute(null)) return;
+        if (PersonalConfirmationDialog.Confirm(Window.GetWindow(this), "Удалить задачу?", $"«{item.Title}» можно будет восстановить из корзины.", "В корзину")
+            && model.Selected == item && model.TrashTaskCommand.CanExecute(null))
+            await model.TrashTaskCommand.ExecuteAsync();
+    }
+
     private void OnReset(object sender, RoutedEventArgs e) { if (DataContext is PersonalTasksViewModel model && model.CanSelectTask) model.ResetViewFilters(); }
 }

@@ -55,19 +55,19 @@
     </StackPanel>
    </StackPanel></Border></ScrollViewer>
   </Expander>
-  <Border Grid.Row="4"><Border.Style><Style TargetType="Border" BasedOn="{StaticResource Personal.Feedback}"><Style.Triggers><DataTrigger Binding="{Binding IsInbox}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></Border.Style><StackPanel>
+  <Border Grid.Row="4"><Border.Style><Style TargetType="Border" BasedOn="{StaticResource Personal.Feedback}"><Style.Triggers><DataTrigger Binding="{Binding IsInbox}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></Border.Style><DockPanel><Button DockPanel.Dock="Right" Content="×" Click="OnDismissFeedback" ToolTip="Закрыть сообщение" AutomationProperties.Name="Закрыть сообщение" Padding="8,2" MinWidth="32" VerticalAlignment="Top"/><StackPanel>
    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
    <TextBlock Text="Текущие фильтры скрывают задачу. При открытии фильтры будут сброшены." TextWrapping="Wrap" Visibility="{Binding SavedTaskHiddenByFilters,Converter={StaticResource Task.BooleanToVisibilityConverter}}"/>
    <WrapPanel>
     <Button Content="Открыть" Command="{Binding OpenSavedTaskCommand}" Visibility="{Binding ShowSavedTaskAction,Converter={StaticResource Task.BooleanToVisibilityConverter}}" Style="{StaticResource Task.Button.Secondary}" Margin="0,8,8,0" AutomationProperties.AutomationId="PersonalOpenSavedTask"/>
     <Button Content="Создать ещё" Command="{Binding CreateAnotherTaskCommand}" Visibility="{Binding ShowCreateSuccess,Converter={StaticResource Task.BooleanToVisibilityConverter}}" Style="{StaticResource Task.Button.Secondary}" Margin="0,8,0,0" AutomationProperties.AutomationId="PersonalCreateAnotherTask"/>
    </WrapPanel>
-  </StackPanel></Border>
+  </StackPanel></DockPanel></Border>
 
   <Grid Grid.RowSpan="5" Background="#66000000" Visibility="{Binding HasEditor,Converter={StaticResource Task.BooleanToVisibilityConverter}}" Panel.ZIndex="50" Margin="-20,-16" KeyboardNavigation.TabNavigation="Cycle" state:FormKeyboard.Save="{Binding SaveCommand}" AutomationProperties.Name="Редактор личной задачи">
    <Border MaxWidth="660" Margin="20" Style="{StaticResource Task.Inspector.Panel}" Padding="0">
     <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-     <Border Padding="24,18" BorderBrush="{DynamicResource Task.Brush.Border.Default}" BorderThickness="0,0,0,1"><TextBlock Text="{Binding Editor.Heading}" Style="{StaticResource Task.Shell.PageTitle}"/></Border>
+     <Border Padding="24,18" BorderBrush="{DynamicResource Task.Brush.Border.Default}" BorderThickness="0,0,0,1"><DockPanel><Button DockPanel.Dock="Right" Content="×" Click="OnCancelEditor" ToolTip="Закрыть редактор задачи" AutomationProperties.Name="Закрыть редактор задачи" Padding="8,2" MinWidth="32" VerticalAlignment="Top"/><TextBlock Text="{Binding Editor.Heading}" Style="{StaticResource Task.Shell.PageTitle}"/></DockPanel></Border>
      <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel DataContext="{Binding Editor}" Margin="24,0,24,20">
       <StackPanel IsEnabled="{Binding DataContext.IsNotBusy,ElementName=PersonalTasks}">
        <TextBlock Visibility="{Binding Card.HasParent,Converter={StaticResource Task.BooleanToVisibilityConverter}}" Text="{Binding Card.Parent.Name,StringFormat=Родитель: {0}}" Margin="0,12,0,0" TextWrapping="Wrap"/>

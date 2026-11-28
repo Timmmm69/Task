@@ -9,23 +9,10 @@ public partial class PersonalLifecycleView : UserControl
     public PersonalLifecycleView()
     {
         InitializeComponent();
-        SizeChanged += (_, _) => UpdateLayoutMode();
-        BodyScroll.SizeChanged += (_, _) => UpdateLayoutMode();
+        _ = new PersonalRecordTabs(CenterTabs, DetailTab, RecordsList, CloseDetail);
     }
+
     private PersonalWorkspaceViewModel? Model => DataContext as PersonalWorkspaceViewModel;
-    private void UpdateLayoutMode()
-    {
-        if (BodyScroll.ActualHeight <= 0) return;
-        var narrow = ActualWidth < 820;
-        BrowserGrid.Height = narrow ? double.NaN : Math.Max(BodyScroll.ActualHeight, 300);
-        DetailsColumn.Width = narrow ? new GridLength(0) : new GridLength(330);
-        BrowserGrid.RowDefinitions[0].Height = narrow ? new GridLength(340) : new GridLength(1, GridUnitType.Star);
-        DetailsRow.Height = narrow ? GridLength.Auto : new GridLength(0);
-        DetailsScroll.VerticalScrollBarVisibility = narrow ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
-        Grid.SetColumn(DetailsPanel, narrow ? 0 : 1); Grid.SetRow(DetailsPanel, narrow ? 1 : 0);
-        DetailsPanel.Margin = narrow ? new Thickness(0, 16, 0, 0) : new Thickness(0);
-        ListRegion.Margin = narrow ? new Thickness(0) : new Thickness(0, 0, 20, 0);
-    }
     private void OnReset(object sender, RoutedEventArgs e) => Model?.ResetLifecycleFilters();
     private async void OnTrash(object sender, RoutedEventArgs e)
     {

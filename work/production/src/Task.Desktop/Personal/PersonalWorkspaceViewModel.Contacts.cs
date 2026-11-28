@@ -50,7 +50,7 @@ public sealed partial class PersonalWorkspaceViewModel
     public string ContactsEmptyHint => _contactRows.Count == 0 ? "Добавьте первый контакт. Он будет доступен для поиска и связей с записями." : "Попробуйте другое имя или сбросьте поиск и фильтр.";
     public bool HasContactSelection => ContactSelection is not null;
     public bool ShowContactDetails => !IsContactCreating && HasContactSelection;
-    public bool ShowContactSelectionHint => !IsContactCreating && !HasContactSelection;
+    public bool CanShowContactTab => IsContactCreating || HasContactSelection;
     public bool IsContactSelectionHidden => ContactSelection is { } selected && VisibleContacts.All(r => r.Id != selected.Id);
     public bool IsContactCreating { get => _contactCreating; set { if (SetProperty(ref _contactCreating, value)) NotifyContactDetails(); } }
     public PersonalContactRow? ContactSelection
@@ -121,7 +121,7 @@ public sealed partial class PersonalWorkspaceViewModel
     }
     private void NotifyContactDetails()
     {
-        foreach (var name in new[] { nameof(ContactSelection), nameof(HasContactSelection), nameof(ShowContactDetails), nameof(ShowContactSelectionHint), nameof(IsContactSelectionHidden) }) OnPropertyChanged(name);
+        foreach (var name in new[] { nameof(ContactSelection), nameof(HasContactSelection), nameof(ShowContactDetails), nameof(CanShowContactTab), nameof(IsContactSelectionHidden) }) OnPropertyChanged(name);
     }
     public void ResetContactFilters()
     {

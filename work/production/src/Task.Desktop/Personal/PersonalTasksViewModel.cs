@@ -62,6 +62,7 @@ public sealed partial class PersonalTasksViewModel : ViewModelBase, IDisposable
         CreateAnotherTaskCommand = new(async (_, _) => await OpenAsync(null, _savedCreateContext), _ => ShowCreateSuccess && CanNavigate);
         OpenTasksCommand = new((_, _) => { OpenTasksRequested?.Invoke(null); return System.Threading.Tasks.Task.CompletedTask; }, _ => CanNavigate);
         OpenSavedTaskCommand = new((_, _) => { OpenTasksRequested?.Invoke(_savedTaskId); return System.Threading.Tasks.Task.CompletedTask; }, _ => CanNavigate && _savedTaskId.HasValue);
+        TrashTaskCommand = new(async (_, _) => await TrashSelectedTaskAsync(), _ => CanTrashTask);
         EditCommand = new(async (_, _) => await OpenAsync(Selected?.Source), _ => CanEdit && CanSelectTask);
         OpenRowCommand = new(async (p, _) =>
         {
@@ -90,7 +91,7 @@ public sealed partial class PersonalTasksViewModel : ViewModelBase, IDisposable
         DeleteMyViewCommand = new((_, _) => { _viewState?.SetTaskListView("personal", null); NotifyMyViewChanged(); return System.Threading.Tasks.Task.CompletedTask; }, _ => HasMyView);
         foreach (var command in Commands) command.ExecutionFailed += _ => Message = "Не удалось выполнить действие. Введённые данные остались в форме.";
     }
-    private IEnumerable<AsyncCommand> Commands => [OpenRowCommand, AddSubtaskCommand, RefreshCommand, NewCommand, OpenTasksCommand, OpenSavedTaskCommand, CreateAnotherTaskCommand, EditCommand, SaveCommand, CancelCommand, CaptureCommand, TransitionCommand, ReloadEditorCommand, AddCheckCommand, ToggleCheckCommand, RemoveCheckCommand, ShowCompletedCommand, SaveMyViewCommand, ApplyMyViewCommand, DeleteMyViewCommand];
+    private IEnumerable<AsyncCommand> Commands => [TrashTaskCommand, OpenRowCommand, AddSubtaskCommand, RefreshCommand, NewCommand, OpenTasksCommand, OpenSavedTaskCommand, CreateAnotherTaskCommand, EditCommand, SaveCommand, CancelCommand, CaptureCommand, TransitionCommand, ReloadEditorCommand, AddCheckCommand, ToggleCheckCommand, RemoveCheckCommand, ShowCompletedCommand, SaveMyViewCommand, ApplyMyViewCommand, DeleteMyViewCommand];
     public AsyncCommand RefreshCommand { get; }
     public MonthlyTasksViewModel MonthlyPlan { get; }
     public AsyncCommand NewCommand { get; }
@@ -159,6 +160,8 @@ public sealed partial class PersonalTasksViewModel : ViewModelBase, IDisposable
         return true;
     }
     public bool IsToday => SelectedSection.Title == "Сегодня";
+    public bool CanTrashTask => CanSelectTask && Selected is not null;
+    public AsyncCommand TrashTaskCommand { get; }
     public AsyncCommand EditCommand { get; }
     public AsyncCommand SaveCommand { get; }
     public AsyncCommand CancelCommand { get; }
@@ -548,6 +551,26 @@ public sealed partial class PersonalTasksViewModel : ViewModelBase, IDisposable
         }
         finally { IsBusy = false; }
     }
+    internal void DismissFeedback() => Message = "";
+
+    private async System.Threading.Tasks.Task TrashSelectedTaskAsync()
+    {
+        if (Selected is not { Source: var task }) return;
+        IsBusy = true;
+        try
+        {
+            var result = await _client.Work.TrashAsync(task.Id, task.Version, _lifetime.Token);
+            if (result is Work.DesktopWorkResult<bool>.Succeeded)
+            {
+                Message = $"Задача «{task.Title}» перемещена в корзину.";
+                await ReloadAsync();
+            }
+            else Message = result is Work.DesktopWorkResult<bool>.ValidationFailure failure
+                ? failure.Message : "Задача изменилась или больше недоступна. Обновите список.";
+        }
+        finally { IsBusy = false; }
+    }
+
     private async System.Threading.Tasks.Task TransitionAsync(DesktopTaskStatus status)
     {
         if (Selected is not { } item) return; IsBusy = true;
@@ -607,7 +630,7 @@ public sealed partial class PersonalTasksViewModel : ViewModelBase, IDisposable
         new("Чек-лист", () => !string.IsNullOrEmpty(CheckText), () => IsBusy, AddCheckCommand),
         new("Связи задачи", () => Documents?.HasDraft == true, () => Documents?.IsMutating == true, null),
     ];
-    private void Notify() { Documents?.Notify(); OnPropertyChanged(nameof(CanAddSubtask)); OnPropertyChanged(nameof(SubtaskActionHint)); OnPropertyChanged(nameof(CanEdit)); OnPropertyChanged(nameof(CanSelectTask)); OnPropertyChanged(nameof(CanNavigate)); foreach (var command in Commands) command?.RaiseCanExecuteChanged(); MonthlyPlan?.NotifyCommands(); }
+    private void Notify() { OnPropertyChanged(nameof(CanTrashTask)); Documents?.Notify(); OnPropertyChanged(nameof(CanAddSubtask)); OnPropertyChanged(nameof(SubtaskActionHint)); OnPropertyChanged(nameof(CanEdit)); OnPropertyChanged(nameof(CanSelectTask)); OnPropertyChanged(nameof(CanNavigate)); foreach (var command in Commands) command?.RaiseCanExecuteChanged(); MonthlyPlan?.NotifyCommands(); }
     public void Dispose()
     {
         if (_disposed) return; _disposed = true;

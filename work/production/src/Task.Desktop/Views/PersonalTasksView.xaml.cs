@@ -57,6 +57,8 @@ public partial class PersonalTasksView : UserControl
         else if (model.IsToday) TodaySurface.FocusSelection();
         else TasksList.Focus();
     }
+    private void OnDismissFeedback(object sender, RoutedEventArgs e) => (DataContext as PersonalTasksViewModel)?.DismissFeedback();
+
     private void OnCancelEditor(object sender, RoutedEventArgs e) => RequestCancel();
     internal void RequestCancel()
     {

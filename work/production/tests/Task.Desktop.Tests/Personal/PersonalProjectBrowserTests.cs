@@ -71,5 +71,32 @@ public sealed class PersonalProjectBrowserTests : IDisposable
         Assert.Empty(vm.RelatedProjectTasks); Assert.False(vm.HasProjectSelection);
     }
 
+    [Fact]
+    public async System.Threading.Tasks.Task ToolbarDeletionMovesOnlyTheSelectedRecordsToRecoverableTrash()
+    {
+        using var store = new PersonalTaskStore(new(_root));
+        var project = store.SaveProject(new(Guid.Empty, 0, "Проект", null, DesktopProjectStatus.Active, null, null));
+        var task = store.Create(new DesktopCreateTaskCommand("Задача", DesktopTaskPriority.Normal, card: new TaskCardContent { ProjectId = project.Id }));
+        var other = store.Create(new DesktopCreateTaskCommand("Другая", DesktopTaskPriority.High));
+        using var planning = new PersonalPlanningViewModel(store);
+        using var tasks = new PersonalTasksViewModel(new(store), [new("Задачи", "")]);
+        await tasks.RefreshAsync();
+
+        Assert.False(tasks.TrashTaskCommand.CanExecute(null));
+        tasks.Selected = tasks.Items.Single(row => row.Source.Id == task.Id);
+        await tasks.TrashTaskCommand.ExecuteAsync();
+        Assert.Equal(other.Id, Assert.Single(tasks.Items).Source.Id);
+
+        planning.SelectedProject = project;
+        await planning.TrashProjectCommand.ExecuteAsync();
+        Assert.Empty(planning.VisibleProjects);
+        var trash = store.WorkspaceLifecycle("trashed");
+        Assert.Equal(2, trash.Count);
+        foreach (var row in trash) store.ChangeWorkspaceLifecycle(row.ObjectId, row.Version, "restore");
+
+        Assert.Equal(project.Id, Assert.Single(store.Projects()).Id);
+        Assert.Equal(project.Id, store.Get(task.Id)!.Card!.ProjectId);
+    }
+
     public void Dispose() { if (Directory.Exists(_root)) Directory.Delete(_root, true); }
 }

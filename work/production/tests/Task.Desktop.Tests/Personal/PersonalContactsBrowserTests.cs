@@ -54,7 +54,7 @@ public sealed class PersonalContactsBrowserTests : IDisposable
         Assert.DoesNotContain(model.Hub.Contacts, c => c.Id == anna.Id);
         Assert.Null(model.ContactSelection);
         Assert.Null(model.Selected);
-        Assert.True(model.ShowContactSelectionHint);
+        Assert.False(model.CanShowContactTab);
     }
 
     [Fact]

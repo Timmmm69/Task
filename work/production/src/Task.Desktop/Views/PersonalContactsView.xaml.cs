@@ -7,28 +7,40 @@ namespace Task.Desktop.Views;
 
 public partial class PersonalContactsView : UserControl
 {
+    private readonly PersonalRecordTabs _records;
+
     public PersonalContactsView()
     {
         InitializeComponent();
-        SizeChanged += (_, _) => UpdateLayoutMode();
-        BodyScroll.SizeChanged += (_, _) => UpdateLayoutMode();
+        _records = new(CenterTabs, DetailTab, ContactsList, CloseDetail, EndCreate, EndCreate);
         IsVisibleChanged += (_, _) => { if (IsVisible) Model?.ActivateContactsBrowser(); };
-        DataContextChanged += (_, _) => { if (IsVisible) Model?.ActivateContactsBrowser(); };
+        DataContextChanged += (_, e) =>
+        {
+            if (e.OldValue is PersonalWorkspaceViewModel old) old.OpenObjectRequested -= OnOpenObject;
+            if (Model is { } model)
+            {
+                model.OpenObjectRequested += OnOpenObject;
+                if (IsVisible) model.ActivateContactsBrowser();
+            }
+        };
     }
+
     private PersonalWorkspaceViewModel? Model => DataContext as PersonalWorkspaceViewModel;
-    private void UpdateLayoutMode()
+
+    private void EndCreate()
     {
-        if (BodyScroll.ActualHeight <= 0) return;
-        var narrow = ActualWidth < 820;
-        BrowserGrid.Height = narrow ? double.NaN : Math.Max(BodyScroll.ActualHeight, 380);
-        DetailsScroll.VerticalScrollBarVisibility = narrow ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
-        DetailsColumn.Width = narrow ? new GridLength(0) : new GridLength(340);
-        BrowserGrid.RowDefinitions[0].Height = narrow ? new GridLength(320) : new GridLength(1, GridUnitType.Star);
-        DetailsRow.Height = narrow ? GridLength.Auto : new GridLength(0);
-        Grid.SetColumn(DetailsPanel, narrow ? 0 : 1); Grid.SetRow(DetailsPanel, narrow ? 1 : 0);
-        DetailsPanel.Margin = narrow ? new Thickness(0, 16, 0, 0) : new Thickness(0);
-        ListRegion.Margin = narrow ? new Thickness(0) : new Thickness(0, 0, 20, 0);
+        if (Model is { } model) model.IsContactCreating = false;
     }
+
+    private void OnOpenObject(string type, Guid id)
+    {
+        if (type == "contact" && Model?.ContactSelection?.Id == id)
+        {
+            EndCreate();
+            _records.Open();
+        }
+    }
+
     private void OnReset(object sender, RoutedEventArgs e) => Model?.ResetContactFilters();
     private async void OnRefresh(object sender, RoutedEventArgs e)
     {
@@ -40,12 +52,8 @@ public partial class PersonalContactsView : UserControl
     {
         if (Model is not { } model) return;
         model.IsContactCreating = true;
+        _records.Open();
         DetailsScroll.ScrollToTop(); NewFirstName.BringIntoView(); NewFirstName.Focus();
-    }
-    private void OnCloseCreate(object sender, RoutedEventArgs e)
-    {
-        if (Model is { } model) model.IsContactCreating = false;
-        ContactSearch.Focus();
     }
     private async void OnCreate(object sender, RoutedEventArgs e)
     {
@@ -57,7 +65,7 @@ public partial class PersonalContactsView : UserControl
         model.ResetContactFilters();
         model.ContactSelection = model.VisibleContacts.Single(c => c.Id == created.Id);
         ContactsList.ScrollIntoView(model.ContactSelection);
-        ContactsList.Focus();
+        _records.Open();
     }
     private async void OnTrash(object sender, RoutedEventArgs e)
     {
@@ -66,16 +74,8 @@ public partial class PersonalContactsView : UserControl
     }
     private void OnKeyDown(object sender, KeyEventArgs e)
     {
-        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F) { ContactSearch.Focus(); ContactSearch.SelectAll(); e.Handled = true; }
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F) { CenterTabs.SelectedIndex = 0; CenterTabs.UpdateLayout(); ContactSearch.Focus(); ContactSearch.SelectAll(); e.Handled = true; }
         else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.N) { OnNew(sender, e); e.Handled = true; }
         else if (e.Key == Key.F5) { OnRefresh(sender, e); e.Handled = true; }
-    }
-    private void OnListKey(object sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Enter || Model?.HasContactSelection != true) return;
-        Model.IsContactCreating = false;
-        DetailsPanel.BringIntoView();
-        DetailsPanel.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
-        e.Handled = true;
     }
 }

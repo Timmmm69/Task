@@ -50,6 +50,13 @@ public sealed partial class PersonalPlanningViewModel : ViewModelBase, IDisposab
         _defaultOffset = _offset;
         RefreshCommand = new((_, _) => ReloadPlanningAsync(), _ => !IsBusy);
         NewProjectCommand = new((_, _) => { EditProject(null); return System.Threading.Tasks.Task.CompletedTask; }, _ => !IsBusy && !IsProjectEditing);
+        TrashProjectCommand = new((_, _) => Run(() =>
+        {
+            var project = SelectedProject!;
+            _store.ChangeWorkspaceLifecycle(project.Id, project.Version, "trash");
+            Refresh();
+            ProjectsChanged?.Invoke();
+        }, "Проект перемещён в корзину."), _ => CanTrashProject);
         EditProjectCommand = new((_, _) => { EditProject(SelectedProject); return System.Threading.Tasks.Task.CompletedTask; }, _ => !IsBusy && !IsProjectEditing && SelectedProject is not null);
         SaveProjectCommand = new((_, _) => Run(SaveProject), _ => !IsBusy && IsProjectEditing);
         CancelProjectCommand = new((_, _) => { IsProjectEditing = false; FilterProjects(); return System.Threading.Tasks.Task.CompletedTask; }, _ => !IsBusy);
@@ -94,6 +101,8 @@ public sealed partial class PersonalPlanningViewModel : ViewModelBase, IDisposab
     internal void ReportPresentationError(string message) => Message = message;
     public AsyncCommand RefreshCommand { get; }
     public AsyncCommand NewProjectCommand { get; }
+    public bool CanTrashProject => CanSelectProject && SelectedProject is not null;
+    public AsyncCommand TrashProjectCommand { get; }
     public AsyncCommand EditProjectCommand { get; }
     public AsyncCommand SaveProjectCommand { get; }
     public AsyncCommand CancelProjectCommand { get; }
@@ -133,7 +142,7 @@ public sealed partial class PersonalPlanningViewModel : ViewModelBase, IDisposab
         else Message = "Связанный объект больше недоступен. Уведомление сохранено в истории.";
     }
     public event Action? ProjectsChanged;
-    private IEnumerable<AsyncCommand> Commands => [OpenProjectTaskCommand, RefreshCommand, NewProjectCommand, EditProjectCommand, SaveProjectCommand, CancelProjectCommand, AddReminderCommand, CancelReminderCommand, ReadNotificationCommand, ReadAllNotificationsCommand, SnoozeNotificationCommand, OpenNotificationCommand];
+    private IEnumerable<AsyncCommand> Commands => [TrashProjectCommand, OpenProjectTaskCommand, RefreshCommand, NewProjectCommand, EditProjectCommand, SaveProjectCommand, CancelProjectCommand, AddReminderCommand, CancelReminderCommand, ReadNotificationCommand, ReadAllNotificationsCommand, SnoozeNotificationCommand, OpenNotificationCommand];
     private System.Threading.Tasks.Task Run(Action action, string success = "Сохранено на этом компьютере.", bool busy = true)
     {
         if (busy) IsBusy = true;
@@ -206,6 +215,6 @@ public sealed partial class PersonalPlanningViewModel : ViewModelBase, IDisposab
     internal IReadOnlyList<ModeSwitchEditor> InspectDrafts() =>
     [new("Личный проект", () => IsProjectEditing, () => IsBusy, SaveProjectCommand),
         new("Личное напоминание", () => Target is not null || AbsoluteTime.Length != 0 || OffsetMinutes != _defaultOffset, () => IsBusy, AddReminderCommand)];
-    private void Notify() { foreach (var command in Commands) command?.RaiseCanExecuteChanged(); OnPropertyChanged(nameof(CanSelectProject)); OnPropertyChanged(nameof(ShowProjectEmpty)); }
+    private void Notify() { OnPropertyChanged(nameof(CanTrashProject)); foreach (var command in Commands) command?.RaiseCanExecuteChanged(); OnPropertyChanged(nameof(CanSelectProject)); OnPropertyChanged(nameof(ShowProjectEmpty)); }
     public void Dispose() { foreach (var command in Commands) command.Dispose(); }
 }

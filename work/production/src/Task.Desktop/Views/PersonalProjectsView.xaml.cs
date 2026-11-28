@@ -28,6 +28,14 @@ public partial class PersonalProjectsView : System.Windows.Controls.UserControl
         DetailsPanel.Margin = narrow ? new Thickness(0, 12, 0, 0) : new Thickness(0);
         ListRegion.Margin = narrow ? new Thickness(0) : new Thickness(0, 0, 20, 0);
     }
+    private async void OnTrash(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not PersonalPlanningViewModel model || model.SelectedProject is not { } item || !model.TrashProjectCommand.CanExecute(null)) return;
+        if (PersonalConfirmationDialog.Confirm(Window.GetWindow(this), "Удалить проект?", $"«{item.Name}» можно будет восстановить из корзины.", "В корзину")
+            && model.SelectedProject == item && model.TrashProjectCommand.CanExecute(null))
+            await model.TrashProjectCommand.ExecuteAsync();
+    }
+
     private void OnReset(object sender, RoutedEventArgs e)
     {
         if (DataContext is PersonalPlanningViewModel model) model.ResetProjectFilters();
