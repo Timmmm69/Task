@@ -7,7 +7,7 @@
         mc:Ignorable="d" d:DesignHeight="700" d:DesignWidth="980"
         AutomationProperties.Name="Проекты" AutomationProperties.AutomationId="ProjectsView" Unloaded="ProjectsUnloaded" Background="{DynamicResource Task.Brush.Surface.Base}" UseLayoutRounding="True" SnapsToDevicePixels="True">
     <UserControl.Resources>
-        <SolidColorBrush x:Key="Project.Canvas" Color="#F7F7F7"/>
+        <SolidColorBrush x:Key="Project.Canvas" Color="#F6F8FA"/>
         <SolidColorBrush x:Key="Project.Coral" Color="{DynamicResource Task.Color.Brand.Primary}"/>
         <SolidColorBrush x:Key="Project.CoralHover" Color="{DynamicResource Task.Color.Brand.Strong}"/>
         <SolidColorBrush x:Key="Project.Rose" Color="{DynamicResource Task.Color.Brand.Soft}"/>

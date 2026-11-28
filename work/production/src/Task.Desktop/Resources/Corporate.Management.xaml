@@ -3,7 +3,7 @@
     <SolidColorBrush x:Key="Corporate.Management.Coral" Color="{DynamicResource Task.Color.Brand.Primary}"/>
     <SolidColorBrush x:Key="Corporate.Management.CoralStrong" Color="{DynamicResource Task.Color.Brand.Strong}"/>
     <SolidColorBrush x:Key="Corporate.Management.Rose" Color="{DynamicResource Task.Color.Brand.Soft}"/>
-    <SolidColorBrush x:Key="Corporate.Management.RoseLine" Color="#E8CCD2"/>
+    <SolidColorBrush x:Key="Corporate.Management.RoseLine" Color="{DynamicResource Task.Color.Border.Default}"/>
     <SolidColorBrush x:Key="Corporate.Management.TealSoft" Color="#E8F4F8"/>
     <SolidColorBrush x:Key="Corporate.Management.TealLine" Color="#D4E8EE"/>
 

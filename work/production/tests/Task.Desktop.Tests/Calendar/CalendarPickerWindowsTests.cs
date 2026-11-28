@@ -62,11 +62,36 @@ public sealed partial class CalendarEmployeePickerTests
                     ] };
                     using var vm = new CalendarViewModel(client, Grants, TimeZoneInfo.Utc, day.ToDateTime(TimeOnly.MinValue),
                         clock: () => start, employeeDirectory: Directory());
+                    vm.CanCreateTaskDraft = () => true;
+                    vm.CreateTaskDraft = (_, _) => AsyncTask.CompletedTask;
                     await vm.ActivateAsync();
                     var view = new CalendarView { DataContext = vm };
                     window = new Window { Content = view, Width = 1148, Height = 768, Title = "Варава Дент · Calendar Picker test" };
                     window.Show(); window.Activate(); Pump();
+                    Assert.DoesNotContain(Descendants<TextBlock>(view), block => block.IsVisible && block.Text == "Календарь");
+                    var periodSearch = Descendants<TextBox>(view).Single(box =>
+                        System.Windows.Automation.AutomationProperties.GetName(box) == "Поиск в этом периоде");
+                    var searchSlot = System.Windows.Controls.Primitives.LayoutInformation.GetLayoutSlot(periodSearch);
+                    Assert.True(searchSlot.Height >= periodSearch.ActualHeight);
+                    Assert.Equal(TextAlignment.Center, periodSearch.TextAlignment);
                     SaveFrame(view, "calendar-week-1366-workspace.png");
+                    var createButton = Descendants<Button>(view).Single(button =>
+                        System.Windows.Automation.AutomationProperties.GetAutomationId(button) == "CalendarNewEvent");
+                    createButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Pump();
+                    var menu = PresentationSource.CurrentSources.OfType<PresentationSource>()
+                        .Where(source => source.RootVisual != null)
+                        .SelectMany(source => Descendants<ContextMenu>(source.RootVisual)).Single(popup => popup.IsOpen);
+                    if (!SystemParameters.HighContrast)
+                    {
+                        Assert.IsType<Border>(menu.Template.FindName("MenuChrome", menu));
+                        var eventItem = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Новое событие"));
+                        Assert.Equal(new[] { "Новая задача", "Новое событие" }, menu.Items.OfType<MenuItem>().Select(item => item.Header));
+                        eventItem.Focus(); Pump();
+                        var row = Assert.IsType<Border>(eventItem.Template.FindName("MenuRow", eventItem));
+                        Assert.Same(menu.FindResource("Task.Brush.Brand.Soft"), row.Background);
+                        SaveFrame(menu, "calendar-create-menu.png");
+                    }
+                    menu.IsOpen = false; Pump();
                     var more = Assert.Single(Descendants<Button>(view), button => button.IsVisible && Equals(button.Content, 1));
                     more.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Pump();
                     Assert.Equal(4, vm.AgendaDayList!.Items.Count);

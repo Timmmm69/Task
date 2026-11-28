@@ -47,7 +47,7 @@
     <Style x:Key="Task.Files.Text" TargetType="TextBox" BasedOn="{StaticResource Task.Input.Text}">
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
             <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource Task.Radius.Control}">
-                <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" Focusable="False"/>
+                <ScrollViewer x:Name="PART_ContentHost" Focusable="False"/>
             </Border>
             <ControlTemplate.Triggers>
                 <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Task.Brush.Brand.Primary}"/><Setter Property="BorderThickness" Value="2"/></Trigger>
@@ -96,7 +96,7 @@
                         </Border>
                     </ControlTemplate></ToggleButton.Template>
                 </ToggleButton>
-                <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" Margin="10,7,36,7" VerticalAlignment="Center" IsHitTestVisible="False" ClipToBounds="True"/>
+                <ContentPresenter HorizontalAlignment="Center" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" Margin="10,7,36,7" VerticalAlignment="Center" IsHitTestVisible="False" ClipToBounds="True"/>
                 <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False">
                     <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource Task.Radius.Control}" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}" Margin="0,4,0,0" Padding="4">
                         <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>

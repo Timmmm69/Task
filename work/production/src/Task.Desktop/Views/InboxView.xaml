@@ -229,7 +229,7 @@
                                  AutomationProperties.Name="Быстро добавить во входящие"
                                  AutomationProperties.AutomationId="InboxCaptureTextBox"
                                  AutomationProperties.HelpText="Нажмите Enter, чтобы записать. Детали можно добавить при разборе." />
-                        <TextBlock Text="Например, уточнить сроки поставки" Margin="15,0" VerticalAlignment="Center"
+                        <TextBlock TextAlignment="Center" Text="Например, уточнить сроки поставки" Margin="15,0" VerticalAlignment="Center"
                                    IsHitTestVisible="False" TextTrimming="CharacterEllipsis">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Task.Workspace.Meta}">
@@ -237,7 +237,7 @@
                                     <Setter Property="Visibility" Value="Collapsed" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding CaptureText}" Value=""><Setter Property="Visibility" Value="Visible" /></DataTrigger>
-                                    </Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsKeyboardFocusWithin, ElementName=InboxCaptureTextBox}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>

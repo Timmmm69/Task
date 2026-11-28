@@ -11,7 +11,7 @@
         <SolidColorBrush x:Key="Contacts.Coral" Color="{DynamicResource Task.Color.Brand.Primary}"/>
         <SolidColorBrush x:Key="Contacts.CoralPressed" Color="{DynamicResource Task.Color.Brand.Strong}"/>
         <SolidColorBrush x:Key="Contacts.Rose" Color="{DynamicResource Task.Color.Brand.Soft}"/>
-        <SolidColorBrush x:Key="Contacts.RoseLine" Color="#E8CCD2"/>
+        <SolidColorBrush x:Key="Contacts.RoseLine" Color="{DynamicResource Task.Color.Border.Default}"/>
         <Style x:Key="Contacts.Panel" TargetType="Border" BasedOn="{StaticResource Task.Surface.Base}">
             <Setter Property="CornerRadius" Value="12"/>
             <Setter Property="BorderThickness" Value="1"/>
@@ -106,7 +106,7 @@
                     <ControlTemplate TargetType="TextBox">
                         <Border x:Name="Chrome" CornerRadius="8" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
-                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" Focusable="False"
+                            <ScrollViewer x:Name="PART_ContentHost" Focusable="False"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                           VerticalScrollBarVisibility="{TemplateBinding VerticalScrollBarVisibility}"
                                           HorizontalScrollBarVisibility="{TemplateBinding HorizontalScrollBarVisibility}"/>

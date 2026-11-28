@@ -19,6 +19,94 @@
         <ResourceDictionary Source="Files.Controls.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
+    <Style x:Key="Task.Menu.Surface" TargetType="Border">
+        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="Padding" Value="4" />
+        <Setter Property="Background" Value="{DynamicResource Task.Brush.Surface.Base}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Task.Brush.Border.Default}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style TargetType="MenuItem">
+        <Style.Triggers>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="False" />
+                    <Condition Binding="{Binding Role, RelativeSource={RelativeSource Self}}" Value="SubmenuItem" />
+                    <Condition Binding="{Binding Icon, RelativeSource={RelativeSource Self}}" Value="{x:Null}" />
+                    <Condition Binding="{Binding IsCheckable, RelativeSource={RelativeSource Self}}" Value="False" />
+                    <Condition Binding="{Binding InputGestureText, RelativeSource={RelativeSource Self}}" Value="" />
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Foreground" Value="{DynamicResource Task.Brush.Text.Primary}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="MenuItem">
+                            <Border x:Name="MenuRow" Background="Transparent" CornerRadius="6" Padding="12,7">
+                                <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsHighlighted" Value="True">
+                                    <Setter TargetName="MenuRow" Property="Background" Value="{DynamicResource Task.Brush.Brand.Soft}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource Task.Brush.Brand.Strong}" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Foreground" Value="{DynamicResource Task.Brush.Text.Disabled}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </MultiDataTrigger>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="False" />
+                    <Condition Binding="{Binding Role, RelativeSource={RelativeSource Self}}" Value="TopLevelHeader" />
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="MenuItem">
+                            <Grid>
+                                <Border x:Name="HeaderChrome" Style="{StaticResource Task.Menu.Surface}" Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center" />
+                                </Border>
+                                <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True"
+                                       IsOpen="{TemplateBinding IsSubmenuOpen}" Focusable="False">
+                                    <Border Style="{StaticResource Task.Menu.Surface}">
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                            <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
+                                        </ScrollViewer>
+                                    </Border>
+                                </Popup>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsHighlighted" Value="True">
+                                    <Setter TargetName="HeaderChrome" Property="BorderBrush" Value="{DynamicResource Task.Brush.Brand.Primary}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </MultiDataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style TargetType="ContextMenu">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="False">
+                <Setter Property="HasDropShadow" Value="False" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ContextMenu">
+                            <Border x:Name="MenuChrome" Style="{StaticResource Task.Menu.Surface}">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
+                                </ScrollViewer>
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
     <Style TargetType="Button" BasedOn="{StaticResource Task.Button.Secondary}">
         <Setter Property="MinHeight" Value="0" />
         <Setter Property="Padding" Value="8,3" />

@@ -4,7 +4,7 @@
 <SolidColorBrush x:Key="Personal.Airbnb.Hairline" Color="{DynamicResource Task.Color.Border.Default}"/>
 <SolidColorBrush x:Key="Personal.Airbnb.Soft" Color="{DynamicResource Task.Color.Surface.Subtle}"/>
 <SolidColorBrush x:Key="Personal.Airbnb.Ink" Color="{DynamicResource Task.Color.Text.Primary}"/>
-<SolidColorBrush x:Key="Personal.Airbnb.Secondary" Color="#717171"/>
+<SolidColorBrush x:Key="Personal.Airbnb.Secondary" Color="{DynamicResource Task.Color.Text.Secondary}"/>
 <ControlTemplate x:Key="Personal.Airbnb.ButtonTemplate" TargetType="Button">
     <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="24">
      <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
@@ -38,6 +38,7 @@
 
 <Style x:Key="Personal.Airbnb.Compact" TargetType="Button" BasedOn="{StaticResource Personal.Airbnb.Pill}"><Setter Property="Padding" Value="14,8"/></Style>
 <Style x:Key="Personal.Airbnb.Input" TargetType="TextBox">
+    <Setter Property="TextAlignment" Value="Center" />
  <Setter Property="SelectionBrush" Value="{DynamicResource Task.Brush.Text.Selection}"/>
  <Setter Property="Background" Value="White"/><Setter Property="Foreground" Value="{StaticResource Personal.Airbnb.Ink}"/>
  <Setter Property="BorderBrush" Value="{StaticResource Personal.Airbnb.Hairline}"/><Setter Property="BorderThickness" Value="1"/>
@@ -58,7 +59,7 @@
 </Style>
 <ControlTemplate x:Key="Personal.Airbnb.NavigationTemplate" TargetType="ListBoxItem">
                     <Border x:Name="TodayNav" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="12" Padding="{TemplateBinding Padding}" Margin="0,2"><ContentPresenter VerticalAlignment="Center"/></Border>
-                    <ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="TodayNav" Property="Background" Value="{DynamicResource Task.Brush.Semantic.InfoSoft}"/><Setter TargetName="TodayNav" Property="BorderBrush" Value="{DynamicResource Task.Brush.Semantic.Info}"/><Setter Property="FontWeight" Value="{DynamicResource Task.Font.Weight.Semibold}"/></Trigger><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="TodayNav" Property="Background" Value="#F7F7F7"/></Trigger><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="TodayNav" Property="BorderBrush" Value="#222222"/></Trigger>
+                    <ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="TodayNav" Property="Background" Value="{DynamicResource Task.Brush.Semantic.InfoSoft}"/><Setter TargetName="TodayNav" Property="BorderBrush" Value="{DynamicResource Task.Brush.Semantic.Info}"/><Setter Property="FontWeight" Value="{DynamicResource Task.Font.Weight.Semibold}"/></Trigger><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="TodayNav" Property="Background" Value="{DynamicResource Task.Brush.Surface.Subtle}"/></Trigger><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="TodayNav" Property="BorderBrush" Value="{DynamicResource Task.Brush.Text.Primary}"/></Trigger>
                         <Trigger Property="IsEnabled" Value="False"><Setter TargetName="TodayNav" Property="BorderBrush" Value="{DynamicResource Task.Brush.Border.Default}"/><Setter Property="Foreground" Value="{DynamicResource Task.Brush.Text.Disabled}"/></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

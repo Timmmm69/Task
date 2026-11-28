@@ -403,8 +403,8 @@
                   AutomationProperties.AutomationId="TasksScreen">
                 <Grid.Resources>
                     <CornerRadius x:Key="Task.Radius.Control">9</CornerRadius>
-                    <SolidColorBrush x:Key="TasksCanvas" Color="#FAF8F7" />
-                    <SolidColorBrush x:Key="TasksDivider" Color="#EBE5E2" />
+                    <SolidColorBrush x:Key="TasksCanvas" Color="{DynamicResource Task.Color.Surface.Subtle}" />
+                    <SolidColorBrush x:Key="TasksDivider" Color="{DynamicResource Task.Color.Border.Default}" />
                     <SolidColorBrush x:Key="Personal.Select.Accent" Color="{DynamicResource Task.Color.Brand.Primary}" />
                     <SolidColorBrush x:Key="Personal.Select.Soft" Color="{DynamicResource Task.Color.Brand.Soft}" />
 
@@ -442,7 +442,7 @@
                     </Style>
                     <Style x:Key="TasksStatusPill" TargetType="Border" BasedOn="{StaticResource Task.Semantic.StatusPill}">
                         <Setter Property="Padding" Value="8,2" />
-                        <Setter Property="Background" Value="#F3F0EE" />
+                        <Setter Property="Background" Value="{DynamicResource Task.Brush.Surface.Hover}" />
                         <Style.Triggers>
                             <Trigger Property="Tag" Value="{x:Static vm:TaskVisualTone.Brand}"><Setter Property="Background" Value="{DynamicResource Task.Brush.Brand.Soft}" /></Trigger>
                             <Trigger Property="Tag" Value="{x:Static vm:TaskVisualTone.Warning}"><Setter Property="Background" Value="#FFF2DA" /></Trigger>
@@ -812,7 +812,7 @@
                                                     </Trigger>
                                                     <Trigger Property="IsSelected" Value="True">
                                                         <Setter TargetName="Row" Property="Background" Value="{StaticResource TasksSelection}" />
-                                                        <Setter TargetName="Row" Property="BorderBrush" Value="#E8CCD2" />
+                                                        <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Task.Brush.Border.Default}" />
                                                         <Setter TargetName="SelectionMark" Property="Visibility" Value="Visible" />
                                                     </Trigger>
                                                     <MultiDataTrigger>
@@ -1118,7 +1118,7 @@
                                 <MenuItem Header="Применить" Command="{Binding ApplyMyViewCommand}" AutomationProperties.Name="Применить Мой вид"/>
                                 <MenuItem Header="Сохранить текущий вид" Command="{Binding SaveMyViewCommand}" AutomationProperties.Name="Сохранить Мой вид"/>
                                 <Separator/>
-                                <MenuItem Header="Удалить сохранённый вид" Command="{Binding DeleteMyViewCommand}"/>
+                                <MenuItem Header="Удалить сохранённый вид" Command="{Binding DeleteMyViewCommand}" AutomationProperties.Name="Удалить Мой вид"/>
                             </MenuItem>
                         </Menu>
                         <Button Content="Сбросить фильтры" Command="{Binding ResetFiltersCommand}"

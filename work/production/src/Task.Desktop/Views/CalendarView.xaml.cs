@@ -181,11 +181,6 @@ public partial class CalendarView : UserControl
         e.Handled = true;
     }
 
-    private void OnClearSearch(object sender, RoutedEventArgs e)
-    {
-        if (DataContext is CalendarViewModel calendar) calendar.AgendaQuery = "";
-    }
-
     private void OnMoreActions(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { ContextMenu: { } menu } button) return;

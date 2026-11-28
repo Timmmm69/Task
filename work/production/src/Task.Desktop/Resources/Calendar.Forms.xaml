@@ -29,7 +29,7 @@
                 <ControlTemplate TargetType="TextBox">
                     <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{StaticResource Calendar.Form.Radius}">
-                        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" />
+                        <ScrollViewer x:Name="PART_ContentHost" />
                     </Border>
                 </ControlTemplate>
             </Setter.Value>
@@ -41,7 +41,7 @@
     </Style>
     <Style x:Key="Calendar.Form.Combo" TargetType="ComboBox" BasedOn="{StaticResource Task.Input.Combo}">
         <Setter Property="BorderBrush" Value="{DynamicResource Personal.Airbnb.Hairline}" />
-        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBox">
@@ -58,7 +58,7 @@
                         </ToggleButton>
                         <Grid IsHitTestVisible="False" Margin="10,5">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="20" /></Grid.ColumnDefinitions>
-                            <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                            <ContentPresenter HorizontalAlignment="Center" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                                               ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" VerticalAlignment="Center" />
                             <Path Grid.Column="1" Data="M 1,1 L 5,5 L 9,1" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5"
                                   Width="10" Height="6" HorizontalAlignment="Right" VerticalAlignment="Center" />
@@ -102,9 +102,8 @@
                                 CornerRadius="{StaticResource Calendar.Form.Radius}">
                             <Grid Margin="{TemplateBinding Padding}">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="32" /></Grid.ColumnDefinitions>
-                                <DatePickerTextBox x:Name="PART_TextBox" BorderThickness="0" Background="Transparent"
-                                                   Foreground="{TemplateBinding Foreground}" Padding="2,0"
-                                                   VerticalContentAlignment="Center" HorizontalContentAlignment="Stretch" />
+                                <DatePickerTextBox Style="{DynamicResource Task.Input.DateText}" x:Name="PART_TextBox" BorderThickness="0" Background="Transparent"
+                                                   Foreground="{TemplateBinding Foreground}" Padding="2,0" />
                                 <Button x:Name="PART_Button" Grid.Column="1" Style="{StaticResource Task.Button.Icon}"
                                         MinHeight="0" MinWidth="0" Padding="0" BorderThickness="0" Background="Transparent" Focusable="False"
                                         AutomationProperties.Name="Открыть календарь" ToolTip="Выбрать дату">

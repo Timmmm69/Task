@@ -4,7 +4,7 @@
  xmlns:state="clr-namespace:Task.Desktop.Infrastructure"
  xmlns:api="clr-namespace:Task.Desktop.TaskApi"
  xmlns:views="clr-namespace:Task.Desktop.Views"
- Background="White" Foreground="#222222" FontFamily="Segoe UI" FontSize="14">
+ Background="White" Foreground="{DynamicResource Task.Brush.Text.Primary}" FontFamily="Segoe UI" FontSize="14">
  <UserControl.Resources><ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source="../Resources/Personal.Airbnb.xaml"/></ResourceDictionary.MergedDictionaries></ResourceDictionary></UserControl.Resources>
  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
   <StackPanel Margin="0,0,0,16">
@@ -29,7 +29,7 @@
     <StackPanel Margin="0,0,24,0">
      <Grid Margin="0,0,0,16"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <StackPanel HorizontalAlignment="Left"><TextBlock Text="Ваши задачи" Style="{StaticResource Personal.Airbnb.Heading}"/><Border Height="2" Background="{DynamicResource Task.Brush.Semantic.Info}" Margin="0,12,0,0"/></StackPanel>
-      <Button Grid.Column="1" Command="{Binding RefreshCommand}" Style="{StaticResource Personal.Airbnb.Pill}" Padding="12,8" BorderThickness="0" ToolTip="Обновить список" AutomationProperties.Name="Обновить задачи на сегодня"><Path Data="{StaticResource Task.Icon.Refresh}" Fill="#222222" Width="18" Height="18" Stretch="Uniform"/></Button>
+      <Button Grid.Column="1" Command="{Binding RefreshCommand}" Style="{StaticResource Personal.Airbnb.Pill}" Padding="12,8" BorderThickness="0" ToolTip="Обновить список" AutomationProperties.Name="Обновить задачи на сегодня"><Path Data="{StaticResource Task.Icon.Refresh}" Fill="{DynamicResource Task.Brush.Text.Primary}" Width="18" Height="18" Stretch="Uniform"/></Button>
      </Grid>
      <ListBox x:Name="TodayTasks" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" IsEnabled="{Binding CanSelectTask}"
        state:TaskRowAction.Command="{Binding OpenRowCommand}" Background="White" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -40,15 +40,15 @@
        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
         <Border x:Name="Row" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="16" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border>
         <ControlTemplate.Triggers>
-         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="#F7F7F7"/></Trigger>
-         <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="#222222"/></Trigger>
-         <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="#222222"/></Trigger>
+         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource Task.Brush.Surface.Subtle}"/></Trigger>
+         <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Task.Brush.Text.Primary}"/></Trigger>
+         <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Task.Brush.Text.Primary}"/></Trigger>
         </ControlTemplate.Triggers>
        </ControlTemplate></Setter.Value></Setter>
       </Style></ListBox.ItemContainerStyle>
       <ListBox.ItemTemplate><DataTemplate>
        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="40"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-        <Border Width="28" Height="28" CornerRadius="14" Background="#F7F7F7" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,2,0,0"><Path Data="{StaticResource Task.Icon.Tasks}" Width="14" Height="14" Stretch="Uniform" Fill="#222222"/></Border>
+        <Border Width="28" Height="28" CornerRadius="14" Background="{DynamicResource Task.Brush.Surface.Subtle}" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,2,0,0"><Path Data="{StaticResource Task.Icon.Tasks}" Width="14" Height="14" Stretch="Uniform" Fill="{DynamicResource Task.Brush.Text.Primary}"/></Border>
         <StackPanel Grid.Column="1">
          <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="16" TextWrapping="Wrap"/>
          <WrapPanel Margin="0,7,0,0"><TextBlock Text="{Binding StatusText}" Foreground="{StaticResource Personal.Airbnb.Secondary}"/><TextBlock Text=" · " Foreground="{StaticResource Personal.Airbnb.Secondary}"/><TextBlock Text="{Binding PriorityText}" Foreground="{StaticResource Personal.Airbnb.Secondary}"/><TextBlock Text="{Binding CompactDurationText}" Foreground="{StaticResource Personal.Airbnb.Secondary}"/></WrapPanel>
@@ -56,7 +56,7 @@
        </Grid>
       </DataTemplate></ListBox.ItemTemplate>
      </ListBox>
-     <Border Background="#F7F7F7" CornerRadius="16" Padding="24" Visibility="{Binding ShowEmpty,Converter={StaticResource Task.BooleanToVisibilityConverter}}">
+     <Border Background="{DynamicResource Task.Brush.Surface.Subtle}" CornerRadius="16" Padding="24" Visibility="{Binding ShowEmpty,Converter={StaticResource Task.BooleanToVisibilityConverter}}">
       <StackPanel><TextBlock Text="На сегодня задач нет" Style="{StaticResource Personal.Airbnb.Heading}"/><TextBlock Text="Можно запланировать что-нибудь или оставить день свободным." Style="{StaticResource Personal.Airbnb.Muted}" Margin="0,8,0,16"/><Button Content="Открыть задачи" Command="{Binding OpenTasksCommand}" Style="{StaticResource Personal.Airbnb.Pill}" HorizontalAlignment="Left"/>
       </StackPanel>
      </Border>
@@ -73,7 +73,7 @@
         <StackPanel><TextBlock Text="Запланировать на" FontSize="12" Foreground="{StaticResource Personal.Airbnb.Secondary}"/><TextBlock Text="{Binding Selected.ScheduleText}" Margin="0,5,8,0" TextWrapping="Wrap"/></StackPanel>
         <StackPanel Grid.Column="1"><TextBlock Text="Приоритет" FontSize="12" Foreground="{StaticResource Personal.Airbnb.Secondary}"/><TextBlock Text="{Binding Selected.PriorityText}" Margin="0,5,0,0"/></StackPanel>
        </Grid>
-       <Button Content="Открыть задачу" Command="{Binding EditCommand}" Style="{StaticResource Personal.Airbnb.Pill}" Background="#222222" Foreground="White" BorderBrush="#222222"/>
+       <Button Content="Открыть задачу" Command="{Binding EditCommand}" Style="{StaticResource Personal.Airbnb.Pill}" Background="{DynamicResource Task.Brush.Text.Primary}" Foreground="White" BorderBrush="{DynamicResource Task.Brush.Text.Primary}"/>
        <WrapPanel HorizontalAlignment="Center" Margin="0,12,0,0"><Button Content="В работу" Command="{Binding TransitionCommand}" CommandParameter="{x:Static api:DesktopTaskStatus.InProgress}" Style="{StaticResource Personal.Airbnb.Pill}" Padding="12,10" BorderThickness="0"/><Button Content="Выполнить" Command="{Binding TransitionCommand}" CommandParameter="{x:Static api:DesktopTaskStatus.Completed}" Style="{StaticResource Personal.Airbnb.Pill}" Padding="12,10" BorderThickness="0"/></WrapPanel>
        <Border Height="1" Background="#EBEBEB" Margin="0,20,0,16"/>
        <Expander x:Name="TodayChecklist" Header="Чек-лист" IsExpanded="False" AutomationProperties.Name="Чек-лист выбранной задачи"><views:TaskChecklistView Margin="0,8,0,0"/></Expander>

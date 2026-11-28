@@ -117,13 +117,13 @@ public sealed class VisualFoundationTests
         controls.Arrange(new Rect(0, 0, 600, 500));
 
         var choose = Assert.IsType<Button>(FindAutomationElement(contacts, "ProjectChooseContact"));
-        Assert.Equal(Color.FromRgb(181, 57, 78), Assert.IsType<SolidColorBrush>(choose.Background).Color);
+        Assert.Equal(Color.FromRgb(8, 126, 139), Assert.IsType<SolidColorBrush>(choose.Background).Color);
         var list = Assert.IsType<ListBox>(FindAutomationElement(contacts, "ProjectContactsList"));
         Assert.Same(contacts.FindResource("Personal.Airbnb.BrowserRow"), list.ItemContainerStyle.BasedOn);
 
         var indicator = Assert.IsType<Border>(checkBox.Template.FindName("Indicator", checkBox));
-        Assert.Equal(Color.FromRgb(181, 57, 78), Assert.IsType<SolidColorBrush>(indicator.Background).Color);
-        Assert.Equal(Color.FromRgb(232, 183, 192), Assert.IsType<SolidColorBrush>(input.SelectionBrush).Color);
+        Assert.Equal(Color.FromRgb(8, 126, 139), Assert.IsType<SolidColorBrush>(indicator.Background).Color);
+        Assert.Equal(Color.FromRgb(172, 221, 225), Assert.IsType<SolidColorBrush>(input.SelectionBrush).Color);
     }
 
     private static DependencyObject? FindAutomationElement(DependencyObject root, string id)
@@ -180,16 +180,16 @@ public sealed class VisualFoundationTests
             };
         });
 
-        Assert.Equal("#FFB5394E", snapshot.Brand.ToString());
-        Assert.Equal("#FF963047", snapshot.Strong.ToString());
-        Assert.Equal("#FFB5394E", snapshot.Accent.ToString());
-        Assert.Equal("#FFF9EDF0", snapshot.Soft.ToString());
-        Assert.Equal("#FF222222", snapshot.Text.ToString());
-        Assert.Equal("#FF595959", snapshot.Secondary.ToString());
+        Assert.Equal("#FF087E8B", snapshot.Brand.ToString());
+        Assert.Equal("#FF066774", snapshot.Strong.ToString());
+        Assert.Equal("#FF087E8B", snapshot.Accent.ToString());
+        Assert.Equal("#FFEAF7F8", snapshot.Soft.ToString());
+        Assert.Equal("#FF182B39", snapshot.Text.ToString());
+        Assert.Equal("#FF526672", snapshot.Secondary.ToString());
         Assert.Equal("#FFFFFFFF", snapshot.Surface.ToString());
-        Assert.Equal("#FFF7F7F7", snapshot.Subtle.ToString());
-        Assert.Equal("#FFEEEEEE", snapshot.Selected.ToString());
-        Assert.Equal("#FFDDDDDD", snapshot.Border.ToString());
+        Assert.Equal("#FFF6F8FA", snapshot.Subtle.ToString());
+        Assert.Equal("#FFE3F2F4", snapshot.Selected.ToString());
+        Assert.Equal("#FFE1E9ED", snapshot.Border.ToString());
         Assert.Equal("#FFD13438", snapshot.Critical.ToString());
         Assert.Equal("#FF28705D", snapshot.Success.ToString());
         Assert.Equal("#FFF2A900", snapshot.Warning.ToString());

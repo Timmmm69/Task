@@ -68,7 +68,11 @@ public sealed class SearchInputWindowsTests
         Exception? failure = null;
         var thread = new Thread(() =>
         {
-            var app = new App(); app.InitializeComponent();
+            var app = new global::System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            app.Resources.MergedDictionaries.Add(new ResourceDictionary
+            {
+                Source = new Uri("/Task.Desktop;component/Resources/Theme.xaml", UriKind.Relative)
+            });
             Window? window = null;
             app.Dispatcher.BeginInvoke(() =>
             {
@@ -95,12 +99,25 @@ public sealed class SearchInputWindowsTests
                     { Source = model, Mode = BindingMode.TwoWay });
                     var panel = new StackPanel { Margin = new Thickness(22), Width = 350 };
                     panel.Children.Add(input); panel.Children.Add(ordinary); panel.Children.Add(combo); panel.Children.Add(chips);
+                    var date = new DatePicker { Style = (Style)app.FindResource("Task.Input.Date") };
+                    panel.Children.Add(date);
                     PersonalSelect.SetScope(panel, true);
                     window = new Window { Content = panel, Width = 820, Height = 620, ShowInTaskbar = false };
                     window.Show(); window.Activate(); Pump();
+                    var dateEditor = Part<DatePickerTextBox>(date, "PART_TextBox");
+                    var watermark = Part<ContentControl>(dateEditor, "PART_Watermark");
+                    Assert.Equal(HorizontalAlignment.Center, watermark.HorizontalContentAlignment);
+                    Assert.True(dateEditor.Focus()); Pump();
+                    Assert.Equal(Visibility.Hidden, watermark.Visibility);
+                    Assert.True(ordinary.Focus()); Pump();
+                    Assert.Equal(TextAlignment.Center, ordinary.TextAlignment);
+                    Assert.Equal(VerticalAlignment.Center, ordinary.VerticalContentAlignment);
                     Assert.Null(input.FocusVisualStyle);
                     Assert.Equal(Visibility.Visible, Part<TextBlock>(input, "SearchPlaceholder").Visibility);
                     Assert.True(input.Focus()); Pump();
+                    Assert.Equal(Visibility.Collapsed, Part<TextBlock>(input, "SearchPlaceholder").Visibility);
+                    Assert.Equal(TextAlignment.Center, input.TextAlignment);
+                    Assert.Equal(HorizontalAlignment.Center, Part<ContentPresenter>(combo, "Selection").HorizontalAlignment);
                     Assert.Equal(new Thickness(1), Part<Border>(input, "SearchChrome").BorderThickness);
                     Assert.Equal(new CornerRadius(24), Part<Border>(input, "SearchChrome").CornerRadius);
                     Assert.Same(app.FindResource("Task.Capsule.Accent"), Part<Border>(input, "SearchChrome").BorderBrush);
@@ -150,7 +167,6 @@ public sealed class SearchInputWindowsTests
                     Assert.Equal(Visibility.Visible, ((ComboBoxItem)combo.ItemContainerGenerator.ContainerFromIndex(1)).Visibility);
                     Assert.Equal("Альфа", combo.SelectedItem);
                     combo.IsDropDownOpen = false;
-                    combo.Width = 370;
                     combo.ItemsSource = new[] { "Альфа", "Обновление офиса", "Сайт компании" };
                     combo.SelectedIndex = 2; combo.IsDropDownOpen = true; Pump();
                     ((ComboBoxItem)combo.ItemContainerGenerator.ContainerFromIndex(2)).Focus(); Pump();

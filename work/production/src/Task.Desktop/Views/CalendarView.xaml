@@ -15,10 +15,6 @@
             <ResourceDictionary Source="../Resources/Personal.Airbnb.xaml" />
         </ResourceDictionary.MergedDictionaries>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
-        <SolidColorBrush x:Key="Calendar.Line" Color="#E1E9ED" />
-        <SolidColorBrush x:Key="Calendar.Accent" Color="#087E8B" />
-        <SolidColorBrush x:Key="Calendar.AccentHover" Color="#066774" />
-        <SolidColorBrush x:Key="Calendar.AccentSoft" Color="#EAF7F8" />
         <Style x:Key="Calendar.Meta" TargetType="TextBlock">
             <Setter Property="FontSize" Value="12" />
             <Setter Property="Foreground" Value="{StaticResource Personal.Airbnb.Secondary}" />
@@ -31,7 +27,7 @@
         <Style x:Key="Calendar.Button" TargetType="Button" BasedOn="{StaticResource Task.Button.Base}">
             <Setter Property="Background" Value="White" />
             <Setter Property="Foreground" Value="{StaticResource Personal.Airbnb.Ink}" />
-            <Setter Property="BorderBrush" Value="{StaticResource Calendar.Line}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Task.Brush.Border.Default}" />
             <Setter Property="Padding" Value="11,0" />
             <Setter Property="MinHeight" Value="34" />
             <Setter Property="FontSize" Value="13" />
@@ -51,7 +47,7 @@
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True"><Setter TargetName="Chrome" Property="Opacity" Value="0.8" /></Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource Calendar.Accent}" />
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Task.Brush.Brand.Primary}" />
                             </Trigger>
                             <MultiTrigger>
                                 <MultiTrigger.Conditions>
@@ -87,11 +83,11 @@
             </Setter>
         </Style>
         <Style x:Key="Calendar.EventPrimary" TargetType="Button" BasedOn="{StaticResource Calendar.Button}">
-            <Setter Property="Background" Value="{StaticResource Calendar.Accent}" />
-            <Setter Property="BorderBrush" Value="{StaticResource Calendar.Accent}" />
+            <Setter Property="Background" Value="{DynamicResource Task.Brush.Brand.Primary}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Task.Brush.Brand.Primary}" />
             <Setter Property="Foreground" Value="White" />
             <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{StaticResource Calendar.AccentHover}" /></Trigger>
+                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource Task.Brush.Brand.Strong}" /></Trigger>
                 <DataTrigger Binding="{Binding DataContext.IsPersonal, RelativeSource={RelativeSource AncestorType=views:CalendarView}}" Value="True">
                     <Setter Property="Template" Value="{StaticResource Personal.Airbnb.ButtonTemplate}" />
                     <Setter Property="Padding" Value="18,10" />
@@ -121,7 +117,7 @@
         </Style>
         <Style x:Key="Calendar.Panel" TargetType="Border">
             <Setter Property="Background" Value="White" />
-            <Setter Property="BorderBrush" Value="{StaticResource Calendar.Line}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Task.Brush.Border.Default}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="12" />
             <Style.Triggers>
@@ -137,13 +133,9 @@
             <Setter Property="Margin" Value="0,0,0,5" />
         </Style>
         <views:CalendarNullToVisibilityConverter x:Key="Agenda.Presence" />
-        <SolidColorBrush x:Key="Agenda.Page" Color="#F6F8FA" />
-        <SolidColorBrush x:Key="Agenda.Ink" Color="#182B39" />
-        <SolidColorBrush x:Key="Agenda.Soft" Color="#EAF7F8" />
         <SolidColorBrush x:Key="Agenda.Blue" Color="#EEF6FC" />
-        <SolidColorBrush x:Key="Agenda.Line" Color="#E1E9ED" />
         <Style x:Key="Agenda.Progress" TargetType="ProgressBar">
-            <Setter Property="Foreground" Value="{StaticResource Calendar.Accent}" />
+            <Setter Property="Foreground" Value="{DynamicResource Task.Brush.Brand.Primary}" />
             <Setter Property="Background" Value="#DDECEF" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -169,7 +161,7 @@
                         </StackPanel>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Track" Property="Background" Value="{StaticResource Calendar.Accent}" />
+                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource Task.Brush.Brand.Primary}" />
                                 <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
@@ -202,8 +194,8 @@
             <Style.Triggers>
                 <DataTrigger Binding="{Binding ViewMode}" Value="{x:Static vm:CalendarViewMode.Day}">
                     <Setter Property="Background" Value="White" />
-                    <Setter Property="BorderBrush" Value="{StaticResource Agenda.Line}" />
-                    <Setter Property="Foreground" Value="{StaticResource Calendar.Accent}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Task.Brush.Border.Default}" />
+                    <Setter Property="Foreground" Value="{DynamicResource Task.Brush.Brand.Primary}" />
                     <Setter Property="AutomationProperties.ItemStatus" Value="Выбрано" />
                 </DataTrigger>
             </Style.Triggers>
@@ -212,8 +204,8 @@
             <Style.Triggers>
                 <DataTrigger Binding="{Binding ViewMode}" Value="{x:Static vm:CalendarViewMode.Week}">
                     <Setter Property="Background" Value="White" />
-                    <Setter Property="BorderBrush" Value="{StaticResource Agenda.Line}" />
-                    <Setter Property="Foreground" Value="{StaticResource Calendar.Accent}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Task.Brush.Border.Default}" />
+                    <Setter Property="Foreground" Value="{DynamicResource Task.Brush.Brand.Primary}" />
                     <Setter Property="AutomationProperties.ItemStatus" Value="Выбрано" />
                 </DataTrigger>
             </Style.Triggers>
@@ -222,8 +214,8 @@
             <Style.Triggers>
                 <DataTrigger Binding="{Binding ViewMode}" Value="{x:Static vm:CalendarViewMode.Month}">
                     <Setter Property="Background" Value="White" />
-                    <Setter Property="BorderBrush" Value="{StaticResource Agenda.Line}" />
-                    <Setter Property="Foreground" Value="{StaticResource Calendar.Accent}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Task.Brush.Border.Default}" />
+                    <Setter Property="Foreground" Value="{DynamicResource Task.Brush.Brand.Primary}" />
                     <Setter Property="AutomationProperties.ItemStatus" Value="Выбрано" />
                 </DataTrigger>
             </Style.Triggers>
@@ -239,7 +231,7 @@
                     <Setter Property="Background" Value="{StaticResource Agenda.Blue}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                    <Setter Property="BorderBrush" Value="{StaticResource Calendar.Accent}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Task.Brush.Brand.Primary}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="True">
                     <Setter Property="Background" Value="{DynamicResource {x:Static SystemColors.WindowBrushKey}}" />
@@ -259,7 +251,7 @@
         <DataTemplate x:Key="Agenda.Entry">
             <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="22" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Calendar.Accent}">
+                <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Task.Brush.Brand.Primary}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
                             <Setter Property="Text" Value="○" /><Setter Property="FontSize" Value="17" />
@@ -313,7 +305,7 @@
             <Setter Property="Margin" Value="0,0,10,10" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Day.IsToday}" Value="True">
-                    <Setter Property="BorderBrush" Value="{StaticResource Calendar.Accent}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Task.Brush.Brand.Primary}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -327,9 +319,9 @@
                         <Border Width="32" Height="34" CornerRadius="9" VerticalAlignment="Center">
                             <Border.Style>
                                 <Style TargetType="Border">
-                                    <Setter Property="Background" Value="{StaticResource Agenda.Soft}" />
+                                    <Setter Property="Background" Value="{DynamicResource Task.Brush.Brand.Soft}" />
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Day.IsToday}" Value="True"><Setter Property="Background" Value="{StaticResource Calendar.Accent}" /></DataTrigger>
+                                        <DataTrigger Binding="{Binding Day.IsToday}" Value="True"><Setter Property="Background" Value="{DynamicResource Task.Brush.Brand.Primary}" /></DataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </Border.Style>
@@ -398,12 +390,12 @@
             </Border>
         </DataTemplate>
         <DataTemplate x:Key="Agenda.MonthCell">
-            <Border Padding="3" MinHeight="95" BorderBrush="{StaticResource Agenda.Line}" BorderThickness="0,0,1,1">
+            <Border Padding="3" MinHeight="95" BorderBrush="{DynamicResource Task.Brush.Border.Default}" BorderThickness="0,0,1,1">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Style.Triggers>
-                            <DataTrigger Binding="{Binding Day.IsCurrentMonth}" Value="False"><Setter Property="Background" Value="{StaticResource Agenda.Page}" /></DataTrigger>
-                            <DataTrigger Binding="{Binding Day.IsToday}" Value="True"><Setter Property="Background" Value="{StaticResource Agenda.Soft}" /></DataTrigger>
+                            <DataTrigger Binding="{Binding Day.IsCurrentMonth}" Value="False"><Setter Property="Background" Value="{DynamicResource Task.Brush.Surface.Subtle}" /></DataTrigger>
+                            <DataTrigger Binding="{Binding Day.IsToday}" Value="True"><Setter Property="Background" Value="{DynamicResource Task.Brush.Brand.Soft}" /></DataTrigger>
                         </Style.Triggers>
                     </Style>
                 </Border.Style>
@@ -438,16 +430,16 @@
                                     <Condition Binding="{Binding IsChosenSlot}" Value="True" />
                                     <Condition Binding="{Binding DataContext.ShowFreeTimeHighlight, RelativeSource={RelativeSource AncestorType=views:CalendarView}}" Value="True" />
                                 </MultiDataTrigger.Conditions>
-                                <Setter Property="Background" Value="{StaticResource Agenda.Soft}" />
+                                <Setter Property="Background" Value="{DynamicResource Task.Brush.Brand.Soft}" />
                             </MultiDataTrigger>
                         </Style.Triggers>
                     </Style>
                 </Grid.Style>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="94" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                <Border BorderBrush="{StaticResource Agenda.Line}" BorderThickness="0,1,1,0" Background="#F8FBFC" Padding="12,8">
+                <Border BorderBrush="{DynamicResource Task.Brush.Border.Default}" BorderThickness="0,1,1,0" Background="#F8FBFC" Padding="12,8">
                     <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap" />
                 </Border>
-                <Border Grid.Column="1" BorderBrush="{StaticResource Agenda.Line}" BorderThickness="0,1,0,0" Padding="10,4">
+                <Border Grid.Column="1" BorderBrush="{DynamicResource Task.Brush.Border.Default}" BorderThickness="0,1,0,0" Padding="10,4">
                     <StackPanel>
                         <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource Agenda.Entry}" />
                         <DockPanel LastChildFill="True">
@@ -462,7 +454,7 @@
             </Grid>
         </DataTemplate>
         <DataTemplate x:Key="Agenda.Summary">
-            <Border Background="{StaticResource Agenda.Soft}" CornerRadius="14" Padding="14" BorderBrush="{StaticResource Agenda.Line}" BorderThickness="1">
+            <Border Background="{DynamicResource Task.Brush.Brand.Soft}" CornerRadius="14" Padding="14" BorderBrush="{DynamicResource Task.Brush.Border.Default}" BorderThickness="1">
                 <WrapPanel VerticalAlignment="Center">
                     <TextBlock Text="{Binding AgendaSummaryTitle}" FontWeight="SemiBold" Margin="0,0,20,0" />
                     <TextBlock Text="{Binding AgendaTotals.Tasks, StringFormat='Задач: {0}'}" Margin="0,0,16,0" />
@@ -476,23 +468,12 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <Grid Background="{StaticResource Agenda.Page}" TextElement.Foreground="{StaticResource Agenda.Ink}">
+    <Grid Background="{DynamicResource Task.Brush.Surface.Subtle}" TextElement.Foreground="{DynamicResource Task.Brush.Text.Primary}">
         <Grid>
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" />
+                <RowDefinition Height="Auto" /><RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <Border Background="White" BorderBrush="{StaticResource Agenda.Line}" BorderThickness="0,0,0,1" Padding="22,12">
-                <StackPanel Orientation="Horizontal">
-                    <Border Width="37" Height="37" Background="{StaticResource Calendar.Accent}" CornerRadius="10" Margin="0,0,11,0">
-                        <Path Data="{DynamicResource Task.Icon.Calendar}" Fill="White" Width="19" Height="19" Stretch="Uniform" />
-                    </Border>
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Календарь" FontSize="20" FontWeight="SemiBold" />
-                        <TextBlock Text="Задачи, события и планы" Style="{StaticResource Calendar.Meta}" />
-                    </StackPanel>
-                </StackPanel>
-            </Border>
-            <StackPanel Grid.Row="1" Margin="22,14,16,0">
+            <StackPanel Margin="22,14,16,0">
                     <DockPanel LastChildFill="True" Margin="0,0,0,10">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
                             <Button Content="‹" Command="{Binding PreviousWeekCommand}" Style="{StaticResource Calendar.PeriodButton}" AutomationProperties.Name="Предыдущий период" />
@@ -500,7 +481,7 @@
                             <Button Content="›" Command="{Binding NextWeekCommand}" Style="{StaticResource Calendar.PeriodButton}" AutomationProperties.Name="Следующий период" />
                         </StackPanel>
                         <StackPanel>
-                            <TextBlock Text="{Binding AgendaPeriodLabel}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Calendar.Accent}" />
+                            <TextBlock Text="{Binding AgendaPeriodLabel}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Task.Brush.Brand.Primary}" />
                             <Button x:Name="CalendarDateButton" Style="{StaticResource Agenda.Quiet}" HorizontalAlignment="Left"
                                     Click="OnChooseDate" ToolTip="Выбрать дату" Padding="0" Margin="0,2,8,0"
                                     AutomationProperties.Name="{Binding CorporatePeriodText, StringFormat='Выбрать дату. {0}'}">
@@ -542,20 +523,9 @@
                         </WrapPanel>
                     </DockPanel>
                     <WrapPanel Margin="0,0,0,8">
-                        <Grid Width="176" Height="36" Margin="0,0,3,4">
-                            <TextBox Text="{Binding AgendaQuery, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource Calendar.Form.Text}" AutomationProperties.Name="Поиск в этом периоде" />
-                            <TextBlock Text="Поиск в этом периоде" IsHitTestVisible="False" Margin="10,0" VerticalAlignment="Center">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Calendar.Meta}">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers><DataTrigger Binding="{Binding AgendaQuery}" Value=""><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                        </Grid>
-                        <Button Content="×" Click="OnClearSearch" Style="{StaticResource Agenda.Quiet}" VerticalAlignment="Center"
-                                Margin="0,0,6,4" ToolTip="Очистить поиск" AutomationProperties.Name="Очистить поиск" />
+                        <TextBox Text="{Binding AgendaQuery, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource Task.Input.Search}" Width="225" Margin="0,0,10,4"
+                                 Tag="Поиск в этом периоде" AutomationProperties.Name="Поиск в этом периоде" />
                         <ComboBox ItemsSource="{Binding AgendaFilters}" SelectedItem="{Binding AgendaKind}" MinWidth="114"
                                   Style="{StaticResource Calendar.Form.Combo}" Margin="0,0,12,4" AutomationProperties.Name="Тип записи" />
                         <CheckBox Content="Завершённые" IsChecked="{Binding ShowFinished}" Style="{StaticResource Agenda.FinishedSwitch}" VerticalAlignment="Center" Margin="0,0,0,4" />
@@ -568,7 +538,7 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
             </StackPanel>
-            <ScrollViewer Grid.Row="2" x:Name="CalendarTimelineScroll" Focusable="True"
+            <ScrollViewer Grid.Row="1" x:Name="CalendarTimelineScroll" Focusable="True"
                           VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                           AutomationProperties.Name="Расписание календаря" AutomationProperties.AutomationId="CalendarTimeline">
                 <StackPanel Margin="22,0,16,12">
@@ -670,8 +640,8 @@
                                 <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Agenda.WeekCard}" />
                             </DataTemplate>
                             <DataTemplate DataType="{x:Type vm:CalendarTotals}">
-                                <Border Margin="0,0,10,10" Padding="16" CornerRadius="16" BorderBrush="{StaticResource Agenda.Line}" BorderThickness="1"
-                                        Background="{StaticResource Agenda.Soft}" MinHeight="218">
+                                <Border Margin="0,0,10,10" Padding="16" CornerRadius="16" BorderBrush="{DynamicResource Task.Brush.Border.Default}" BorderThickness="1"
+                                        Background="{DynamicResource Task.Brush.Brand.Soft}" MinHeight="218">
                                     <StackPanel>
                                         <TextBlock Text="Итоги недели" FontWeight="SemiBold" />
                                         <TextBlock Text="{Binding ProgressText}" FontSize="26" FontWeight="SemiBold" Margin="0,8,0,0" />
@@ -851,12 +821,12 @@
                 </Border.Style>
                 <Grid>
                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                    <Border Padding="16,10" BorderThickness="0,0,0,1" BorderBrush="{StaticResource Calendar.Line}">
+                    <Border Padding="16,10" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Task.Brush.Border.Default}">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="48" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <Border Width="36" Height="36" VerticalAlignment="Center" Background="{StaticResource Calendar.AccentSoft}" CornerRadius="8">
+                            <Border Width="36" Height="36" VerticalAlignment="Center" Background="{DynamicResource Task.Brush.Brand.Soft}" CornerRadius="8">
                                 <Path Data="{DynamicResource Task.Icon.Calendar}" Width="18" Height="18" Stretch="Uniform"
-                                      Fill="{StaticResource Calendar.Accent}" />
+                                      Fill="{DynamicResource Task.Brush.Brand.Primary}" />
                             </Border>
                             <StackPanel Grid.Column="1" Margin="0,0,12,0">
                                 <TextBlock Text="Календарь · событие" Style="{StaticResource Calendar.Form.Hint}" Margin="0" />

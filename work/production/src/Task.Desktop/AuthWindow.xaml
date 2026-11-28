@@ -26,6 +26,7 @@
         </Style>
 
         <Style x:Key="FieldStyle" TargetType="Control">
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="MinHeight" Value="38" />
             <Setter Property="FontSize" Value="14" />
             <Setter Property="Margin" Value="0,4,0,8" />
@@ -59,6 +60,7 @@
         </Style>
 
         <Style x:Key="TextFieldStyle" TargetType="TextBox" BasedOn="{StaticResource FieldStyle}">
+            <Setter Property="TextAlignment" Value="Center" />
             <Setter Property="SelectionBrush" Value="{DynamicResource Task.Brush.Text.Selection}" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="True">

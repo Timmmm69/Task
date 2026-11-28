@@ -215,6 +215,27 @@
         </Style.Triggers>
     </Style>
     <Style TargetType="Calendar" BasedOn="{StaticResource Task.Calendar}"/>
+    <Style x:Key="Task.Input.DateText" TargetType="DatePickerTextBox">
+        <Style.Resources>
+            <Style TargetType="ContentControl">
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource AncestorType=DatePickerTextBox}}" Value="True">
+                        <Setter Property="Visibility" Value="Hidden" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Style.Resources>
+        <Setter Property="TextAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource Task.Brush.Text.Selection}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="True">
+                <Setter Property="SelectionBrush" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
     <Style x:Key="Task.Input.Date" TargetType="DatePicker">
         <Setter Property="MinHeight" Value="40"/>
         <Setter Property="Padding" Value="8,3"/>
@@ -235,18 +256,9 @@
                                 <ColumnDefinition Width="36"/>
                             </Grid.ColumnDefinitions>
                             <!-- Native text box preserves the empty-date watermark and validation. -->
-                            <DatePickerTextBox x:Name="PART_TextBox" Margin="{TemplateBinding Padding}" Background="Transparent" BorderThickness="0" Foreground="{TemplateBinding Foreground}" VerticalContentAlignment="Center">
-                                <DatePickerTextBox.Style>
-                                    <Style TargetType="DatePickerTextBox">
-                                        <Setter Property="SelectionBrush" Value="{DynamicResource Task.Brush.Text.Selection}"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="True">
-                                                <Setter Property="SelectionBrush" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </DatePickerTextBox.Style>
-                            </DatePickerTextBox>
+                            <DatePickerTextBox x:Name="PART_TextBox" Style="{StaticResource Task.Input.DateText}"
+                                               Margin="{TemplateBinding Padding}" Background="Transparent"
+                                               BorderThickness="0" Foreground="{TemplateBinding Foreground}" />
                             <Button x:Name="PART_Button" Grid.Column="1" Style="{DynamicResource Task.Button.Secondary}" Margin="2" Padding="6" MinHeight="0" BorderThickness="0" Focusable="False" AutomationProperties.Name="Открыть календарь" ToolTip="Выбрать дату">
                                 <Path Data="M 2,4 L 14,4 14,14 2,14 Z M 2,7 L 14,7 M 5,2 L 5,5 M 11,2 L 11,5" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5" Width="16" Height="16"/>
                             </Button>
