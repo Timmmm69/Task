@@ -11,9 +11,25 @@ public sealed partial class WorkHubViewModel
     private CancellationTokenSource? _searchDebounce;
     private long _searchGeneration;
     private bool _paletteSearchActive;
+    private string _screenSearchQuery = "";
     private bool _isSearchLoading;
     private string? _searchMessage;
     private long _searchObjectGeneration;
+    private DesktopSearchFilters _searchFilters = DesktopSearchFilters.Empty;
+    private DesktopSearchFilters _searchPageFilters = DesktopSearchFilters.Empty;
+    private string _searchPageQuery = "";
+
+    /// <summary>Replace to invalidate the current snapshot; execute SearchCommand to start page one.</summary>
+    public DesktopSearchFilters SearchFilters
+    {
+        get => _searchFilters;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            if (!SetProperty(ref _searchFilters, value)) return;
+            InvalidateSearch();
+        }
+    }
     private bool _hasCompletedSearch;
     public bool IsSearchLoading
     {
@@ -166,6 +182,8 @@ public sealed partial class WorkHubViewModel
 
     public void BeginPaletteSearch()
     {
+        if (_paletteSearchActive) return;
+        _screenSearchQuery = SearchQuery;
         _paletteSearchActive = true;
         InvalidateSearch();
         SearchQuery = "";
@@ -173,8 +191,11 @@ public sealed partial class WorkHubViewModel
 
     public void EndPaletteSearch()
     {
+        if (!_paletteSearchActive) return;
         _paletteSearchActive = false;
         InvalidateSearch();
+        SearchQuery = _screenSearchQuery;
+        if (!_disposed && IsSearch) QueueFilteredSearch();
     }
 
     /// <summary>Call on every access-scope change, even if capability names are unchanged.</summary>
@@ -192,6 +213,7 @@ public sealed partial class WorkHubViewModel
         SearchResults = [];
         SelectedSearchHit = null;
         SearchMessage = null;
+        NotifySearchPresentation();
         NotifyPagination();
     }
 
@@ -229,20 +251,36 @@ public sealed partial class WorkHubViewModel
     private async System.Threading.Tasks.Task SearchCoreAsync(CancellationToken cancellationToken, bool append = false)
     {
         if (_disposed || !_sessionAvailable || !_networkAvailable || !CanSearch) return;
+        if (append && _searchCursor is null) return;
         var query = SearchQuery.Trim();
         if (query.Length is < 2 or > 200) return;
+        if (!_paletteSearchActive && !IsPersonal && SearchFilterError is not null) { SearchMessage = SearchFilterError; return; }
         _searchRequest?.Cancel();
         using var request = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _searchRequest = request;
         var generation = ++_searchGeneration;
-        if (!append) { _searchCursor = null; _searchCursors.Clear(); }
+        if (!append)
+        {
+            _searchCursor = null; _searchCursors.Clear();
+            _searchPageQuery = query;
+            _searchPageFilters = _paletteSearchActive || IsPersonal ? DesktopSearchFilters.Empty : SearchFilters;
+        }
         IsSearchLoading = true;
         NotifyPagination();
         SearchMessage = null;
+        SetFeedback(null, WorkHubFeedbackKind.None);
         try
         {
-            var result = await _client.SearchAsync(query, append ? _searchCursor : null, request.Token);
+            var result = await _client.SearchAsync(_searchPageQuery, _searchPageFilters, append ? _searchCursor : null, request.Token);
             if (request.IsCancellationRequested || _disposed || generation != _searchGeneration) return;
+            if (append && result is DesktopWorkResult<IReadOnlyList<DesktopSearchResult>>.Conflict)
+            {
+                // The contract requires restarting an invalid/expired snapshot from page one.
+                // Only continuation can enter this branch; a failed restart cannot loop.
+                SearchResults = []; _searchCursor = null; _searchCursors.Clear();
+                await SearchCoreAsync(cancellationToken);
+                return;
+            }
             var keepConfirmedRows = IsSearch && !IsPersonal && !_paletteSearchActive
                 && result is DesktopWorkResult<IReadOnlyList<DesktopSearchResult>>.ServerUnavailable;
             if ((!append && !keepConfirmedRows)
@@ -266,6 +304,8 @@ public sealed partial class WorkHubViewModel
                 }
             }
             else if (result is DesktopWorkResult<IReadOnlyList<DesktopSearchResult>>.MalformedResponse) _searchCursor = null;
+            if (result is DesktopWorkResult<IReadOnlyList<DesktopSearchResult>>.Forbidden)
+                ResetSearchFilterAccess();
             if (result is Work.DesktopWorkResult<IReadOnlyList<Work.DesktopSearchResult>>.AuthenticationFailure)
                 UpdateSessionState(false);
             SearchMessage = Message;

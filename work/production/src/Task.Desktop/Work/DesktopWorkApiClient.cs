@@ -134,6 +134,16 @@ public interface IDesktopWorkApiClient
     System.Threading.Tasks.Task<DesktopWorkResult<IReadOnlyList<DesktopNotification>>> GetNotificationsAsync(CancellationToken cancellationToken = default);
     System.Threading.Tasks.Task<DesktopWorkResult<IReadOnlyList<DesktopSearchResult>>> SearchAsync(string query, CancellationToken cancellationToken = default);
     System.Threading.Tasks.Task<DesktopWorkResult<IReadOnlyList<DesktopSearchResult>>> SearchAsync(string query, string? cursor, CancellationToken cancellationToken) => SearchAsync(query, cancellationToken);
+    System.Threading.Tasks.Task<DesktopWorkResult<IReadOnlyList<DesktopSearchResult>>> SearchAsync(string query, DesktopSearchFilters filters, string? cursor, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(filters);
+        cancellationToken.ThrowIfCancellationRequested();
+        var error = filters.Serialize(out var parameters);
+        // Legacy/personal adapters must never silently ignore requested server filters.
+        return error is null && parameters.Length == 0 ? SearchAsync(query, cursor, cancellationToken)
+            : System.Threading.Tasks.Task.FromResult<DesktopWorkResult<IReadOnlyList<DesktopSearchResult>>>(
+                new DesktopWorkResult<IReadOnlyList<DesktopSearchResult>>.ValidationFailure(error ?? "Этот режим не поддерживает серверные фильтры поиска."));
+    }
     System.Threading.Tasks.Task<DesktopWorkResult<DesktopCatalogItem>> CreateCatalogItemAsync(string name, string itemType, string? description, CancellationToken cancellationToken = default);
     System.Threading.Tasks.Task<DesktopWorkResult<DesktopCatalogItem>> CreateCatalogItemAsync(string name, string itemType, string? description, Guid? parentId, CancellationToken cancellationToken = default);
     System.Threading.Tasks.Task<DesktopWorkResult<DesktopCatalogItem>> MoveCatalogItemAsync(Guid id, long version, Guid? parentId, CancellationToken cancellationToken = default);
@@ -191,11 +201,22 @@ public sealed partial class DesktopWorkApiClient : IDesktopWorkApiClient
     public System.Threading.Tasks.Task<DesktopWorkResult<IReadOnlyList<DesktopSearchResult>>> SearchAsync(string query, CancellationToken cancellationToken = default) =>
         SearchAsync(query, null, cancellationToken);
 
-    public async System.Threading.Tasks.Task<DesktopWorkResult<IReadOnlyList<DesktopSearchResult>>> SearchAsync(string query, string? cursor, CancellationToken cancellationToken)
+    public System.Threading.Tasks.Task<DesktopWorkResult<IReadOnlyList<DesktopSearchResult>>> SearchAsync(string query, string? cursor, CancellationToken cancellationToken) =>
+        SearchAsync(query, DesktopSearchFilters.Empty, cursor, cancellationToken);
+
+    public async System.Threading.Tasks.Task<DesktopWorkResult<IReadOnlyList<DesktopSearchResult>>> SearchAsync(string query, DesktopSearchFilters filters, string? cursor, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(filters);
+        cancellationToken.ThrowIfCancellationRequested();
         query = query?.Trim() ?? string.Empty;
         if (query.Length is < 2 or > 200) return new DesktopWorkResult<IReadOnlyList<DesktopSearchResult>>.ValidationFailure("Введите от 2 до 200 символов.");
-        return await GetPageAsync("search?q=" + System.Uri.EscapeDataString(query) + "&limit=100", MapSearch, cancellationToken, cursor).ConfigureAwait(false);
+        if (filters.Serialize(out var parameters) is { } error)
+            return new DesktopWorkResult<IReadOnlyList<DesktopSearchResult>>.ValidationFailure(error);
+        if (cursor is { Length: < 1 or > 512 })
+            return new DesktopWorkResult<IReadOnlyList<DesktopSearchResult>>.ValidationFailure("Недопустимый cursor поиска.");
+        var path = "search?q=" + System.Uri.EscapeDataString(query) + (filters.Limit is null ? "&limit=100" : "");
+        if (parameters.Length > 0) path += "&" + parameters;
+        return await GetPageAsync(path, MapSearch, cancellationToken, cursor).ConfigureAwait(false);
     }
 
     public System.Threading.Tasks.Task<DesktopWorkResult<DesktopCatalogItem>> CreateCatalogItemAsync(string name, string itemType, string? description, CancellationToken cancellationToken = default) =>
@@ -371,6 +392,8 @@ public sealed partial class DesktopWorkApiClient : IDesktopWorkApiClient
         var result = await _executor.GetAsync(Uri(path + (cursor is null ? "" : "&cursor=" + System.Uri.EscapeDataString(cursor))), Correlation(), cancellationToken).ConfigureAwait(false);
         if (result is AuthenticatedGetResult.Response { StatusCode: HttpStatusCode.Gone } expired
             && ErrorCode(expired.Body) == "SEARCH_CURSOR_EXPIRED") return new DesktopWorkResult<IReadOnlyList<T>>.Conflict();
+        if (path.StartsWith("search?", StringComparison.Ordinal) && result is AuthenticatedGetResult.Response { StatusCode: HttpStatusCode.BadRequest } invalid
+            && ErrorCode(invalid.Body) == "SEARCH_CURSOR_INVALID") return new DesktopWorkResult<IReadOnlyList<T>>.Conflict();
         if (result is not AuthenticatedGetResult.Response { StatusCode: HttpStatusCode.OK } response) return Failure<IReadOnlyList<T>>(result);
         try
         {

@@ -296,6 +296,70 @@ public sealed partial class PostgresProductApiTests
         Assert.Equal(1, db.Count("projects.projects"));
     }
 
+    [RequiresPostgresFact]
+    public void ProductApi_SearchCombinedFiltersUseServerSemanticsAndInclusiveUtcBoundaries()
+    {
+        using var db = Database.Create()!;
+        var department = Guid.NewGuid();
+        db.Sql("UPDATE org.employee_profiles SET department_id=$1 WHERE organization_id=$2", department, db.Organization);
+        var project = db.Call("projects", "create", $$"""{"name":"FilterProject","ownerUserId":"{{db.User}}"}""");
+        var contact = db.Call("contacts", "create", "{\"firstName\":\"FilterSubject\",\"displayName\":\"FilterSubject\"}");
+        db.Call("objects", "link-add", new JsonObject { ["sourceObjectId"] = Id(contact), ["targetObjectId"] = Id(project), ["linkType"] = "related" }.ToJsonString(), Id(contact), 1);
+        db.Sql("UPDATE crm.contacts SET status='inactive' WHERE id=$1", Id(contact));
+        db.Sql("UPDATE core.objects SET created_at='2026-10-17T20:59:59.999999Z', updated_at='2026-10-17T20:59:59.999999Z' WHERE id=$1", Id(contact));
+        var query = new Dictionary<string, string> { ["q"] = "FilterSubject", ["types"] = "contact", ["projectIds"] = Id(project).ToString(),
+            ["userIds"] = db.User.ToString(), ["departments"] = department.ToString(), ["contactIds"] = Id(contact).ToString(),
+            ["hasFiles"] = "false", ["lifecycle"] = "completed", ["from"] = "2026-10-17T20:59:59.999999Z", ["to"] = "2026-10-17T20:59:59.999999Z" };
+        Assert.Single(db.Call("search", "search", query: query).Body!["items"]!.AsArray());
+        Assert.Empty(db.Call("search", "search", query: query, permissions: ["Search.Use"]).Body!["items"]!.AsArray());
+        Assert.Equal(403, Assert.Throws<ProductApiException>(() => db.Call("search", "search", query: query, admin: false, permissions: [], revalidatePermissions: true)).Status);
+        foreach (var (key, value) in new[] { ("userIds", db.OtherUser.ToString()), ("departments", Guid.NewGuid().ToString()), ("lifecycle", "active"), ("to", "2026-10-17T20:59:59.999998Z") })
+        {
+            var changed = new Dictionary<string, string>(query) { [key] = value };
+            if (key == "to") changed.Remove("from");
+            Assert.Empty(db.Call("search", "search", query: changed).Body!["items"]!.AsArray());
+        }
+    }
+
+    [RequiresPostgresFact]
+    public void ProductApi_SearchCursorReturnsActualInvalidAndExpiredCodes()
+    {
+        using var db = Database.Create()!;
+        for (var i = 0; i < 2; i++) db.Call("contacts", "create", "{\"firstName\":\"CursorAudit\",\"displayName\":\"CursorAudit\"}");
+        var query = new Dictionary<string, string> { ["q"] = "CursorAudit", ["types"] = "contact", ["limit"] = "1" };
+        query["cursor"] = db.Call("search", "search", query: query).Body!["nextCursor"]!.GetValue<string>();
+        var mismatch = new Dictionary<string, string>(query) { ["hasFiles"] = "false" };
+        var invalid = Assert.Throws<ProductApiException>(() => db.Call("search", "search", query: mismatch));
+        Assert.Equal(400, invalid.Status); Assert.Equal("SEARCH_CURSOR_INVALID", invalid.Code);
+        db.Sql("UPDATE core.product_search_snapshots SET expires_at=statement_timestamp()-interval '1 second' WHERE organization_id=$1", db.Organization);
+        var expired = Assert.Throws<ProductApiException>(() => db.Call("search", "search", query: query));
+        Assert.Equal(410, expired.Status); Assert.Equal("SEARCH_CURSOR_EXPIRED", expired.Code);
+    }
+
+    [RequiresPostgresTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ProductApi_SearchRechecksAccessibleFilesOnSnapshotContinuation(bool initiallyHasFiles)
+    {
+        using var db = Database.Create()!;
+        for (var i = 0; i < 2; i++)
+        {
+            var contact = db.Call("contacts", "create", "{\"firstName\":\"SnapshotFiles\",\"displayName\":\"SnapshotFiles\"}");
+            var file = db.Call("catalog-items", "create", "{\"name\":\"Contract\",\"itemType\":\"file_reference\"}");
+            db.Call("catalog-items", "location-add", "{\"locationType\":\"local_path\",\"rawPath\":\"C:\\\\Work\\\\contract.docx\"}", Id(file), 1);
+            db.Call("objects", "link-add", new JsonObject { ["sourceObjectId"] = Id(contact), ["targetObjectId"] = Id(file), ["linkType"] = "contact_file" }.ToJsonString(), Id(contact), 1);
+        }
+        if (!initiallyHasFiles) db.Sql("UPDATE files.file_locations SET is_enabled=false WHERE organization_id=$1", db.Organization);
+        var query = new Dictionary<string, string> { ["q"] = "SnapshotFiles", ["types"] = "contact", ["limit"] = "1", ["hasFiles"] = initiallyHasFiles ? "true" : "false" };
+        var first = db.Call("search", "search", query: query);
+        Assert.Single(first.Body!["items"]!.AsArray());
+        query["cursor"] = first.Body["nextCursor"]!.GetValue<string>();
+        db.Sql("UPDATE files.file_locations SET is_enabled=$1 WHERE organization_id=$2", !initiallyHasFiles, db.Organization);
+        var next = db.Call("search", "search", query: query);
+        Assert.Empty(next.Body!["items"]!.AsArray());
+        Assert.Null(next.Body["nextCursor"]);
+    }
+
     private sealed class Database : IDisposable
     {
         private readonly NpgsqlDataSource admin;

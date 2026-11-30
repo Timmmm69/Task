@@ -323,8 +323,10 @@ internal sealed class CorporateApplicationContext : IApplicationExecutionContext
             sessionService.CurrentSessionMetadata?.Capabilities ?? Array.Empty<string>(),
             tasksClient: tasksClient,
             currentUserId: sessionService.CurrentSessionMetadata!.UserId);
+        var searchProjects = new DesktopProjectsApiClient(CreateHttpClient(), serverEndpoint, sessionService, connectivity) { Usage = RecordUsage };
+        var searchEmployees = new DesktopAdministrationApiClient(CreateHttpClient(), serverEndpoint, sessionService, connectivity);
         var projects = new ProjectsViewModel(
-            new DesktopProjectsApiClient(CreateHttpClient(), serverEndpoint, sessionService, connectivity) { Usage = RecordUsage },
+            searchProjects,
             sessionService.CurrentSessionMetadata!.UserId,
             sessionService.CurrentSessionMetadata?.Capabilities ?? Array.Empty<string>(),
             tasksClient, new DesktopAdministrationApiClient(CreateHttpClient(), serverEndpoint, sessionService, connectivity),
@@ -335,7 +337,8 @@ internal sealed class CorporateApplicationContext : IApplicationExecutionContext
         var workHub = new WorkHubViewModel(
             workClient,
             sessionService.CurrentSessionMetadata?.Capabilities ?? Array.Empty<string>(),
-            serverAddress: serverEndpoint.GetLeftPart(UriPartial.Authority));
+            serverAddress: serverEndpoint.GetLeftPart(UriPartial.Authority),
+            searchProjects: searchProjects, employeeDirectory: searchEmployees);
         var administration = new AdministrationViewModel(
             new DesktopAdministrationApiClient(CreateHttpClient(), serverEndpoint, sessionService, connectivity),
             sessionService.CurrentSessionMetadata?.Capabilities ?? Array.Empty<string>());

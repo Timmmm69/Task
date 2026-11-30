@@ -88,13 +88,14 @@ public sealed partial class WorkHubViewModel : ViewModelBase, IDisposable
     private bool _notificationListConfirmed;
     private string _settingsSection = "Профиль";
 
-    public WorkHubViewModel(IDesktopWorkApiClient client, IEnumerable<string>? capabilities, IFileAccessAdapter? files = null, string? serverAddress = null, bool personal = false)
+    public WorkHubViewModel(IDesktopWorkApiClient client, IEnumerable<string>? capabilities, IFileAccessAdapter? files = null, string? serverAddress = null, bool personal = false, Task.Desktop.Projects.IDesktopProjectsApiClient? searchProjects = null, Task.Desktop.Administration.IDesktopEmployeeDirectory? employeeDirectory = null)
     {
         IsPersonal = personal;
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _files = files ?? new WindowsFileAccessAdapter();
         _capabilities = new(capabilities ?? [], StringComparer.OrdinalIgnoreCase);
         InitializeReminderCommands();
+        InitializeSearchFilters(searchProjects, employeeDirectory);
         if (!personal && client is IDesktopObjectLinksClient links)
         {
             var picker = client is IDesktopObjectLinkTargetSearchClient search ? new ObjectLinkTargetPickerViewModel(search, _capabilities) : null;
@@ -112,7 +113,8 @@ public sealed partial class WorkHubViewModel : ViewModelBase, IDisposable
             && (IsPersonal || !IsSettings || !HasSettingsDraft && !IsSavingSettings)
             && (parameter is not string || IsContacts && ShowContactPeople && HasCompanies && !HasRunningMutation && !IsLoading));
         InitializePagination();
-        SearchCommand = new(SearchAsync, _ => _sessionAvailable && _networkAvailable && CanSearch && SearchQuery.Trim().Length is >= 2 and <= 200);
+        SearchCommand = new(SearchAsync, _ => _sessionAvailable && _networkAvailable && CanSearch && SearchQuery.Trim().Length is >= 2 and <= 200
+            && (_paletteSearchActive || IsPersonal || SearchFilterError is null));
         CreateCatalogItemCommand = new(CreateCatalogItemAsync, _ => CanStartCatalogCreation && !string.IsNullOrWhiteSpace(NewItemName));
         CreateCatalogFolderCommand = new((_, ct) => CreateCatalogEntryAsync("virtual_folder", ct), _ => CanStartCatalogCreation && !string.IsNullOrWhiteSpace(NewItemName));
         MoveCatalogItemCommand = new(MoveCatalogItemAsync, p => MoveRequest(p) is { } move && CanMoveCatalogItem(move.ItemId, move.ParentId));
@@ -257,7 +259,7 @@ public sealed partial class WorkHubViewModel : ViewModelBase, IDisposable
     public DesktopSearchHit? SelectedSearchHit { get => _selectedSearchHit; set { SetProperty(ref _selectedSearchHit, value); SetCurrentLinkSource(); } }
     public string SearchQuery { get => _searchQuery; set { if (SetProperty(ref _searchQuery, value)) { OnSearchQueryChanged(); SearchCommand.RaiseCanExecuteChanged(); NotifySearchPresentation(); } } }
     public IReadOnlyList<string> SearchTypeFilters => IsPersonal ? ["Все", "Задачи", "Проекты", "Файлы", "Контакты"] : ["Все", "Задачи", "Проекты", "Файлы", "CRM", "Сотрудники"];
-    public string SearchTypeFilter { get => _searchTypeFilter; set { if (SetProperty(ref _searchTypeFilter, value)) NotifySearchPresentation(); } }
+    public string SearchTypeFilter { get => _searchTypeFilter; set { if (SetProperty(ref _searchTypeFilter, value)) { NotifySearchPresentation(); if (!IsPersonal && !_paletteSearchActive) ApplySearchFilterControls(); } } }
     public IReadOnlyList<DesktopSearchGroup> SearchGroups => FilteredSearchResults
         .GroupBy(result => SearchGroupLabel(result))
         .OrderBy(group => Array.IndexOf(new[] { "Задачи", "Проекты", "Файлы", IsPersonal ? "Контакты" : "CRM", "Сотрудники", "Прочее" }, group.Key))
@@ -268,6 +270,7 @@ public sealed partial class WorkHubViewModel : ViewModelBase, IDisposable
     public bool HasSearchResults => SearchResultCount > 0;
     public string SearchSummaryText => IsPersonal ? $"{SearchResultCount} результатов в личной базе" : IsOffline
         ? $"{SearchResultCount} доступных результатов из последнего подтверждённого кэша"
+        : HasMoreResults ? $"Загружено {SearchResultCount} результатов · доступны следующие страницы"
         : $"{SearchResultCount} доступных результатов · область доступа проверена сервером";
     public IReadOnlyList<string> NotificationFilters { get; } = ["Непрочитанные", "Все"];
     public string NotificationFilter { get => _notificationFilter; set { if (SetProperty(ref _notificationFilter, value)) { OnPropertyChanged(nameof(VisibleNotifications)); OnPropertyChanged(nameof(HasVisibleNotifications)); OnPropertyChanged(nameof(ShowNotificationEmpty)); } } }
@@ -454,6 +457,7 @@ public sealed partial class WorkHubViewModel : ViewModelBase, IDisposable
         if (Has("Contact.Read")) ContactCard?.InvalidateScope();
         else InvalidateContactScope();
         Companies?.InvalidateScope();
+        ResetSearchFilterAccess();
         Locations?.SetItem(null);
         Locations?.SetItem(SelectedCatalogItem?.Item);
         UpdateLinkAccess(); SetCurrentLinkSource();
@@ -463,12 +467,13 @@ public sealed partial class WorkHubViewModel : ViewModelBase, IDisposable
         NotificationAccessChanged?.Invoke();
         NotifyCommands();
     }
-    public void UpdateSessionState(bool available) { ++_notificationAccessGeneration; _sessionAvailable = available; if (!available) { Companies?.InvalidateScope(); InvalidateContactScope(); ResetListPagination(); LifecycleItems = []; ClearUnconfirmedNotifications(); ClearCorporateReminders(); InvalidateSearch(); Links?.SetSource(Guid.Empty, 0); SetFeedback("Сессия завершена. Выполните вход снова.", WorkHubFeedbackKind.Error); _activation?.Cancel(); } UpdateLinkAccess(); SetCurrentLinkSource(); NotificationAccessChanged?.Invoke(); NotifyCommands(); }
+    public void UpdateSessionState(bool available) { ++_notificationAccessGeneration; _sessionAvailable = available; ResetSearchFilterAccess(); if (!available) { Companies?.InvalidateScope(); InvalidateContactScope(); ResetListPagination(); LifecycleItems = []; ClearUnconfirmedNotifications(); ClearCorporateReminders(); InvalidateSearch(); Links?.SetSource(Guid.Empty, 0); SetFeedback("Сессия завершена. Выполните вход снова.", WorkHubFeedbackKind.Error); _activation?.Cancel(); } UpdateLinkAccess(); SetCurrentLinkSource(); NotificationAccessChanged?.Invoke(); NotifyCommands(); }
     public void UpdateConnectivity(bool available)
     {
         if (_networkAvailable == available) return;
         _networkAvailable = available;
         UpdateLinkAccess();
+        UpdateSearchFilterConnectivity();
         if (!available)
         {
             ++_searchGeneration;
@@ -568,10 +573,13 @@ public sealed partial class WorkHubViewModel : ViewModelBase, IDisposable
 
     private async System.Threading.Tasks.Task SearchAsync(object? _, CancellationToken ct)
     {
+        // An explicit search replaces any queued automatic search. Otherwise its delayed
+        // first page can cancel pagination that started after this request completed.
+        var debounce = _searchDebounce;
+        _searchDebounce = null;
+        debounce?.Cancel();
         SetFeedback(null, WorkHubFeedbackKind.None);
-        BeginOperation();
-        try { await SearchCoreAsync(ct); }
-        finally { EndOperation(); }
+        await SearchCoreAsync(ct);
     }
 
     private System.Threading.Tasks.Task CreateCatalogItemAsync(object? _, CancellationToken ct) => CreateCatalogEntryAsync(NewItemType, ct);
@@ -764,7 +772,7 @@ public sealed partial class WorkHubViewModel : ViewModelBase, IDisposable
     }
 
     private IReadOnlyList<DesktopSearchResult> FilteredSearchResults => SearchResults
-        .Where(result => SearchTypeFilter == "Все" || SearchGroupLabel(result) == SearchTypeFilter)
+        .Where(result => _paletteSearchActive || !IsPersonal || SearchTypeFilter == "Все" || SearchGroupLabel(result) == SearchTypeFilter)
         .ToArray();
     private string SearchGroupLabel(DesktopSearchResult result) => IsPersonal && result.GroupLabel == "CRM" ? "Контакты" : result.GroupLabel;
 
@@ -871,5 +879,5 @@ public sealed partial class WorkHubViewModel : ViewModelBase, IDisposable
     }
     private void NotifyCommands() { ContactInteractions?.UpdateAccess(); CompanyInteractions?.UpdateAccess(); Companies?.UpdateAccess(); ShowCompaniesCommand?.RaiseCanExecuteChanged(); ShowContactsCommand?.RaiseCanExecuteChanged(); ContactCard?.UpdateAccess(); OnPropertyChanged(nameof(CanAddCatalogPaths)); NotifyCatalogAccess(); OnPropertyChanged(nameof(CanCreateContact)); Locations?.UpdateAccess(); OnPropertyChanged(nameof(HasLinks)); OnPropertyChanged(nameof(CanReadCurrentArea)); OnPropertyChanged(nameof(CanReadArchive)); OnPropertyChanged(nameof(CanRestoreArchive)); OnPropertyChanged(nameof(CanReadTrash)); OnPropertyChanged(nameof(CanRestoreTrash)); OnPropertyChanged(nameof(LifecycleRestoreText)); OnPropertyChanged(nameof(CanReadSettings)); OnPropertyChanged(nameof(CanUpdateSettings)); OnPropertyChanged(nameof(CanReadOrganization)); OnPropertyChanged(nameof(CanUpdateOrganization)); OnPropertyChanged(nameof(AccessText)); OnPropertyChanged(nameof(IsLimitedRole)); OnPropertyChanged(nameof(CanUseSearchPage)); OnPropertyChanged(nameof(SearchPageNotice)); foreach (var command in Commands) command.RaiseCanExecuteChanged(); }
     private void OnUnexpectedFailure(Exception _) => SetFeedback("Не удалось завершить действие. Подтверждённые данные не изменены.", WorkHubFeedbackKind.Error);
-    public void Dispose() { if (_disposed) return; _disposed = true; EndPaletteSearch(); ContactInteractions?.Dispose(); CompanyInteractions?.Dispose(); Companies?.Dispose(); ShowCompaniesCommand.Dispose(); ShowContactsCommand.Dispose(); ContactCard?.Dispose(); Locations?.Dispose(); Links?.Dispose(); _activationRefreshPending = false; RefreshCommand.CanExecuteChanged -= OnRefreshCanExecuteChanged; _activation?.Cancel(); _activation?.Dispose(); foreach (var command in Commands) command.Dispose(); }
+    public void Dispose() { if (_disposed) return; _disposed = true; DisposeSearchFilters(); InvalidateSearch(); EndPaletteSearch(); ContactInteractions?.Dispose(); CompanyInteractions?.Dispose(); Companies?.Dispose(); ShowCompaniesCommand.Dispose(); ShowContactsCommand.Dispose(); ContactCard?.Dispose(); Locations?.Dispose(); Links?.Dispose(); _activationRefreshPending = false; RefreshCommand.CanExecuteChanged -= OnRefreshCanExecuteChanged; _activation?.Cancel(); _activation?.Dispose(); foreach (var command in Commands) command.Dispose(); }
 }

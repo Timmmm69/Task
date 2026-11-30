@@ -1,0 +1,55 @@
+<UserControl x:Class="Task.Desktop.Views.SearchFiltersView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:views="clr-namespace:Task.Desktop.Views"
+ Visibility="{Binding ShowCorporateSearchFilters, Converter={StaticResource Task.BooleanToVisibilityConverter}}">
+ <StackPanel KeyboardNavigation.TabNavigation="Continue">
+  <Expander Header="Дополнительные фильтры" AutomationProperties.Name="Дополнительные фильтры поиска" AutomationProperties.AutomationId="SearchFiltersExpander">
+   <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+    <StackPanel Margin="0,8,12,8">
+     <WrapPanel>
+      <StackPanel Width="230" Margin="0,0,12,8">
+       <TextBlock Text="Проект"/>
+       <ComboBox Style="{StaticResource Task.Input.Combo}" ItemsSource="{Binding SearchProjectChoices}" SelectedItem="{Binding SearchProject}" DisplayMemberPath="Name"
+        IsEnabled="{Binding CanChooseSearchProject}" AutomationProperties.Name="Проект для поиска" AutomationProperties.AutomationId="SearchProjectFilter"/>
+      </StackPanel>
+      <StackPanel Width="230" Margin="0,0,12,8">
+       <TextBlock Text="Контакт и связанные объекты"/>
+       <ComboBox Style="{StaticResource Task.Input.Combo}" ItemsSource="{Binding SearchContactChoices}" SelectedItem="{Binding SearchContact}" DisplayMemberPath="Name"
+        IsEnabled="{Binding CanChooseSearchContact}" AutomationProperties.Name="Контакт для поиска" AutomationProperties.AutomationId="SearchContactFilter"/>
+      </StackPanel>
+      <Button Style="{StaticResource Task.Button.Secondary}" Content="Загрузить / ещё варианты" Command="{Binding LoadSearchFilterValuesCommand}" Margin="0,0,0,8" VerticalAlignment="Bottom"
+       AutomationProperties.Name="Загрузить следующую страницу проектов и контактов"/>
+     </WrapPanel>
+     <TextBlock Text="{Binding SearchFilterValuesMessage}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+     <TextBlock Text="Для выбора проектов и контактов нужны права просмотра, для пользователей — доступ к каталогу сотрудников." TextWrapping="Wrap" Foreground="{DynamicResource Task.Brush.Text.Secondary}" Margin="0,4,0,8"/>
+     <Expander Header="Пользователь — создатель, владелец или руководитель" IsEnabled="{Binding CanChooseSearchEmployee}"
+      AutomationProperties.Name="Выбрать пользователя поиска">
+      <StackPanel>
+       <TextBlock Text="Создатель, владелец или руководитель объекта; для расположения файла — владелец. Это не фильтр исполнителя задачи." TextWrapping="Wrap" Margin="0,6"/>
+       <views:EmployeePickerView DataContext="{Binding SearchEmployeePicker}"/>
+      </StackPanel>
+     </Expander>
+     <WrapPanel Margin="0,8,0,0">
+      <StackPanel Width="290" Margin="0,0,12,8"><TextBlock Text="Состояние поиска"/>
+       <ComboBox Style="{StaticResource Task.Input.Combo}" ItemsSource="{Binding SearchLifecycleFilters}" SelectedItem="{Binding SearchLifecycleFilter}"
+        AutomationProperties.Name="Состояние поиска" AutomationProperties.AutomationId="SearchLifecycleFilter"/>
+      </StackPanel>
+      <StackPanel Width="165" Margin="0,0,12,8"><TextBlock Text="Период с"/><DatePicker SelectedDate="{Binding SearchFromDate}" AutomationProperties.Name="Начало периода поиска" AutomationProperties.AutomationId="SearchFromFilter"/></StackPanel>
+      <StackPanel Width="165" Margin="0,0,12,8"><TextBlock Text="По включительно"/><DatePicker SelectedDate="{Binding SearchToDate}" AutomationProperties.Name="Конец периода поиска включительно" AutomationProperties.AutomationId="SearchToFilter"/></StackPanel>
+      <CheckBox Content="Доступные файлы" IsThreeState="True" IsChecked="{Binding SearchHasFiles}" VerticalAlignment="Center" Margin="0,0,0,8"
+       ToolTip="Отмечено — есть доступные файлы; снято — без доступных файлов; промежуточное состояние — любое."
+       AutomationProperties.Name="Наличие доступных файлов: есть, нет или любое" AutomationProperties.AutomationId="SearchFilesFilter"/>
+     </WrapPanel>
+     <TextBlock Text="Период в местном часовом поясе: начало задачи или события, иначе срок задачи, иначе дата события, иначе обновление объекта. Для взаимодействий и остальных объектов — обновление; для расположений файлов — обновление каталога. Это не дата взаимодействия и не срок задачи без времени. Дата события без времени зависит от часового пояса сервера. Последний день включён целиком." TextWrapping="Wrap" Foreground="{DynamicResource Task.Brush.Text.Secondary}"/>
+     <TextBlock Text="Конечные состояния включают завершённые, отменённые и неактивные объекты. Архив и корзина сюда не входят. Фильтр по подразделению пока недоступен." TextWrapping="Wrap" Foreground="{DynamicResource Task.Brush.Text.Secondary}" Margin="0,4,0,0"/>
+     <TextBlock Text="{Binding SearchFilterError}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="SearchFilterError" Margin="0,6"/>
+    </StackPanel>
+   </ScrollViewer>
+  </Expander>
+  <WrapPanel Margin="0,4,0,8">
+   <TextBlock Text="{Binding SearchAppliedFiltersText}" MaxWidth="650" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="Применённые фильтры"/>
+   <Button Style="{StaticResource Task.Button.Secondary}" Content="Сбросить фильтры" Command="{Binding ResetSearchFiltersCommand}" Margin="12,0,0,0" AutomationProperties.Name="Сбросить фильтры" AutomationProperties.AutomationId="ResetSearchFilters"/>
+  </WrapPanel>
+ </StackPanel>
+</UserControl>

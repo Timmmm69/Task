@@ -103,8 +103,11 @@ public sealed partial class WorkHubViewModelTests
         Assert.Null(vm.SearchPageNotice);
 
         vm.SearchTypeFilter = "Проекты";
-        Assert.Equal("Нет результатов этого типа", vm.SearchPageNotice?.Title);
+        Assert.Equal("Ищем совпадения…", vm.SearchPageNotice?.Title);
+        await vm.PendingFilterSearch;
+        Assert.Empty(vm.SearchResults);
         vm.SearchTypeFilter = "Все";
+        await vm.PendingFilterSearch;
         Assert.Null(vm.SearchPageNotice);
         vm.UpdateCapabilities([]);
         Assert.Equal("Поиск недоступен для вашей роли", vm.SearchPageNotice?.Title);

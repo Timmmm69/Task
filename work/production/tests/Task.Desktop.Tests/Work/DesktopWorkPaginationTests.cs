@@ -84,7 +84,7 @@ public sealed partial class DesktopWorkApiClientTests
         if (failure is "repeat" or "forbidden" or "expired") Assert.False(hub.HasMoreResults);
         Assert.False(hub.IsSearchLoading);
         Assert.False(hub.IsLoading);
-        Assert.InRange(call, 1, 2);
+        Assert.InRange(call, 1, failure == "expired" ? 3 : 2);
     }
 
     private static WorkHubArea Area(string route) => route switch

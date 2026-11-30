@@ -24,6 +24,7 @@ public sealed partial class WorkHubViewModel
     {
         OnPropertyChanged(nameof(HasMoreResults));
         if (IsSearch) OnPropertyChanged(nameof(SearchPageNotice));
+        OnPropertyChanged(nameof(SearchSummaryText));
         LoadMoreCommand.RaiseCanExecuteChanged();
     }
 

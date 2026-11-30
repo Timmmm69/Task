@@ -218,7 +218,7 @@
                              BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                              ScrollViewer.VerticalScrollBarVisibility="Disabled" KeyboardNavigation.DirectionalNavigation="Cycle"
                              AutomationProperties.Name="Тип результата" AutomationProperties.AutomationId="CorporateSearchTypeFilter"
-                             AutomationProperties.HelpText="Фильтрует уже загруженные результаты.">
+                             AutomationProperties.HelpText="Ограничивает результаты поиска по типу.">
                         <ListBox.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <WrapPanel/>
@@ -230,6 +230,7 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                    <views:SearchFiltersView />
                 </StackPanel>
             </Border>
 

@@ -98,13 +98,7 @@ internal sealed partial class PostgresProductApiStore
                     "interaction" => "p.counterparty_object_id::text=ANY(@contactIds) OR p.participant_object_ids::text[] && @contactIds",
                     _ => "EXISTS(SELECT 1 FROM core.object_links l JOIN core.objects contact ON contact.id=CASE WHEN l.source_object_id=p.id THEN l.target_object_id ELSE l.source_object_id END AND contact.organization_id=l.organization_id WHERE l.organization_id=@org AND (l.source_object_id=p.id OR l.target_object_id=p.id) AND contact.object_type IN ('contact','company') AND contact.lifecycle_state='active' AND contact.id::text=ANY(@contactIds))",
                 }) + ")");
-            if (hasFiles is not null)
-            {
-                var fileIds = resource.Type == "catalog_item" ? "fl.catalog_item_id=p.id" : "EXISTS(SELECT 1 FROM core.object_links l WHERE l.organization_id=@org AND l.source_object_id=p.id AND l.target_object_id=fl.catalog_item_id AND l.link_type IN ('task_file','project_file','contact_file'))";
-                var accessible = "EXISTS(SELECT 1 FROM files.file_locations fl JOIN core.objects fo ON fo.organization_id=fl.organization_id AND fo.id=fl.catalog_item_id WHERE @fileRead AND fl.organization_id=@org AND " + fileIds + " AND fo.lifecycle_state='active' AND iam.object_allowed(@org,fo.id,@user,'filecatalog.read',@admin) AND fl.is_enabled " +
-                    "AND (@sensitive OR fl.owner_user_id=@user) AND (fl.location_type='unc_path' OR (fl.owner_user_id=@user AND fl.device_id=(SELECT device_id FROM iam.sessions WHERE id=@session AND user_account_id=@user AND organization_id=@org))))";
-                clauses.Add(hasFiles == "true" ? accessible : "NOT(" + accessible + ")");
-            }
+            if (hasFiles is not null) clauses.Add(SearchAccessibleFiles(resource.Type, hasFiles));
             var projection = $"SELECT o.id,o.object_type,o.updated_at,CASE WHEN lower({title})=lower(@q) THEN 2 ELSE 1 END relevance," +
                 $"jsonb_build_object('objectId',o.id,'objectType',o.object_type,'title',{title},'description',left(COALESCE({description},''),240),'version',o.version,'updatedAt',o.updated_at,'lifecycleState',o.lifecycle_state) result " +
                 $"{SearchObjectSource(resource)} AND {string.Join(" AND ", clauses)}";
@@ -185,9 +179,14 @@ internal sealed partial class PostgresProductApiStore
             throw Error(400, "SEARCH_CURSOR_INVALID", "Invalid search cursor.");
 
         // Keep the EXISTS checks correlated. A hashed subplan can otherwise check every object in the organization.
+        var hasFiles = r.Query.GetValueOrDefault("hasFiles");
         var cases = Resources.Values.Where(resource => r.Permissions.Contains(resource.ReadPermission))
-            .Select(resource => $"WHEN '{resource.Type}' THEN EXISTS(SELECT 1 {SearchObjectSource(resource)} " +
-                $"AND o.id=(candidate->>'objectId')::uuid AND {Visibility(resource)} OFFSET 0)")
+            .Select(resource =>
+            {
+                var fileFilter = hasFiles is null ? "" : " AND " + SearchAccessibleFiles(resource.Type, hasFiles);
+                return $"WHEN '{resource.Type}' THEN EXISTS(SELECT 1 {SearchObjectSource(resource)} " +
+                    $"AND o.id=(candidate->>'objectId')::uuid AND {Visibility(resource)}{fileFilter} OFFSET 0)";
+            })
             .ToList();
         if (CanSearchFileLocations(r))
         {
@@ -223,7 +222,7 @@ internal sealed partial class PostgresProductApiStore
                     ),'[]'::jsonb))
                 FROM snapshot;
                 """, r, ("snapshot", snapshotId), ("offset", offset), ("window", windowSize), ("remaining", limit - page.Count),
-                ("scope", scope), ("hash", filterHash), ("sensitive", r.Permissions.Contains("FileLocation.ReadSensitivePath")), ("session", r.SessionId));
+                ("scope", scope), ("hash", filterHash), ("sensitive", r.Permissions.Contains("FileLocation.ReadSensitivePath")), ("session", r.SessionId), ("fileRead", CanSearchFileLocations(r)));
             if (snapshot is null || snapshot["expired"]!.GetValue<bool>() || snapshot["scopeVersion"]!.GetValue<long>() != scope)
                 throw Error(410, "SEARCH_CURSOR_EXPIRED", "Search snapshot or authorization scope has expired.");
             if (Text(snapshot, "filterHash") != filterHash) throw Error(400, "SEARCH_CURSOR_INVALID", "Cursor filters do not match.");
@@ -250,6 +249,14 @@ internal sealed partial class PostgresProductApiStore
 
     private static bool CanSearchFileLocations(ProductApiRequest r) =>
         r.Permissions.Contains("FileCatalog.Read") && r.Permissions.Contains("FileReference.Open");
+
+    private static string SearchAccessibleFiles(string type, string filter)
+    {
+        var fileIds = type == "catalog_item" ? "fl.catalog_item_id=p.id" : "EXISTS(SELECT 1 FROM core.object_links l WHERE l.organization_id=@org AND l.source_object_id=p.id AND l.target_object_id=fl.catalog_item_id AND l.link_type IN ('task_file','project_file','contact_file'))";
+        var accessible = "EXISTS(SELECT 1 FROM files.file_locations fl JOIN core.objects fo ON fo.organization_id=fl.organization_id AND fo.id=fl.catalog_item_id WHERE @fileRead AND fl.organization_id=@org AND " + fileIds + " AND fo.lifecycle_state='active' AND iam.object_allowed(@org,fo.id,@user,'filecatalog.read',@admin) AND fl.is_enabled " +
+        "AND (@sensitive OR fl.owner_user_id=@user) AND (fl.location_type='unc_path' OR (fl.owner_user_id=@user AND fl.device_id=(SELECT device_id FROM iam.sessions WHERE id=@session AND user_account_id=@user AND organization_id=@org))))";
+        return filter == "true" ? accessible : $"NOT({accessible})";
+    }
 
     private static string SearchObjectSource(Resource resource) =>
         $"FROM {resource.Table} p JOIN core.objects o ON o.id=p.id AND o.organization_id=p.organization_id " +
