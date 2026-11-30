@@ -19,7 +19,7 @@ public partial class PersonalTodayView : UserControl
             var narrow = ActualWidth < 760;
             DetailsColumn.Width = narrow ? new GridLength(0) : new GridLength(320);
             Grid.SetColumn(DetailsCard, narrow ? 0 : 1);
-            Grid.SetRow(DetailsCard, narrow ? 1 : 0);
+            Grid.SetRow(DetailsCard, narrow ? 2 : 1);
             DetailsCard.Margin = narrow ? new Thickness(0, 24, 24, 0) : new Thickness(0, 0, 0, 8);
         };
     }

@@ -24,14 +24,15 @@
     <views:TodayGettingStartedView DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}" />
    </ContentControl>
    <Grid x:Name="ContentGrid">
-    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition x:Name="DetailsColumn" Width="320"/></Grid.ColumnDefinitions>
-    <StackPanel Margin="0,0,24,0">
-     <Grid Margin="0,0,0,16"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <Grid Margin="0,0,24,16"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <StackPanel HorizontalAlignment="Left"><TextBlock Text="Ваши задачи" Style="{StaticResource Personal.Airbnb.Heading}"/><Border Height="2" Background="{DynamicResource Task.Brush.Semantic.Info}" Margin="0,12,0,0"/></StackPanel>
       <Button Grid.Column="1" Command="{Binding RefreshCommand}" Style="{StaticResource Personal.Airbnb.Pill}" Padding="12,8" BorderThickness="0" ToolTip="Обновить список" AutomationProperties.Name="Обновить задачи на сегодня"><Path Data="{StaticResource Task.Icon.Refresh}" Fill="{DynamicResource Task.Brush.Text.Primary}" Width="18" Height="18" Stretch="Uniform"/></Button>
-     </Grid>
+    </Grid>
+    <StackPanel Grid.Row="1" Margin="0,0,24,0">
      <ListBox x:Name="TodayTasks" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" IsEnabled="{Binding CanSelectTask}"
+       Visibility="{Binding HasItems, RelativeSource={RelativeSource Self}, Converter={StaticResource Task.BooleanToVisibilityConverter}}"
        state:TaskRowAction.Command="{Binding OpenRowCommand}" Background="White" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
        AutomationProperties.Name="Задачи на сегодня" AutomationProperties.AutomationId="PersonalTodayTasksList" ToolTip="Двойной щелчок — открыть задачу">
       <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
@@ -62,7 +63,7 @@
      </Border>
      <TextBlock Text="Обновляем задачи…" Style="{StaticResource Personal.Airbnb.Muted}" Visibility="{Binding IsBusy,Converter={StaticResource Task.BooleanToVisibilityConverter}}" Margin="16" AutomationProperties.LiveSetting="Polite"/>
     </StackPanel>
-    <Border x:Name="DetailsCard" Grid.Column="1" CornerRadius="16" BorderBrush="{StaticResource Personal.Airbnb.Hairline}" BorderThickness="1" Padding="24" VerticalAlignment="Top" Margin="0,0,0,8">
+    <Border x:Name="DetailsCard" Grid.Row="1" Grid.Column="1" CornerRadius="16" BorderBrush="{StaticResource Personal.Airbnb.Hairline}" BorderThickness="1" Padding="24" VerticalAlignment="Top" Margin="0,0,0,8">
      <StackPanel>
       <TextBlock Text="Детали задачи" Style="{StaticResource Personal.Airbnb.Heading}"/>
       <TextBlock Text="{Binding Selected.Title,TargetNullValue=Выберите задачу из списка,FallbackValue=Выберите задачу из списка}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,24,0,0"/>
