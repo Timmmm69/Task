@@ -189,33 +189,6 @@ public partial class CalendarView : UserControl
         menu.IsOpen = true;
     }
 
-    private async void OnAdd(object sender, RoutedEventArgs e)
-    {
-        if (DataContext is not CalendarViewModel calendar || sender is not Button { Tag: CalendarDraftPosition position } button) return;
-        if (position.MonthOnly)
-        {
-            if (calendar.CanCreateAgendaTask && calendar.CreateTaskDraft is { } create)
-                await create(position, CancellationToken.None);
-            return;
-        }
-        if (!calendar.CanCreateAgendaTask && !calendar.NewEventCommand.CanExecute(position)) return;
-        var createMenu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
-        if (calendar.CanCreateAgendaTask && calendar.CreateTaskDraft is { } createTask)
-        {
-            var task = new MenuItem { Header = "Новая задача" };
-            task.Click += async (_, _) =>
-            {
-                if (calendar.CanCreateAgendaTask) await createTask(position, CancellationToken.None);
-            };
-            createMenu.Items.Add(task);
-        }
-        if (calendar.NewEventCommand.CanExecute(position))
-        {
-            createMenu.Items.Add(new MenuItem { Header = "Новое событие", Command = calendar.NewEventCommand, CommandParameter = position });
-        }
-        createMenu.IsOpen = true;
-    }
-
     private void OnEntryContextOpening(object sender, ContextMenuEventArgs e)
     {
         if (DataContext is not CalendarViewModel calendar || sender is not Button { DataContext: CalendarItemViewModel item, ContextMenu: { } menu }) return;

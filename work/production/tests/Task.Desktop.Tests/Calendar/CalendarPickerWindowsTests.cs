@@ -63,7 +63,8 @@ public sealed partial class CalendarEmployeePickerTests
                     using var vm = new CalendarViewModel(client, Grants, TimeZoneInfo.Utc, day.ToDateTime(TimeOnly.MinValue),
                         clock: () => start, employeeDirectory: Directory());
                     vm.CanCreateTaskDraft = () => true;
-                    vm.CreateTaskDraft = (_, _) => AsyncTask.CompletedTask;
+                    CalendarDraftPosition? taskPosition = null;
+                    vm.CreateTaskDraft = (position, _) => { taskPosition = position; return AsyncTask.CompletedTask; };
                     await vm.ActivateAsync();
                     var view = new CalendarView { DataContext = vm };
                     window = new Window { Content = view, Width = 1148, Height = 768, Title = "Варава Дент · Calendar Picker test" };
@@ -73,25 +74,35 @@ public sealed partial class CalendarEmployeePickerTests
                         System.Windows.Automation.AutomationProperties.GetName(box) == "Поиск в этом периоде");
                     var searchSlot = System.Windows.Controls.Primitives.LayoutInformation.GetLayoutSlot(periodSearch);
                     Assert.True(searchSlot.Height >= periodSearch.ActualHeight);
-                    Assert.Equal(TextAlignment.Center, periodSearch.TextAlignment);
+                    Assert.Equal(TextAlignment.Left, periodSearch.TextAlignment);
                     SaveFrame(view, "calendar-week-1366-workspace.png");
-                    var createButton = Descendants<Button>(view).Single(button =>
-                        System.Windows.Automation.AutomationProperties.GetAutomationId(button) == "CalendarNewEvent");
-                    createButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Pump();
-                    var menu = PresentationSource.CurrentSources.OfType<PresentationSource>()
-                        .Where(source => source.RootVisual != null)
-                        .SelectMany(source => Descendants<ContextMenu>(source.RootVisual)).Single(popup => popup.IsOpen);
-                    if (!SystemParameters.HighContrast)
+                    var position = vm.AgendaDays.First(d => d.Day.Date != day).Position;
+                    Button DayPlus() => Descendants<Button>(view).Single(button => button.IsVisible &&
+                        Equals(button.Content, "+") && Equals(button.CommandParameter, position));
+                    void ClickPlus()
                     {
-                        Assert.IsType<Border>(menu.Template.FindName("MenuChrome", menu));
-                        var eventItem = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Новое событие"));
-                        Assert.Equal(new[] { "Новая задача", "Новое событие" }, menu.Items.OfType<MenuItem>().Select(item => item.Header));
-                        eventItem.Focus(); Pump();
-                        var row = Assert.IsType<Border>(eventItem.Template.FindName("MenuRow", eventItem));
-                        Assert.Same(menu.FindResource("Task.Brush.Brand.Soft"), row.Background);
-                        SaveFrame(menu, "calendar-create-menu.png");
+                        var plus = DayPlus();
+                        Assert.True(plus.IsEnabled);
+                        ((System.Windows.Automation.Provider.IInvokeProvider)new ButtonAutomationPeer(plus)
+                            .GetPattern(PatternInterface.Invoke)).Invoke();
+                        Pump();
                     }
-                    menu.IsOpen = false; Pump();
+                    ClickPlus();
+                    Assert.Equal(position, taskPosition);
+                    Assert.Null(vm.Editor);
+                    Assert.True(vm.AddAgendaEntryCommand.CanExecute(vm.MonthPosition));
+                    vm.AgendaKind = "События"; Pump();
+                    Assert.False(vm.AddAgendaEntryCommand.CanExecute(vm.MonthPosition));
+                    ClickPlus();
+                    Assert.Equal(position.Date.ToDateTime(TimeOnly.MinValue), vm.Editor!.Date);
+                    await vm.CancelEditorCommand.ExecuteAsync();
+                    vm.CanCreateTaskDraft = () => false;
+                    vm.AgendaKind = "Задачи"; Pump();
+                    Assert.False(DayPlus().IsEnabled);
+                    vm.AgendaKind = "Все записи"; Pump();
+                    ClickPlus();
+                    Assert.NotNull(vm.Editor);
+                    await vm.CancelEditorCommand.ExecuteAsync(); Pump();
                     var more = Assert.Single(Descendants<Button>(view), button => button.IsVisible && Equals(button.Content, 1));
                     more.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Pump();
                     Assert.Equal(4, vm.AgendaDayList!.Items.Count);

@@ -106,18 +106,30 @@ public sealed class SearchInputWindowsTests
                     window.Show(); window.Activate(); Pump();
                     var dateEditor = Part<DatePickerTextBox>(date, "PART_TextBox");
                     var watermark = Part<ContentControl>(dateEditor, "PART_Watermark");
-                    Assert.Equal(HorizontalAlignment.Center, watermark.HorizontalContentAlignment);
+                    Assert.Equal(HorizontalAlignment.Left, watermark.HorizontalContentAlignment);
                     Assert.True(dateEditor.Focus()); Pump();
                     Assert.Equal(Visibility.Hidden, watermark.Visibility);
                     Assert.True(ordinary.Focus()); Pump();
-                    Assert.Equal(TextAlignment.Center, ordinary.TextAlignment);
+                    Assert.Equal(TextAlignment.Left, ordinary.TextAlignment);
                     Assert.Equal(VerticalAlignment.Center, ordinary.VerticalContentAlignment);
+                    foreach (var key in new[] { "Task.Input.Text", "Personal.Airbnb.Input" })
+                    {
+                        var notes = new TextBox { Style = (Style)app.FindResource(key), AcceptsReturn = true, Height = 96 };
+                        panel.Children.Add(notes);
+                        notes.Focus(); Pump();
+                        var caret = notes.GetRectFromCharacterIndex(0);
+                        Assert.Equal(VerticalAlignment.Top, notes.VerticalContentAlignment);
+                        Assert.InRange(caret.Top, 0, notes.FontSize);
+                        Assert.InRange(caret.Left, 0, notes.Padding.Left + 4);
+                        panel.Children.Remove(notes);
+                    }
+                    ordinary.Focus(); Pump();
                     Assert.Null(input.FocusVisualStyle);
                     Assert.Equal(Visibility.Visible, Part<TextBlock>(input, "SearchPlaceholder").Visibility);
                     Assert.True(input.Focus()); Pump();
                     Assert.Equal(Visibility.Collapsed, Part<TextBlock>(input, "SearchPlaceholder").Visibility);
-                    Assert.Equal(TextAlignment.Center, input.TextAlignment);
-                    Assert.Equal(HorizontalAlignment.Center, Part<ContentPresenter>(combo, "Selection").HorizontalAlignment);
+                    Assert.Equal(TextAlignment.Left, input.TextAlignment);
+                    Assert.Equal(HorizontalAlignment.Stretch, Part<ContentPresenter>(combo, "Selection").HorizontalAlignment);
                     Assert.Equal(new Thickness(1), Part<Border>(input, "SearchChrome").BorderThickness);
                     Assert.Equal(new CornerRadius(24), Part<Border>(input, "SearchChrome").CornerRadius);
                     Assert.Same(app.FindResource("Task.Capsule.Accent"), Part<Border>(input, "SearchChrome").BorderBrush);

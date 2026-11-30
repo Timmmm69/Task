@@ -182,13 +182,7 @@
         <Style x:Key="Agenda.Add" TargetType="Button" BasedOn="{StaticResource Agenda.Quiet}">
             <Setter Property="Content" Value="+ Добавить" />
             <Setter Property="ClickMode" Value="Release" />
-            <Setter Property="IsEnabled" Value="{Binding DataContext.CanAddAgendaEntry, RelativeSource={RelativeSource AncestorType=views:CalendarView}}" />
-            <EventSetter Event="Click" Handler="OnAdd" />
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding Tag.MonthOnly, RelativeSource={RelativeSource Self}}" Value="True">
-                    <Setter Property="IsEnabled" Value="{Binding DataContext.CanCreateAgendaTask, RelativeSource={RelativeSource AncestorType=views:CalendarView}}" />
-                </DataTrigger>
-            </Style.Triggers>
+            <Setter Property="Command" Value="{Binding DataContext.AddAgendaEntryCommand, RelativeSource={RelativeSource AncestorType=views:CalendarView}}" />
         </Style>
         <Style x:Key="Agenda.DayMode" TargetType="Button" BasedOn="{StaticResource Calendar.ModeButton}">
             <Style.Triggers>
@@ -346,7 +340,7 @@
                         </StackPanel>
                     </Grid>
                 </Button>
-                <Button Grid.Column="1" Style="{StaticResource Agenda.Add}" Content="+" Tag="{Binding Position}"
+                <Button Grid.Column="1" Style="{StaticResource Agenda.Add}" Content="+" CommandParameter="{Binding Position}"
                         AutomationProperties.Name="{Binding Day.Header, StringFormat='Добавить на {0}'}" />
             </Grid>
         </DataTemplate>
@@ -357,7 +351,7 @@
                                     calendarActions:CalendarThoughtMenu.Command="{Binding DataContext.RecordThoughtCommand, RelativeSource={RelativeSource AncestorType=views:CalendarView}}" />
                     <Grid DockPanel.Dock="Bottom" Margin="0,6,0,0">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <Button Style="{StaticResource Agenda.Add}" Tag="{Binding Position}" HorizontalAlignment="Left" />
+                        <Button Style="{StaticResource Agenda.Add}" CommandParameter="{Binding Position}" HorizontalAlignment="Left" />
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                             <ProgressBar Width="32" Height="4" Margin="0,0,5,0" Value="{Binding Totals.Percent, Mode=OneWay}"
                                          Style="{StaticResource Agenda.Progress}" AutomationProperties.Name="Выполнение задач дня" />
@@ -404,7 +398,7 @@
                         <Button DockPanel.Dock="Left" Content="{Binding Day.DayNumberText}" Style="{StaticResource Agenda.Quiet}"
                                 Click="OnOpenDay" AutomationProperties.Name="{Binding Day.AutomationName}" Loaded="OnMonthDateLoaded"
                                 calendarActions:CalendarThoughtMenu.Command="{Binding DataContext.RecordThoughtCommand, RelativeSource={RelativeSource AncestorType=views:CalendarView}}" />
-                        <Button DockPanel.Dock="Right" Style="{StaticResource Agenda.Add}" Content="+" Tag="{Binding Position}"
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Agenda.Add}" Content="+" CommandParameter="{Binding Position}"
                                 AutomationProperties.Name="{Binding Day.Header, StringFormat='Добавить на {0}'}" />
                         <ProgressBar Maximum="100" Height="3" Margin="2" Value="{Binding Totals.Percent, Mode=OneWay}" Style="{StaticResource Agenda.Progress}" />
                     </DockPanel>
@@ -443,7 +437,7 @@
                     <StackPanel>
                         <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource Agenda.Entry}" />
                         <DockPanel LastChildFill="True">
-                            <Button DockPanel.Dock="Right" Style="{StaticResource Agenda.Add}" Tag="{Binding Position}"
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Agenda.Add}" CommandParameter="{Binding Position}"
                                     Visibility="{Binding Position, Converter={StaticResource Agenda.Presence}}"
                                     AutomationProperties.Name="{Binding Label, StringFormat='Добавить в {0}'}" />
                             <TextBlock Text="Свободно" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource Task.Brush.Text.Secondary}"
@@ -518,7 +512,7 @@
                                 </ContextMenu>
                             </Button.ContextMenu>
                         </Button>
-                        <Button Content="+ Добавить" Click="OnAdd" Tag="{Binding AgendaPosition}" Margin="0,0,0,4" IsEnabled="{Binding CanAddAgendaEntry}"
+                        <Button Content="+ Добавить" Command="{Binding AddAgendaEntryCommand}" CommandParameter="{Binding AgendaPosition}" Margin="0,0,0,4"
                                 Style="{StaticResource Calendar.EventPrimary}" AutomationProperties.AutomationId="CalendarNewEvent" />
                         </WrapPanel>
                     </DockPanel>
@@ -659,7 +653,7 @@
                         <Border Style="{StaticResource Calendar.Panel}" ClipToBounds="True">
                             <StackPanel>
                                 <DockPanel Margin="12,9">
-                                    <Button DockPanel.Dock="Right" Tag="{Binding AgendaPosition}" Style="{StaticResource Agenda.Add}" />
+                                    <Button DockPanel.Dock="Right" CommandParameter="{Binding AgendaPosition}" Style="{StaticResource Agenda.Add}" />
                                     <CheckBox DockPanel.Dock="Right" Content="Все 24 часа" IsChecked="{Binding ShowAllHours}" Margin="0,0,8,0"
                                               VerticalAlignment="Center" Style="{StaticResource Calendar.Form.CheckBox}" />
                                     <StackPanel DataContext="{Binding AgendaDays[0]}">
@@ -683,7 +677,7 @@
                         <Border Style="{StaticResource Calendar.Panel}" Padding="12" Margin="0,10,0,0">
                             <StackPanel>
                                 <DockPanel>
-                                    <Button DockPanel.Dock="Right" Tag="{Binding MonthPosition}" Style="{StaticResource Agenda.Add}" />
+                                    <Button DockPanel.Dock="Right" CommandParameter="{Binding MonthPosition}" Style="{StaticResource Agenda.Add}" />
                                     <TextBlock Text="{Binding MonthPlansTitle}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
                                 </DockPanel>
                                 <TextBlock Text="{Binding MonthPlansMessage}" Style="{StaticResource Calendar.Meta}" TextWrapping="Wrap"
@@ -742,7 +736,7 @@
                     <Button DockPanel.Dock="Right" Content="Закрыть" Click="OnCloseDayList" Style="{StaticResource Agenda.Quiet}" />
                     <TextBlock Text="{Binding Day.Header}" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center" />
                 </DockPanel>
-                <Button DockPanel.Dock="Bottom" Style="{StaticResource Agenda.Add}" Tag="{Binding Position}" HorizontalAlignment="Left" />
+                <Button DockPanel.Dock="Bottom" Style="{StaticResource Agenda.Add}" CommandParameter="{Binding Position}" HorizontalAlignment="Left" />
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource Agenda.Entry}" />
                 </ScrollViewer>

@@ -217,9 +217,21 @@ public sealed class PersonalSelectWindowsTests
                             Capture(personal, "personal-my-view.png");
                             await Choose("Удалить Мой вид");
                             Assert.False(model.Tasks.HasMyView);
-                            Assert.True(await model.Tasks!.NewCommand.ExecuteAsync(), "Personal new-task command disabled");
-                            Assert.True(model.Tasks.Editor is not null, "Personal editor failed: " + createError);
+                            shell.SelectedSection = shell.Sections.Single(s => s.Route == "calendar");
                             await Drain(personal);
+                            var day = model.Calendar!.AgendaDays.First();
+                            var plus = Descendants<Button>(personal).Single(button => button.IsVisible &&
+                                Equals(button.Content, "+") && Equals(button.CommandParameter, day.Position));
+                            ((IInvokeProvider)new ButtonAutomationPeer(plus).GetPattern(PatternInterface.Invoke)).Invoke();
+                            await Drain(personal);
+                            Assert.Equal("tasks", shell.SelectedSection.Route);
+                            Assert.True(model.Tasks.Editor is not null, "Calendar task draft failed: " + createError);
+                            Assert.Equal(day.DateText, model.Tasks.Editor.Card.Date);
+                            var description = Descendants<TextBox>(personal).Single(box =>
+                                AutomationProperties.GetAutomationId(box) == "PersonalTaskDescription");
+                            description.Focus(); await Drain(personal);
+                            Assert.InRange(description.GetRectFromCharacterIndex(0).Top, 0, description.FontSize);
+                            Capture(personal, "calendar-task-draft.png");
                         }
                         for (var pass = 0; pass < 3; pass++)
                         {

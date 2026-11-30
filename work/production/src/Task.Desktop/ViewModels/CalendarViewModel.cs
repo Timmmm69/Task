@@ -1050,10 +1050,9 @@ public sealed partial class CalendarViewModel : ViewModelBase, IDisposable
         RaiseFreeTimeCommands();
         foreach (var command in new[] { RefreshCommand, PreviousWeekCommand, NextWeekCommand, TodayCommand, DayModeCommand,
             WeekModeCommand, MonthModeCommand, SelectItemCommand, RecordThoughtCommand, NewEventCommand, EditEventCommand,
-            SaveEventCommand, CancelEditorCommand, CompleteAgendaTaskCommand })
+            SaveEventCommand, CancelEditorCommand, AddAgendaEntryCommand, CompleteAgendaTaskCommand })
             command.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(CanCreateAgendaTask));
-        OnPropertyChanged(nameof(CanAddAgendaEntry));
     }
     internal static DateOnly StartOfWeek(DateOnly date, DayOfWeek firstDay = DayOfWeek.Monday) => date.AddDays(-(((int)date.DayOfWeek - (int)firstDay + 7) % 7));
     internal static (DateOnly FirstDate, DateOnly LastDateExclusive) GetVisibleDateRange(DateOnly anchor, CalendarViewMode mode, DayOfWeek firstDay = DayOfWeek.Monday) => mode switch
@@ -1082,6 +1081,6 @@ public sealed partial class CalendarViewModel : ViewModelBase, IDisposable
         if (_disposed) return;
         DisposeFreeTime();
         _disposed = true; Deactivate(); Editor = null; Recurrence?.Dispose(); _requestCancellation?.Dispose();
-        foreach (var command in new[] { RefreshCommand, PreviousWeekCommand, NextWeekCommand, TodayCommand, DayModeCommand, WeekModeCommand, MonthModeCommand, SelectItemCommand, RecordThoughtCommand, NewEventCommand, EditEventCommand, SaveEventCommand, CancelEditorCommand, CompleteAgendaTaskCommand }) command.Dispose();
+        foreach (var command in new[] { RefreshCommand, PreviousWeekCommand, NextWeekCommand, TodayCommand, DayModeCommand, WeekModeCommand, MonthModeCommand, SelectItemCommand, RecordThoughtCommand, NewEventCommand, EditEventCommand, SaveEventCommand, CancelEditorCommand, AddAgendaEntryCommand, CompleteAgendaTaskCommand }) command.Dispose();
     }
 }

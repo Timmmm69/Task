@@ -41,7 +41,7 @@
     </Style>
     <Style x:Key="Calendar.Form.Combo" TargetType="ComboBox" BasedOn="{StaticResource Task.Input.Combo}">
         <Setter Property="BorderBrush" Value="{DynamicResource Personal.Airbnb.Hairline}" />
-        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBox">
@@ -58,7 +58,7 @@
                         </ToggleButton>
                         <Grid IsHitTestVisible="False" Margin="10,5">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="20" /></Grid.ColumnDefinitions>
-                            <ContentPresenter HorizontalAlignment="Center" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                            <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                                               ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" VerticalAlignment="Center" />
                             <Path Grid.Column="1" Data="M 1,1 L 5,5 L 9,1" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5"
                                   Width="10" Height="6" HorizontalAlignment="Right" VerticalAlignment="Center" />

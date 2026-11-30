@@ -29,7 +29,7 @@
     </Style>
     <Style x:Key="Task.Card.ComboItem" TargetType="ComboBoxItem">
         <Setter Property="Padding" Value="12,9" />
-        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="Template">
             <Setter.Value><ControlTemplate TargetType="ComboBoxItem">
                 <Border x:Name="Item" Background="Transparent" CornerRadius="5" Padding="{TemplateBinding Padding}">
@@ -83,7 +83,7 @@
                         </ControlTemplate.Triggers>
                     </ControlTemplate></ToggleButton.Template>
                 </ToggleButton>
-                <ContentPresenter HorizontalAlignment="Center" Margin="12,8,36,8" VerticalAlignment="Center" IsHitTestVisible="False"
+                <ContentPresenter Margin="12,8,36,8" VerticalAlignment="Center" IsHitTestVisible="False"
                                   Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                                   ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" />
                 <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" Focusable="False"

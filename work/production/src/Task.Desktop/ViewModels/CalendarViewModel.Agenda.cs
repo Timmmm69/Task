@@ -85,7 +85,7 @@ public sealed partial class CalendarViewModel
         && (Days.Any(day => day.Items.Count > 0) || _monthPlans.Count > 0);
     public bool CanCreateAgendaTask => IsActive && CanRead && _sessionAllowsWrites && _networkAvailable
         && !IsBusy && Editor is null && (CanCreateTaskDraft?.Invoke() ?? false);
-    public bool CanAddAgendaEntry => CanCreate || CanCreateAgendaTask;
+    public AsyncCommand AddAgendaEntryCommand { get; private set; } = null!;
     internal Func<bool>? CanCreateTaskDraft { get; set; }
     internal Func<CalendarDraftPosition, CancellationToken, Operation>? CreateTaskDraft { get; set; }
     internal Func<Guid, CancellationToken, Operation>? OpenAgendaTask { get; set; }
@@ -118,6 +118,7 @@ public sealed partial class CalendarViewModel
             nameof(ShowWeekCards), nameof(ShowDayAgenda), nameof(ShowMonthAgenda), nameof(HasNoFilterMatches), nameof(MonthPosition),
             nameof(MonthPlansTitle), nameof(AgendaPosition), nameof(AgendaPeriodLabel), nameof(AgendaSummaryTitle), nameof(AgendaWeekCards) })
             OnPropertyChanged(name);
+        AddAgendaEntryCommand.RaiseCanExecuteChanged();
         CompleteAgendaTaskCommand.RaiseCanExecuteChanged();
     }
 
@@ -151,8 +152,33 @@ public sealed partial class CalendarViewModel
         await SetViewModeAsync(CalendarViewMode.Day, CancellationToken.None);
     }
 
+    private DesktopScheduleItemType? GetDraftType(CalendarDraftPosition position)
+    {
+        if (AgendaKind != AgendaKinds[2] && CanCreateAgendaTask && CreateTaskDraft is not null)
+            return DesktopScheduleItemType.Task;
+        if (AgendaKind != AgendaKinds[1] && NewEventCommand.CanExecute(position))
+            return DesktopScheduleItemType.CalendarEvent;
+        return null;
+    }
+
+    private async Operation OpenAgendaDraftAsync(object? parameter, CancellationToken token)
+    {
+        if (parameter is not CalendarDraftPosition position) return;
+        switch (GetDraftType(position))
+        {
+            case DesktopScheduleItemType.Task when CreateTaskDraft is { } create:
+                await create(position, token);
+                break;
+            case DesktopScheduleItemType.CalendarEvent:
+                await NewEventCommand.ExecuteAsync(position, token);
+                break;
+        }
+    }
+
     private void InitializeAgenda()
     {
+        AddAgendaEntryCommand = new(OpenAgendaDraftAsync, parameter =>
+            parameter is CalendarDraftPosition position && GetDraftType(position) is not null);
         CompleteAgendaTaskCommand = new(CompleteAgendaTaskAsync, CanCompleteAgendaTask);
     }
 

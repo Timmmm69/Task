@@ -38,7 +38,6 @@
 
 <Style x:Key="Personal.Airbnb.Compact" TargetType="Button" BasedOn="{StaticResource Personal.Airbnb.Pill}"><Setter Property="Padding" Value="14,8"/></Style>
 <Style x:Key="Personal.Airbnb.Input" TargetType="TextBox">
-    <Setter Property="TextAlignment" Value="Center" />
  <Setter Property="SelectionBrush" Value="{DynamicResource Task.Brush.Text.Selection}"/>
  <Setter Property="Background" Value="White"/><Setter Property="Foreground" Value="{StaticResource Personal.Airbnb.Ink}"/>
  <Setter Property="BorderBrush" Value="{StaticResource Personal.Airbnb.Hairline}"/><Setter Property="BorderThickness" Value="1"/>
@@ -52,6 +51,12 @@
   </ControlTemplate.Triggers>
  </ControlTemplate></Setter.Value></Setter>
  <Style.Triggers>
+  <Trigger Property="AcceptsReturn" Value="True">
+   <Setter Property="VerticalContentAlignment" Value="Top"/>
+  </Trigger>
+  <Trigger Property="TextWrapping" Value="Wrap">
+   <Setter Property="VerticalContentAlignment" Value="Top"/>
+  </Trigger>
   <DataTrigger Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="True">
    <Setter Property="SelectionBrush" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"/>
   </DataTrigger>

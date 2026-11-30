@@ -157,8 +157,11 @@ public partial class PersonalWindow : Window
         if (e.PropertyName != nameof(PersonalShellViewModel.SelectedSection) || _closed || _model.IsDisposed) return;
         try
         {
-            // Project creation owns its refresh before opening the ordinary editor.
-            if (_shell.IsTasks && !_shell.AddProjectTaskCommand.IsExecuting && _model.Calendar?.RecordThoughtCommand.IsExecuting != true && _model.Tasks is { HasDrafts: false } tasks) await tasks.RefreshAsync();
+            // Creating a draft already refreshes its task data.
+            if (_shell.IsTasks && !_shell.AddProjectTaskCommand.IsExecuting &&
+                _model.Calendar?.RecordThoughtCommand.IsExecuting != true && _model.Calendar?.AddAgendaEntryCommand.IsExecuting != true &&
+                _model.Tasks is { HasDrafts: false } tasks)
+                await tasks.RefreshAsync();
             if (_closed || _model.IsDisposed) return;
             if (_shell.IsProjects) _model.Planning?.RefreshCommand.Execute(null);
             else if (_shell.IsNotifications) _model.Planning?.Refresh();

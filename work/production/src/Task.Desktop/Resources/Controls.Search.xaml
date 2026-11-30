@@ -37,7 +37,7 @@
                             <ScrollViewer x:Name="PART_ContentHost" Grid.Column="1" Focusable="False"
                                           HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
-                            <TextBlock TextAlignment="Center" x:Name="SearchPlaceholder" Grid.Column="1" Text="{TemplateBinding Tag}"
+                            <TextBlock x:Name="SearchPlaceholder" Grid.Column="1" Text="{TemplateBinding Tag}"
                                        Foreground="{DynamicResource Task.Capsule.Muted}" Visibility="Collapsed"
                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" />
                             <Border x:Name="SearchHint" Grid.Column="2" Width="20" Height="20" CornerRadius="4" BorderThickness="1"

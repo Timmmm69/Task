@@ -218,7 +218,6 @@
     <Style x:Key="Task.Input.DateText" TargetType="DatePickerTextBox">
         <Style.Resources>
             <Style TargetType="ContentControl">
-                <Setter Property="HorizontalContentAlignment" Value="Center" />
                 <Setter Property="VerticalContentAlignment" Value="Center" />
                 <Style.Triggers>
                     <DataTrigger Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource AncestorType=DatePickerTextBox}}" Value="True">
@@ -227,7 +226,6 @@
                 </Style.Triggers>
             </Style>
         </Style.Resources>
-        <Setter Property="TextAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="SelectionBrush" Value="{DynamicResource Task.Brush.Text.Selection}" />
         <Style.Triggers>
