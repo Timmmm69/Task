@@ -307,9 +307,19 @@ public sealed partial class PostgresProductApiTests
         db.Call("objects", "link-add", new JsonObject { ["sourceObjectId"] = Id(contact), ["targetObjectId"] = Id(project), ["linkType"] = "related" }.ToJsonString(), Id(contact), 1);
         db.Sql("UPDATE crm.contacts SET status='inactive' WHERE id=$1", Id(contact));
         db.Sql("UPDATE core.objects SET created_at='2026-10-17T20:59:59.999999Z', updated_at='2026-10-17T20:59:59.999999Z' WHERE id=$1", Id(contact));
-        var query = new Dictionary<string, string> { ["q"] = "FilterSubject", ["types"] = "contact", ["projectIds"] = Id(project).ToString(),
-            ["userIds"] = db.User.ToString(), ["departments"] = department.ToString(), ["contactIds"] = Id(contact).ToString(),
-            ["hasFiles"] = "false", ["lifecycle"] = "completed", ["from"] = "2026-10-17T20:59:59.999999Z", ["to"] = "2026-10-17T20:59:59.999999Z" };
+        var query = new Dictionary<string, string>
+        {
+            ["q"] = "FilterSubject",
+            ["types"] = "contact",
+            ["projectIds"] = Id(project).ToString(),
+            ["userIds"] = db.User.ToString(),
+            ["departments"] = department.ToString(),
+            ["contactIds"] = Id(contact).ToString(),
+            ["hasFiles"] = "false",
+            ["lifecycle"] = "completed",
+            ["from"] = "2026-10-17T20:59:59.999999Z",
+            ["to"] = "2026-10-17T20:59:59.999999Z"
+        };
         Assert.Single(db.Call("search", "search", query: query).Body!["items"]!.AsArray());
         Assert.Empty(db.Call("search", "search", query: query, permissions: ["Search.Use"]).Body!["items"]!.AsArray());
         Assert.Equal(403, Assert.Throws<ProductApiException>(() => db.Call("search", "search", query: query, admin: false, permissions: [], revalidatePermissions: true)).Status);

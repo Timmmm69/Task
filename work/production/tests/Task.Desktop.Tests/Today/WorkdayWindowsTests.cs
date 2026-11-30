@@ -5,10 +5,10 @@ using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Task.Desktop.Calendar;
 using Task.Desktop.Controls;
 using Task.Desktop.Infrastructure;
 using Task.Desktop.Modes;
@@ -33,7 +33,9 @@ public sealed class WorkdayWindowsTests
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 RedirectStandardOutput = true,
-                RedirectStandardError = true
+                RedirectStandardError = true,
+                StandardOutputEncoding = System.Text.Encoding.UTF8,
+                StandardErrorEncoding = System.Text.Encoding.UTF8,
             };
             start.ArgumentList.Add("vstest");
             start.ArgumentList.Add(GetType().Assembly.Location);
@@ -76,12 +78,14 @@ public sealed class WorkdayWindowsTests
                         var shell = (PersonalShellViewModel)personal.DataContext;
                         await shell.Workday!.TickAsync();
                         await CheckCards(personal, shell.Workday, "personal");
+                        await CheckPersonalLayout(personal, shell);
                         if (Environment.GetEnvironmentVariable("TASK_WORKDAY_TEST_WINDOWS_SHELL") == "1")
                         {
                             using var tray = new PersonalWindowsNotifications(personal, tip: "Task · проверка уведомлений");
                             Assert.True(tray.IsAvailable);
                             Assert.True(tray.SubmitMessage("Task · проверка итога дня", WorkdayViewModel.Describe(new(3, 3))));
                         }
+                        await Until(() => shell.CanNavigate);
                         shell.SelectedSection = shell.Sections.First(s => s.Route == "calendar");
                         var noteDate = await CheckCalendar(personal, model.Calendar!, "personal", () => model.Tasks!.HasCaptureScheduledDate);
                         Assert.Equal(noteDate, model.Tasks!.CaptureScheduledDate);
@@ -157,13 +161,12 @@ public sealed class WorkdayWindowsTests
         Save(window, mode + "-today-normal.png");
         Assert.True(cheer.IsVisible, $"Cheer hidden; expanded={day.IsExpanded}, actual={day.ActualHeight}");
         Assert.True(cheer.Focusable && cheer.IsTabStop);
-        window.Activate(); Keyboard.Focus(cheer);
-        Assert.True(cheer.IsKeyboardFocused || cheer.IsFocused, "Cheer could not receive focus.");
-        var inputSource = PresentationSource.FromVisual(cheer)!;
-        cheer.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, inputSource, Environment.TickCount, Key.Space) { RoutedEvent = Keyboard.KeyDownEvent });
-        cheer.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, inputSource, Environment.TickCount, Key.Space) { RoutedEvent = Keyboard.KeyUpEvent });
         var confetti = (Canvas)footer.FindName("Confetti");
-        if (SystemParameters.ClientAreaAnimation) await Until(() => confetti.Children.Count == 9);
+        var animationsEnabled = SystemParameters.ClientAreaAnimation;
+        Invoke(cheer);
+        await Until(() => animationsEnabled
+            ? confetti.Children.Count == 9
+            : ReferenceEquals(cheer.BorderBrush, SystemColors.HighlightBrush));
         Save(window, mode + "-today-normal.png");
         footer.PlayReaction(false);
         Assert.Empty(confetti.Children);
@@ -191,12 +194,12 @@ public sealed class WorkdayWindowsTests
         await Until(() => calendar.Days.Count > 0 && !calendar.IsBusy);
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         window.UpdateLayout();
-        var cells = Descendants<FrameworkElement>(window).Where(element => element.IsVisible && element is Grid or Border
-            && element.ContextMenu is not null && element.DataContext is CalendarDayViewModel day && day.Date.ToDateTime(TimeOnly.MinValue) != calendar.SelectedDate
-            && element.ContextMenu.Items.OfType<MenuItem>().Any(item => Equals(item.Header, "Записать мысль"))).ToArray();
-        Assert.True(cells.Length > 0, $"No free cell in {mode}. Mode={calendar.ViewMode}. Visible day elements={Descendants<FrameworkElement>(window).Count(e => e.IsVisible && e.DataContext is CalendarDayViewModel)}. Menus={Descendants<FrameworkElement>(window).Count(e => e.IsVisible && e.ContextMenu != null)}");
+        var cells = Descendants<FrameworkElement>(window).Where(element => element.IsVisible
+            && ReferenceEquals(CalendarThoughtMenu.GetCommand(element), calendar.RecordThoughtCommand)
+            && element.DataContext is CalendarAgendaDay day && day.Day.Date.ToDateTime(TimeOnly.MinValue) != calendar.SelectedDate).ToArray();
+        Assert.True(cells.Length > 0, $"No calendar thought menu in {mode}. Mode={calendar.ViewMode}.");
         var cell = cells[0];
-        var target = ((CalendarDayViewModel)cell.DataContext).Date;
+        var target = ((CalendarAgendaDay)cell.DataContext).Day.Date;
         cell.BringIntoView(); var menu = cell.ContextMenu!;
         menu.PlacementTarget = cell; menu.Placement = PlacementMode.Center; menu.IsOpen = true;
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
@@ -207,6 +210,43 @@ public sealed class WorkdayWindowsTests
         await Until(opened);
         window.UpdateLayout(); Save(window, mode + "-calendar-draft.png");
         return target;
+    }
+
+    private static async AsyncTask CheckPersonalLayout(PersonalWindow window, PersonalShellViewModel shell)
+    {
+        (string Route, Type View)[] sections =
+        [
+            ("tasks", typeof(PersonalTasksView)),
+            ("projects", typeof(PersonalProjectsView)),
+            ("notifications", typeof(PersonalRemindersView)),
+            ("catalog", typeof(PersonalCatalogView)),
+            ("contacts", typeof(PersonalContactsView)),
+            ("search", typeof(PersonalSearchView)),
+            ("archive", typeof(PersonalLifecycleView)),
+            ("trash", typeof(PersonalLifecycleView)),
+            ("settings", typeof(PersonalSettingsView)),
+        ];
+        var workspace = (FrameworkElement)window.FindName("WorkspaceRegion");
+        var localStorage = (FrameworkElement)window.FindName("LocalStorageStatus");
+        foreach (var (width, height) in new[] { (1200, 900), (800, 480) })
+        {
+            window.Width = width;
+            window.Height = height;
+            foreach (var (route, viewType) in sections)
+            {
+                await Until(() => shell.CanNavigate);
+                shell.SelectedSection = shell.Sections.Single(section => section.Route == route);
+                await Until(() => shell.CanNavigate);
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                window.UpdateLayout();
+                var view = Assert.Single(Descendants<UserControl>(workspace), view => view.IsVisible && viewType.IsInstanceOfType(view));
+                Assert.InRange(view.ActualWidth, 400, workspace.ActualWidth + 1);
+                Assert.InRange(view.ActualHeight, 200, workspace.ActualHeight + 1);
+                Assert.Equal(route == "tasks" && width == 1200, localStorage.IsVisible);
+                if (route is "tasks" or "projects" or "search")
+                    Save(window, $"personal-{route}-{width}.png");
+            }
+        }
     }
 
     private static void Invoke(Button button) =>

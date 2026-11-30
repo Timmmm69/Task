@@ -53,13 +53,16 @@ public sealed partial class CalendarEmployeePickerTests
                 {
                     var day = new DateOnly(2026, 11, 28);
                     var start = new DateTimeOffset(2026, 11, 28, 9, 7, 0, TimeSpan.Zero);
-                    var client = new Client { Schedule =
+                    var client = new Client
+                    {
+                        Schedule =
                     [
                         new(Guid.NewGuid(), DesktopScheduleItemType.Task, "Проверить счета поставщиков", day, start, start.AddMinutes(45), false, null, "new", null),
                         new(Guid.NewGuid(), DesktopScheduleItemType.Task, "Проверить поставку", day, start, start.AddMinutes(45), false, null, "completed", null),
                         new(Guid.NewGuid(), DesktopScheduleItemType.CalendarEvent, "Совещание по проекту", day, start.AddHours(1), start.AddHours(2), false, null, "scheduled", null),
                         new(Guid.NewGuid(), DesktopScheduleItemType.Task, "Подготовить документы", day, null, null, true, null, "in_progress", null),
-                    ] };
+                    ]
+                    };
                     using var vm = new CalendarViewModel(client, Grants, TimeZoneInfo.Utc, day.ToDateTime(TimeOnly.MinValue),
                         clock: () => start, employeeDirectory: Directory());
                     vm.CanCreateTaskDraft = () => true;

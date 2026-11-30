@@ -18,8 +18,12 @@ public sealed partial class DesktopWorkApiClientTests
         {
             var more = SearchParameters(request.RequestUri!).ContainsKey("cursor");
             if (more) { nextStarted.SetResult(); await nextRelease.Task; }
-            return Json(HttpStatusCode.OK, JsonSerializer.Serialize(new { items = new[] { new { objectId = more ? secondId : firstId,
-                objectType = "task", title = "alpha", version = 1, updatedAt = DateTimeOffset.UtcNow } }, nextCursor = more ? null : "next" }));
+            return Json(HttpStatusCode.OK, JsonSerializer.Serialize(new
+            {
+                items = new[] { new { objectId = more ? secondId : firstId,
+                objectType = "task", title = "alpha", version = 1, updatedAt = DateTimeOffset.UtcNow } },
+                nextCursor = more ? null : "next"
+            }));
         });
         using var hub = new WorkHubViewModel(fixture.Client, ["Search.Use"]);
         hub.Activate(WorkHubArea.Search); await Ready(hub); hub.SearchQuery = "alpha";

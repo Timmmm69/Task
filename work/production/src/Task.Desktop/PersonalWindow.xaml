@@ -59,7 +59,20 @@
                     </Style></TextBlock.Style></TextBlock>
                 </StackPanel>
                 <Button x:Name="PersonalSearchButton" Grid.Column="1" Click="OnSearch" Style="{StaticResource Personal.Header.Icon}" Margin="0,0,8,0" IsEnabled="{Binding CanNavigate}" ToolTip="Поиск по Варава Дент · Ctrl+K" AutomationProperties.Name="Поиск по приложению"><Path Data="{StaticResource Task.Icon.Search}" Width="19" Height="19" Stretch="Uniform" Style="{StaticResource Task.Search.Icon}"/></Button>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0" Style="{StaticResource Personal.Header.NotToday}"><Ellipse Width="9" Height="9" Fill="{DynamicResource Task.Brush.Semantic.Success}" Margin="0,0,7,0"/><TextBlock Text="На этом компьютере" Style="{StaticResource Task.Shell.StatusText}"/></StackPanel>
+                <StackPanel x:Name="LocalStorageStatus" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0"
+                            ToolTip="Личные данные хранятся на этом компьютере">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel" BasedOn="{StaticResource Personal.Header.NotToday}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Task.WindowWidthAtLeastConverter}, ConverterParameter=1100}" Value="False">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <Ellipse Width="9" Height="9" Fill="{DynamicResource Task.Brush.Semantic.Success}" Margin="0,0,7,0"/>
+                    <TextBlock Text="На этом компьютере" Style="{StaticResource Task.Shell.StatusText}"/>
+                </StackPanel>
                 <Button x:Name="PersonalNotificationsButton" Grid.Column="3" Click="OnNotifications" Style="{StaticResource Personal.Header.Icon}" IsEnabled="{Binding CanNavigate}" ToolTip="Уведомления" AutomationProperties.Name="Уведомления"><Path Data="{StaticResource Task.Icon.Notifications}" Width="20" Height="20" Stretch="Uniform" Fill="{Binding Foreground,RelativeSource={RelativeSource AncestorType=Button}}"/></Button>
             </Grid>
         </Border>

@@ -55,8 +55,10 @@ public sealed class DesktopSearchFilters
         var parts = new List<string>();
         AddList("types", Types.Select(type => type switch
         {
-            DesktopSearchType.CalendarEvent => "calendar_event", DesktopSearchType.CatalogItem => "catalog_item",
-            DesktopSearchType.FileLocation => "file_location", DesktopSearchType.EmployeeProfile => "employee_profile",
+            DesktopSearchType.CalendarEvent => "calendar_event",
+            DesktopSearchType.CatalogItem => "catalog_item",
+            DesktopSearchType.FileLocation => "file_location",
+            DesktopSearchType.EmployeeProfile => "employee_profile",
             _ => type.ToString().ToLowerInvariant()
         }));
         AddList("projectIds", ProjectIds.Select(id => id.ToString("D")));

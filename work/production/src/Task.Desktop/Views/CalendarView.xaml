@@ -504,10 +504,12 @@
                         <Button Content="Найти время" Command="{Binding FindTimeCommand}" Style="{StaticResource Calendar.Button}"
                                 Margin="0,0,6,4" AutomationProperties.Name="Найти свободное рабочее окно" AutomationProperties.AutomationId="CalendarFindTime" />
                         <Button Content="⋯" Click="OnMoreActions" Style="{StaticResource Calendar.PeriodButton}"
-                                Margin="0,0,8,4" ToolTip="Другие действия" AutomationProperties.Name="Другие действия">
+                                Margin="0,0,8,4" ToolTip="Другие действия" AutomationProperties.Name="Другие действия"
+                                AutomationProperties.AutomationId="CalendarMoreActions">
                             <Button.ContextMenu>
                                 <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-                                    <MenuItem Header="Повторяющиеся задачи" Command="{Binding Recurrence.OpenCommand}" />
+                                    <MenuItem Header="Повторяющиеся задачи" Command="{Binding Recurrence.OpenCommand}"
+                                              AutomationProperties.AutomationId="CalendarOpenRecurrences" />
                                     <MenuItem Header="Обновить календарь" Command="{Binding RefreshCommand}" AutomationProperties.AutomationId="CalendarRefresh" />
                                 </ContextMenu>
                             </Button.ContextMenu>

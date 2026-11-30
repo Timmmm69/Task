@@ -140,7 +140,8 @@ public sealed partial class CalendarViewModel
         var hours = Enumerable.Range(0, 24).Where(hour => ShowAllHours || (hour >= start && hour <= end)
             || grouped.Contains(hour) || slotHour == hour);
         var rows = hours.Select(hour => new CalendarAgendaHour($"{hour:00}:00", grouped[hour].ToArray(),
-            day.Position with { Time = new TimeOnly(hour, 0) }) { IsChosenSlot = slotHour == hour });
+            day.Position with { Time = new TimeOnly(hour, 0) })
+        { IsChosenSlot = slotHour == hour });
         return grouped.Contains(-1) ? [new("Без времени", grouped[-1].ToArray(), null), .. rows] : rows.ToArray();
     }
 

@@ -44,10 +44,10 @@ public sealed partial class PostgresProductApiTests
         Assert.Null(await days.ReadDayAsync(db.Organization, db.User, day, end, default));
         db.Sql("""
             INSERT INTO iam.idempotency_records (id,organization_id,user_account_id,operation_id,idempotency_key,request_hash,state,
-              resource_id,response_status,response_headers,response_body,completed_at,retention_expires_at)
+              resource_id,response_status,response_headers,response_body,created_at,completed_at,retention_expires_at)
             VALUES ($1,$2,$3,'task.create','workday-test-001',decode(repeat('00',32),'hex'),'completed',$4,201,'{}',
               jsonb_build_object('version',1,'status','new','updatedAt',$5::timestamptz,'scheduledDate','2026-11-27'),
-              $5,$5::timestamptz+interval '1 day')
+              $5,$5,$5::timestamptz+interval '1 day')
             """, Guid.NewGuid(), db.Organization, db.User, moved.Metadata.Id, start);
         Assert.Equal(new WorkdayResult(1, 3), await days.ReadDayAsync(db.Organization, db.User, day, end, default));
         Assert.Equal("UTC", db.Call("user-settings", "get").Body!["timeZone"]!.GetValue<string>());

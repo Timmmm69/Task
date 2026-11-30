@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using Microsoft.Data.Sqlite;
@@ -33,7 +34,12 @@ public sealed partial class MonthlyPlanWindowsTests
                 Assert.True(shell.IsCalendar);
                 var recurrence = model.Calendar!.Recurrence!;
                 await WaitFor(() => recurrence.OpenCommand.CanExecute(null) && !model.IsBusy);
-                Invoke(Find<Button>(window, "PersonalOpenRecurrences"));
+                var moreActions = Find<Button>(window, "CalendarMoreActions");
+                Invoke(moreActions);
+                await WaitFor(() => moreActions.ContextMenu.IsOpen);
+                var recurrenceItem = Find<MenuItem>(moreActions.ContextMenu, "CalendarOpenRecurrences");
+                Assert.True(recurrenceItem.IsEnabled);
+                ((IInvokeProvider)new MenuItemAutomationPeer(recurrenceItem).GetPattern(PatternInterface.Invoke)).Invoke();
                 await WaitFor(() => Descendants(window).OfType<DatePicker>()
                     .Any(picker => picker.IsVisible && AutomationProperties.GetAutomationId(picker) == "RecurrenceStartDate"));
 
