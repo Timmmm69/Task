@@ -79,6 +79,34 @@ public sealed class CorporateNotificationAgentTests : IDisposable
     }
 
     [Fact]
+    public async System.Threading.Tasks.Task ReminderChecksSourceOnceAndUsesTheMoreUrgentClassification()
+    {
+        var item = Notification() with
+        {
+            NotificationType = "reminder",
+            ReminderId = Guid.NewGuid(),
+            Severity = "warning",
+            DeliveredAt = _clock.Now.AddSeconds(1)
+        };
+        Set(item);
+        var reads = 0;
+        using var journal = new NotificationPresentationJournal(_directory, "urgency");
+        using var agent = new CorporateNotificationAgent(_client, _presenter, journal, () => true, () => true, _ => { }, _clock)
+        {
+            ReadReminderUrgency = (_, _) =>
+            {
+                reads++;
+                return System.Threading.Tasks.Task.FromResult(ReminderUrgency.Urgent);
+            },
+        };
+        _clock.Now = _clock.Now.AddSeconds(2);
+        await agent.RunPassAsync();
+        await agent.RunPassAsync();
+        Assert.Equal(1, reads);
+        Assert.Equal(ReminderUrgency.Urgent, Assert.Single(_presenter.Items).Urgency);
+    }
+
+    [Fact]
     public async System.Threading.Tasks.Task FirstPassShowsNewlyDeliveredReminderEvenWhenCalculatedTriggerAlreadyPassed()
     {
         var item = Notification() with { NotificationType = "reminder", ReminderId = Guid.NewGuid(), DeliveredAt = _clock.Now.AddSeconds(1) };

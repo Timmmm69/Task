@@ -11,6 +11,7 @@ public sealed record PersonalReminder(Guid Id, long Version, Guid TargetId, Desk
 public sealed record PersonalNotification(Guid Id, Guid ReminderId, string DedupeKey, Guid TargetId,
     string Title, DateTimeOffset DueAt, DateTimeOffset DeliveredAt, bool IsRead, string PresentationState)
 {
+    internal Task.Desktop.Notifications.ReminderUrgency BannerUrgency { get; init; }
     public string DeliveredText => DeliveredAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
     public override string ToString() => Title;
 }
@@ -167,6 +168,20 @@ public sealed partial class PersonalTaskStore
                     ("$id", n.Id.ToString("D")), ("$state", eligible.Contains(n.Id) ? "claimed" : "suppressed"));
                 claim.ExecuteNonQuery();
             }
+        }
+        var now = _clock.GetUtcNow();
+        for (var i = 0; i < pending.Length; i++)
+        {
+            var notification = pending[i];
+            var urgency = reminders[notification.ReminderId].TargetKind switch
+            {
+                DesktopScheduleItemType.Task when Get(notification.TargetId, tx) is { } task =>
+                    Task.Desktop.Notifications.ReminderTiming.ForTask(task, now),
+                DesktopScheduleItemType.CalendarEvent when Event(notification.TargetId, tx) is { } item =>
+                    Task.Desktop.Notifications.ReminderTiming.ForEvent(item, now),
+                _ => Task.Desktop.Notifications.ReminderUrgency.Normal,
+            };
+            pending[i] = notification with { BannerUrgency = urgency };
         }
         tx.Commit(); return (IReadOnlyList<PersonalNotification>)pending;
     });

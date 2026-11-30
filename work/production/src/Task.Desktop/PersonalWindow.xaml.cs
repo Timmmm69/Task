@@ -143,7 +143,8 @@ public partial class PersonalWindow : Window
             }
             foreach (var notification in _model.ClaimPresentations())
                 _model.CompletePresentation(notification.Id, _toast?.Submit(new(notification.Id, notification.Title,
-                    "Личное напоминание", notification.DueAt, _model.NotificationSound, CanSnooze: true)) == true);
+                    "Личное напоминание", notification.DueAt, _model.NotificationSound, CanSnooze: true, IsReminder: true,
+                    Urgency: notification.BannerUrgency)) == true);
         }
         catch (Exception error) when (error is Microsoft.Data.Sqlite.SqliteException or System.IO.IOException or UnauthorizedAccessException) { /* durable center is retained; retry next pass */ }
     }

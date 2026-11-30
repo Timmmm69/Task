@@ -366,7 +366,7 @@ internal sealed class CorporateApplicationContext : IApplicationExecutionContext
         }
         window.Loaded += RestorePreferences;
         window.ConfigureNotifications(workClient, _dataDirectory,
-            serverEndpoint.AbsoluteUri + "/" + metadata.OrganizationId.ToString("D") + "/" + metadata.UserId.ToString("D"));
+            serverEndpoint.AbsoluteUri + "/" + metadata.OrganizationId.ToString("D") + "/" + metadata.UserId.ToString("D"), tasksClient, calendarClient);
         Infrastructure.ViewState.Attach(window, viewState);
         _mainWindow = window;
         _mainSessionService = sessionService;

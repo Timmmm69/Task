@@ -43,6 +43,71 @@ public sealed class AutomaticDeadlineReminderTests : IDisposable
         Assert.DoesNotContain(restarted.Reminders(), r => r.TargetId == id && r.State == "pending");
     }
 
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(5, false)]
+    [InlineData(5, true)]
+    public void AtDeadline_PreviouslyScheduledReminderDeliversOnceEvenAfterRestart(int lateSeconds, bool restart)
+    {
+        var store = Open();
+        try
+        {
+            var task = Create(store, offset: 0);
+            Assert.Equal("pending", Assert.Single(store.Reminders()).State);
+            _clock.Now = task.DeadlineAtUtc!.Value.AddSeconds(lateSeconds);
+            if (restart) { store.Dispose(); store = Open(); }
+            Assert.Equal(1, store.ReconcileReminders());
+            Assert.Equal(task.Id, Assert.Single(store.Notifications()).TargetId);
+            Assert.Equal(0, store.ReconcileReminders());
+            Assert.Equal("delivered", Assert.Single(store.Reminders()).State);
+            Assert.Single(store.ClaimPresentations());
+        }
+        finally { store.Dispose(); }
+    }
+
+    [Fact]
+    public void AtDeadline_NewOverdueTaskDoesNotDeliverHistoricalNotification()
+    {
+        using var store = Open();
+        Create(store, minutes: -1, offset: 0);
+        Assert.Equal(0, store.ReconcileReminders());
+        Assert.Empty(store.Notifications());
+        Assert.Equal("expired", Assert.Single(store.Reminders()).State);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AtDeadline_ReplacedOverdueTimeOrExplicitOptOutDoesNotDeliver(bool optOut)
+    {
+        using var store = Open();
+        var task = Create(store, offset: 0);
+        store.Patch(optOut
+            ? new(task.Id, task.Version, cardPatch: "{\"deadlineReminderOffsetMinutes\":-1}")
+            : new DesktopPatchTaskCommand(task.Id, task.Version, deadlineAtUtc: DesktopTaskField<DateTimeOffset?>.From(_clock.Now.AddMinutes(-1))));
+        _clock.Now = _clock.Now.AddHours(2);
+        Assert.Equal(0, store.ReconcileReminders());
+        Assert.Empty(store.Notifications());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(15)]
+    public void DateOnly_PastDayRemainsSuppressedAfterPreviouslyScheduledTrigger(int offset)
+    {
+        using var store = Open();
+        store.Create(new("Дата без времени", DesktopTaskPriority.Normal, card: new()
+        {
+            DeadlineDate = DateOnly.FromDateTime(_clock.Now.UtcDateTime),
+            DeadlineTimeZone = "UTC",
+            DeadlineReminderOffsetMinutes = offset
+        }));
+        _clock.Now = _clock.Now.AddDays(1);
+        Assert.Equal(0, store.ReconcileReminders());
+        Assert.Empty(store.Notifications());
+        Assert.Equal("expired", Assert.Single(store.Reminders()).State);
+    }
+
     [Fact]
     public void ElapsedTrigger_DeliversOnceManualCollisionDedupesAndSnoozeKeepsHistory()
     {

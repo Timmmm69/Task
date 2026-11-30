@@ -50,6 +50,13 @@ public sealed class NotificationPresentationJournal : IDisposable
         }
         tx.Commit();
     }
+    internal bool HasPresented(Guid id)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "SELECT 1 FROM presentation WHERE id=$id;";
+        command.Parameters.AddWithValue("$id", id.ToString("D"));
+        return command.ExecuteScalar() is not null;
+    }
     public void Release(Guid id)
     {
         using var command = _connection.CreateCommand(); command.CommandText = "DELETE FROM presentation WHERE id=$id;";

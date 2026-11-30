@@ -181,9 +181,10 @@ public sealed partial class PersonalTaskStore
             _ = Series(query.SeriesId, null) ?? throw new PersonalTaskNotFoundException();
             return new(Occurrences: Occurrences(query.SeriesId, null).Select(o =>
             {
-                var task = Get(o.TaskId, null) ?? throw new PersonalTaskNotFoundException();
-                return new RecurrenceOccurrenceDetails(o.Date, o.TaskId, task.Version, task.Title, TaskStatusCode(task.Status), o.Skipped, o.Template);
-            }).ToArray());
+                // Retain the occurrence ledger for deduplication, but only expose active tasks.
+                var task = Get(o.TaskId, null);
+                return task is null ? null : new RecurrenceOccurrenceDetails(o.Date, o.TaskId, task.Version, task.Title, TaskStatusCode(task.Status), o.Skipped, o.Template);
+            }).OfType<RecurrenceOccurrenceDetails>().ToArray());
         }
         var key = command switch
         { DesktopRecurrenceCommand.Save c => c.Key, DesktopRecurrenceCommand.Generate c => c.Key, DesktopRecurrenceCommand.SetStatus c => c.Key, DesktopRecurrenceCommand.Apply c => c.Key, _ => throw new ArgumentException("Unknown recurrence operation.") };

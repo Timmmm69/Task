@@ -67,8 +67,12 @@ public sealed partial class PersonalTaskStore
         var zone = card.DeadlineTimeZone is { } z ? TimeZoneInfo.FindSystemTimeZoneById(z) : TimeZoneInfo.Local;
         var overdue = task.DeadlineAtUtc is { } exact ? exact <= _clock.GetUtcNow()
             : card.DeadlineDate < DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(_clock.GetUtcNow(), zone).DateTime);
+        // A previously scheduled zero-offset rule becomes due at the deadline, not stale.
+        // Keep historical/backfilled times and rules invalidated by lifecycle changes suppressed.
+        var scheduledAtDeadline = task.DeadlineAtUtc is not null && offset == 0 && old is { State: "pending" or "due" or "delivered" }
+            && old.AbsoluteAt == due;
         var delivered = Notifications(tx).Any(n => n.TargetId == id && n.DueAt == due);
-        var state = overdue || suppressed == Instant(due) ? "expired" : delivered ? "delivered" : "pending";
+        var state = overdue && !scheduledAtDeadline || suppressed == Instant(due) ? "expired" : delivered ? "delivered" : "pending";
         var rule = old ?? new PersonalReminder(Guid.NewGuid(), 1, id, DesktopScheduleItemType.Task, ReminderTriggerType.Absolute,
             null, due, due, state, ManagedSource: DeadlineSource);
         var updated = rule with { AbsoluteAt = due, DueAt = due, State = state, DedupeKey = ReminderOccurrenceKey.From(rule.Id, due.Value).Value };

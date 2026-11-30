@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <Content Include="Assets\Reminder\*.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <ProjectReference Include="..\Task.Application\Task.Application.csproj" />
     <Resource Include="Assets\VoravaDent.ico" />
     <Resource Include="Assets\VoravaDent.png" />

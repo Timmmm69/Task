@@ -3,7 +3,7 @@ using Task.Desktop.Work;
 namespace Task.Desktop.Notifications;
 
 public sealed record WindowsNotification(Guid Id, string Title, string Body, DateTimeOffset EventAt,
-    bool Sound, bool CanSnooze = false);
+    bool Sound, bool CanSnooze = false, bool IsReminder = false, ReminderUrgency Urgency = ReminderUrgency.Normal);
 public interface IWindowsNotificationPresenter
 {
     bool Submit(WindowsNotification notification);

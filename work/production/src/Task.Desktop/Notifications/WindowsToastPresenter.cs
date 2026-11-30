@@ -27,20 +27,49 @@ internal sealed class WindowsToastPresenter : IWindowsNotificationPresenter, IDi
         try
         {
             if (ToastNotificationManagerCompat.CreateToastNotifier().Setting != NotificationSetting.Enabled) return false;
-            var builder = new ToastContentBuilder().AddArgument("scope", _scope)
-                .AddArgument("id", notification.Id.ToString("D"))
-                .AddText(notification.Title).AddText(notification.Body)
-                .AddText(notification.EventAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm"))
-                .AddAudio(new ToastAudio { Silent = !notification.Sound })
-                .AddButton(new ToastButton().SetContent("Открыть").AddArgument("action", "open"))
-                .AddButton(new ToastButton().SetContent("Прочитано").AddArgument("action", "read"));
-            if (notification.CanSnooze)
-                builder.AddButton(new ToastButton().SetContent("Отложить").AddArgument("action", "snooze"));
             var tag = notification.Id.ToString("N")[..16];
-            builder.Show(toast => { toast.Tag = tag; toast.Group = _scope[..16]; toast.ExpirationTime = DateTimeOffset.UtcNow.AddHours(1); });
+            BuildContent(notification, _scope).Show(toast =>
+            {
+                toast.Tag = tag;
+                toast.Group = _scope[..16];
+                if (!notification.IsReminder) toast.ExpirationTime = DateTimeOffset.UtcNow.AddHours(1);
+            });
             _tags[notification.Id] = tag; return true;
         }
         catch (Exception e) when (e is COMException or InvalidOperationException or UnauthorizedAccessException or System.IO.IOException or ArgumentException) { return false; }
+    }
+    internal static ToastContentBuilder BuildContent(WindowsNotification notification, string scope)
+    {
+        var builder = new ToastContentBuilder().AddArgument("scope", scope)
+            .AddArgument("id", notification.Id.ToString("D"))
+            .AddText(notification.Title)
+            .AddText(notification.IsReminder ? notification.Urgency switch
+            {
+                ReminderUrgency.Urgent => "Срочно · " + notification.Body,
+                ReminderUrgency.Soon => "Срок близко · " + notification.Body,
+                _ => notification.Body,
+            } : notification.Body)
+            .AddText(notification.EventAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm"))
+            .AddAudio(new ToastAudio { Silent = !notification.Sound });
+        // Tapping the reminder body already opens the source.
+        if (!notification.IsReminder)
+            builder.AddButton(new ToastButton().SetContent("Открыть").AddArgument("action", "open"));
+        builder.AddButton(new ToastButton().SetContent("Прочитано").AddArgument("action", "read"));
+        if (notification.CanSnooze)
+            builder.AddButton(new ToastButton().SetContent("Отложить").AddArgument("action", "snooze"));
+        if (notification.IsReminder)
+        {
+            builder.SetToastScenario(ToastScenario.Reminder);
+            var image = notification.Urgency switch
+            {
+                ReminderUrgency.Urgent => "urgent.png",
+                ReminderUrgency.Soon => "soon.png",
+                _ => "normal.png",
+            };
+            builder.AddInlineImage(new Uri(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "Reminder", image)));
+            builder.AddButton(new ToastButtonDismiss("Закрыть"));
+        }
+        return builder;
     }
     private void OnActivated(ToastNotificationActivatedEventArgsCompat args)
     {

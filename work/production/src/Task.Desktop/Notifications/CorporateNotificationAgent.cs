@@ -30,6 +30,7 @@ public sealed class CorporateNotificationAgent : IDisposable
         _applyAutostart = applyAutostart;
         _invalidateList = invalidateList;
     }
+    internal Func<DesktopNotification, CancellationToken, System.Threading.Tasks.Task<ReminderUrgency>>? ReadReminderUrgency { get; init; }
     public bool SessionExpired { get; private set; }
     public async System.Threading.Tasks.Task RunPassAsync(CancellationToken cancellationToken = default)
     {
@@ -89,7 +90,7 @@ public sealed class CorporateNotificationAgent : IDisposable
         foreach (var id in poll.RemovedIds) _items.Remove(id);
         foreach (var item in poll.Items) _items[item.Id] = item;
         _revision = poll.Revision;
-        Publish(_items.Values, poll.Preferences, ct);
+        await PublishAsync(_items.Values, poll.Preferences, ct);
     }
 
     private async System.Threading.Tasks.Task ReadLegacyNotificationsAsync(CancellationToken ct)
@@ -114,10 +115,10 @@ public sealed class CorporateNotificationAgent : IDisposable
         if (response is DesktopWorkResult<IReadOnlyList<DesktopNotification>>.AuthenticationFailure) { Expire(); return; }
         if (response is DesktopWorkResult<IReadOnlyList<DesktopNotification>>.Forbidden) { ClearNotifications(); return; }
         if (response is not DesktopWorkResult<IReadOnlyList<DesktopNotification>>.Succeeded success) { _presenter.Clear(); return; }
-        Publish(success.Value.GroupBy(n => n.Id).Select(g => g.OrderByDescending(n => n.Version).First()), preferences, ct);
+        await PublishAsync(success.Value.GroupBy(n => n.Id).Select(g => g.OrderByDescending(n => n.Version).First()), preferences, ct);
     }
 
-    private void Publish(IEnumerable<DesktopNotification> notifications, DesktopNotificationPreferences? preferences, CancellationToken ct)
+    private async System.Threading.Tasks.Task PublishAsync(IEnumerable<DesktopNotification> notifications, DesktopNotificationPreferences? preferences, CancellationToken ct)
     {
         var now = _clock.GetUtcNow();
         var items = notifications.Where(n => n.NotBefore <= now && (n.ExpiresAt is null || n.ExpiresAt > now)).ToArray();
@@ -131,10 +132,36 @@ public sealed class CorporateNotificationAgent : IDisposable
         {
             ct.ThrowIfCancellationRequested();
             if (_disposed || !_canRead() || !_canReadSettings()) return;
-            if (!_journal.Claim([item.Id]).Contains(item.Id)) continue;
-            if (!_presenter.Submit(new(item.Id, item.Title, item.Body, item.NotBefore, preferences.SoundEnabled, item.ReminderId is not null && _canSnooze()))) _journal.Release(item.Id);
-            else if (++presented == 3) break; // bound Windows popup bursts; remaining events stay eligible
+            if (await TryPresentAsync(item, preferences, ct) && ++presented == 3) break;
         }
+    }
+
+    private async System.Threading.Tasks.Task<bool> TryPresentAsync(DesktopNotification item, DesktopNotificationPreferences preferences, CancellationToken ct)
+    {
+        var isReminder = item.ReminderId is not null || item.NotificationType == "reminder";
+        var urgency = item.Severity switch
+        {
+            "critical" => ReminderUrgency.Urgent,
+            "warning" => ReminderUrgency.Soon,
+            _ => ReminderUrgency.Normal,
+        };
+        if (isReminder && urgency != ReminderUrgency.Urgent && ReadReminderUrgency is { } read)
+        {
+            if (_journal.HasPresented(item.Id)) return false;
+            var source = await read(item, ct);
+            if (source > urgency) urgency = source;
+        }
+        ct.ThrowIfCancellationRequested();
+        if (_disposed || !_canRead() || !_canReadSettings() || item.ExpiresAt <= _clock.GetUtcNow()) return false;
+        if (!_journal.Claim([item.Id]).Contains(item.Id)) return false;
+        var submitted = false;
+        try
+        {
+            submitted = _presenter.Submit(new(item.Id, item.Title, item.Body, item.NotBefore, preferences.SoundEnabled,
+                CanSnooze: item.ReminderId is not null && _canSnooze(), IsReminder: isReminder, Urgency: urgency));
+            return submitted;
+        }
+        finally { if (!submitted) _journal.Release(item.Id); }
     }
 
     private void ClearNotifications()

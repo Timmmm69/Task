@@ -17,7 +17,8 @@ public partial class MainWindow
     private bool _notificationClosed, _explicitExit, _notificationBusy;
     private Work.DesktopWorkApiClient? _notificationClient;
     private bool? _autostartApplied;
-    internal void ConfigureNotifications(DesktopWorkApiClient client, string dataDirectory, string context)
+    internal void ConfigureNotifications(DesktopWorkApiClient client, string dataDirectory, string context,
+        TaskApi.IDesktopTasksApiClient tasks, Calendar.IDesktopCalendarApiClient calendar)
     {
         _notificationClient = client;
         SourceInitialized += (_, _) =>
@@ -30,7 +31,8 @@ public partial class MainWindow
                 var hub = _viewModel.WorkHub!;
                 _notificationAgent = new(client, _toast, _notificationJournal,
                     () => hub.BackgroundNotificationAccess, () => hub.BackgroundSettingsAccess, hub.ApplyBackgroundNotifications,
-                    canSnooze: () => hub.CanManageCorporateReminders, applyAutostart: ApplyAutostart, invalidateList: hub.ClearUnconfirmedNotifications);
+                    canSnooze: () => hub.CanManageCorporateReminders, applyAutostart: ApplyAutostart, invalidateList: hub.ClearUnconfirmedNotifications)
+                { ReadReminderUrgency = (item, ct) => Notifications.ReminderTiming.ReadSourceAsync(item, tasks, calendar, ct) };
                 hub.NotificationAccessChanged += OnNotificationAccessChanged;
                 hub.UserSettingsApplied += ApplyAutostart;
             }

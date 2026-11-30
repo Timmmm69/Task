@@ -142,6 +142,26 @@ public sealed class PersonalPlanningTests : IDisposable
         store.ExecuteRecurrence(new DesktopRecurrenceCommand.Save(null, null, definition, Key())).Series!;
     private static IReadOnlyList<RecurrenceOccurrenceDetails> Occurrences(PersonalTaskStore store, Guid id) =>
         store.ExecuteRecurrence(new DesktopRecurrenceCommand.Occurrences(id)).Occurrences!;
+    [Theory]
+    [InlineData("trash", "restore", "trashed")]
+    [InlineData("archive", "unarchive", "archived")]
+    public void Recurrence_HiddenOccurrenceDoesNotBreakListOrRegenerate(string action, string restore, string lifecycle)
+    {
+        using var store = Open();
+        var series = CreateSeries(store, Definition(store) with { MaxOccurrences = 3 });
+        var original = Occurrences(store, series.Id);
+        var hidden = original[0];
+        store.ChangeWorkspaceLifecycle(hidden.TaskId, hidden.TaskVersion, action);
+        Assert.Equal(2, Occurrences(store, series.Id).Count);
+        Assert.DoesNotContain(Occurrences(store, series.Id), o => o.TaskId == hidden.TaskId);
+
+        var saved = store.ExecuteRecurrence(new DesktopRecurrenceCommand.Save(series.Id, series.Version, series.Definition, Key()));
+        Assert.Equal(0, saved.GeneratedCount);
+        var item = store.WorkspaceLifecycle(lifecycle).Single(o => o.ObjectId == hidden.TaskId);
+        store.ChangeWorkspaceLifecycle(item.ObjectId, item.Version, restore);
+        Assert.Equal(original.Select(o => o.TaskId).Order(), Occurrences(store, series.Id).Select(o => o.TaskId).Order());
+    }
+
     [Fact]
     public void Projects_CreateEditStatusLifecycleAndTaskRelationSurviveRestart()
     {
