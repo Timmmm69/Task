@@ -32,7 +32,9 @@ public sealed partial class PostgresProductApiTests
         var loadedChild = (await reader.GetVisibleByIdAsync(db.Organization, child, db.User))!;
         Assert.Equal(parent.Metadata.Id, loadedChild.Content!.ParentTaskId); Assert.Null(loadedChild.Content.ProjectId);
         Assert.Null(await reader.GetVisibleByIdAsync(Guid.NewGuid(), child, db.User));
-        Assert.Contains(db.Call("tasks", "task-workspace", id: parent.Metadata.Id).Body!["subtasks"]!.AsArray(), n => n!["id"]!.ToString() == child.ToString());
+        var childRow = Assert.Single(db.Call("tasks", "task-workspace", id: parent.Metadata.Id).Body!["subtasks"]!.AsArray(),
+            node => node!["id"]!.ToString() == child.ToString());
+        Assert.Equal((long)loadedChild.Version, childRow!["version"]!.GetValue<long>());
         var count = db.Count("work.tasks");
         await Assert.ThrowsAsync<ArgumentException>(() => Create(new() { ParentTaskId = child }));
         var cancelled = parent.Cancel(db.User, DateTimeOffset.UtcNow); store.Save(cancelled, parent.Metadata.Version);

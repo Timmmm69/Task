@@ -5,6 +5,7 @@ using System.Windows.Threading;
 using System.ComponentModel;
 using Task.Desktop.ViewModels;
 using Task.Desktop.Modes;
+using Task.Desktop.Controls;
 
 namespace Task.Desktop;
 
@@ -13,6 +14,21 @@ namespace Task.Desktop;
 /// </summary>
 public partial class MainWindow : Window
 {
+    private async void OnDeleteSelectedTask(object sender, RoutedEventArgs e)
+    {
+        var tasks = _viewModel.Tasks;
+        if (tasks == null) return;
+        var item = (sender as FrameworkElement)?.DataContext as TaskItemViewModel ?? tasks.SelectedItem;
+        if (item is null) return;
+        var version = await tasks.TrashTaskAsync(item);
+        if (version is null) return;
+        QuickDeleteNotice.Show(this, "Задача удалена", async () =>
+        {
+            if (!await tasks.RestoreTrashedTaskAsync(item.Id, version.Value))
+                throw new InvalidOperationException("Task restore failed.");
+        });
+    }
+
     private void OnNavigationSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (ReferenceEquals(sender, e.OriginalSource) && sender is ListBox { SelectedItem: { } section } list)

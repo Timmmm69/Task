@@ -73,6 +73,28 @@ public sealed partial class PersonalWorkspaceViewModel : ViewModelBase, IDisposa
         if (IsLifecycle) RefreshLifecycleBrowser();
     }
     private System.Threading.Tasks.Task Change(string action) => Run(() => { _store.ChangeWorkspaceLifecycle(Selected!.Id, Selected.Version, action); Refresh(); Hub.Activate(Area.Area); });
+    public async System.Threading.Tasks.Task<bool> QuickTrashSelectedAsync()
+    {
+        if (Selected is not { Lifecycle: not "trashed" } item) return false;
+        try
+        {
+            _store.ChangeWorkspaceLifecycle(item.Id, item.Version, "trash");
+            await Controls.QuickDeleteButton.AnimateConfirmedRemovalAsync();
+            Refresh(); Hub.Activate(Area.Area); Message = "Запись перемещена в корзину. Файлы на диске не изменены.";
+            return true;
+        }
+        catch (Exception e) when (e is PersonalVersionConflictException or PersonalTaskNotFoundException or PersonalTransitionException or ArgumentException or Microsoft.Data.Sqlite.SqliteException or System.IO.IOException or UnauthorizedAccessException)
+        {
+            Message = "Не удалось переместить запись в корзину. Она осталась на месте.";
+            return false;
+        }
+    }
+    public System.Threading.Tasks.Task UndoTrashAsync(Guid objectId, long deletedVersion)
+    {
+        _store.ChangeWorkspaceLifecycle(objectId, deletedVersion, "restore");
+        Refresh(); Hub.Activate(Area.Area);
+        return System.Threading.Tasks.Task.CompletedTask;
+    }
     private System.Threading.Tasks.Task Run(Action action)
     {
         try { action(); Message = "Изменения сохранены. Файлы на диске не изменены."; }

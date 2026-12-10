@@ -98,5 +98,28 @@ public sealed class PersonalProjectBrowserTests : IDisposable
         Assert.Equal(project.Id, store.Get(task.Id)!.Card!.ProjectId);
     }
 
+    [Fact]
+    public async System.Threading.Tasks.Task QuickDeletionRestoresTheExactTaskAndProject()
+    {
+        using var store = new PersonalTaskStore(new(_root));
+        var project = store.SaveProject(new(Guid.Empty, 0, "Проект", null, DesktopProjectStatus.Active, null, null));
+        var task = store.Create(new DesktopCreateTaskCommand("Подзадача", DesktopTaskPriority.Normal, card: new TaskCardContent { ProjectId = project.Id }));
+        using var planning = new PersonalPlanningViewModel(store);
+        using var tasks = new PersonalTasksViewModel(new(store), [new("Задачи", "")]);
+        await tasks.RefreshAsync();
+
+        Assert.True(await tasks.QuickTrashTaskAsync(tasks.Items.Single(item => item.Source.Id == task.Id)));
+        Assert.Empty(tasks.Items);
+        await tasks.UndoTrashAsync(task.Id, task.Version + 1);
+        Assert.Equal(task.Id, Assert.Single(tasks.Items).Source.Id);
+
+        planning.SelectedProject = planning.VisibleProjects.Single(item => item.Id == project.Id);
+        Assert.True(await planning.QuickTrashSelectedProjectAsync());
+        Assert.Empty(planning.VisibleProjects);
+        await planning.UndoProjectTrashAsync(project.Id, project.Version + 1);
+        Assert.Equal(project.Id, Assert.Single(planning.VisibleProjects).Id);
+        Assert.Equal(project.Id, store.Get(task.Id)!.Card!.ProjectId);
+    }
+
     public void Dispose() { if (Directory.Exists(_root)) Directory.Delete(_root, true); }
 }

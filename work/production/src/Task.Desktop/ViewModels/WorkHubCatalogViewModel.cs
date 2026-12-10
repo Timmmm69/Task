@@ -2,7 +2,7 @@ using Task.Desktop.Work;
 
 namespace Task.Desktop.ViewModels;
 
-public sealed partial class WorkHubViewModel
+public sealed partial class WorkHubViewModel : Controls.IQuickDeleteFeedback
 {
     private IReadOnlyList<CatalogNodeViewModel> _catalogRoots = [];
     private Dictionary<Guid, CatalogNodeViewModel> _catalogNodes = [];
@@ -35,6 +35,41 @@ public sealed partial class WorkHubViewModel
                 .ToArray();
         }
     }
+    public event Action<string, Func<System.Threading.Tasks.Task>>? Deleted;
+    public AsyncCommand DeleteCatalogItemCommand { get; private set; } = null!;
+
+    private async System.Threading.Tasks.Task DeleteCatalogItemAsync(object? parameter, CancellationToken ct)
+    {
+        if (parameter is not CatalogNodeViewModel node) return;
+        var id = node.Id;
+        var generation = _activationGeneration;
+        _catalogMutationPending = true;
+        NotifyCommands();
+        try
+        {
+            var result = await _closeOperations.TrackAsync(() => _client.ChangeTrashStateAsync("catalog-items", id, node.Version, false, ct));
+            if (generation != _activationGeneration || _disposed || !_sessionAvailable) return;
+            if (result is not DesktopWorkResult<bool>.Succeeded { Value: true, EntityVersion: long version })
+            { await RecoverCatalogErrorAsync(result, ct); return; }
+            await Controls.QuickDeleteButton.AnimateConfirmedRemovalAsync();
+            if (generation != _activationGeneration) return;
+            ReplaceCatalog(Catalog.Where(item => item.Id != id).ToArray());
+            if (Has("FileCatalog.Restore"))
+                Deleted?.Invoke(node.DeletedLabel, async () =>
+                {
+                    if (_disposed || !_sessionAvailable || !_networkAvailable || !Has("FileCatalog.Restore"))
+                        throw new InvalidOperationException();
+                    var restored = await _closeOperations.TrackAsync(() => _client.ChangeTrashStateAsync("catalog-items", id, version, true));
+                    if (restored is not DesktopWorkResult<bool>.Succeeded { Value: true })
+                        throw new InvalidOperationException();
+                    if (IsCatalog && !_disposed && _sessionAvailable && Has("FileCatalog.Read"))
+                        await ReloadCatalogAsync(CancellationToken.None, id, true);
+                });
+            else SetFeedback(node.DeletedLabel, WorkHubFeedbackKind.Success);
+        }
+        finally { _catalogMutationPending = false; NotifyCommands(); }
+    }
+
     public AsyncCommand CreateCatalogFolderCommand { get; private set; } = null!;
     public AsyncCommand MoveCatalogItemCommand { get; private set; } = null!;
     public AsyncCommand SelectCatalogRootCommand { get; private set; } = null!;
@@ -84,7 +119,7 @@ public sealed partial class WorkHubViewModel
         var expanded = _catalogNodes.Values.Where(n => n.IsExpanded).Select(n => n.Id).ToHashSet();
         selectedId ??= SelectedCatalogItem?.Id;
         var fallback = SelectedCatalogItem?.ParentId;
-        var nodes = items.ToDictionary(i => i.Id, i => new CatalogNodeViewModel(i) { IsExpanded = expanded.Contains(i.Id) });
+        var nodes = items.ToDictionary(i => i.Id, i => new CatalogNodeViewModel(i, Has("FileCatalog.Restore")) { IsExpanded = expanded.Contains(i.Id) });
         var roots = new List<CatalogNodeViewModel>();
         foreach (var item in items)
         {

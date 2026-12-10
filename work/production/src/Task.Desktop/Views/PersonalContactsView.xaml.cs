@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Task.Desktop.Personal;
+using Task.Desktop.Controls;
 
 namespace Task.Desktop.Views;
 
@@ -69,8 +70,11 @@ public partial class PersonalContactsView : UserControl
     }
     private async void OnTrash(object sender, RoutedEventArgs e)
     {
-        if (Model is not { } model || !model.TrashCommand.CanExecute(null)) return;
-        if (PersonalConfirmationDialog.Confirm(Window.GetWindow(this), "Переместить контакт в корзину?", "Контакт и его связи можно восстановить из корзины.", "В корзину")) await model.TrashCommand.ExecuteAsync();
+        if (Model is not { } model || sender is not FrameworkElement { DataContext: PersonalContactRow row }) return;
+        model.ContactSelection = row;
+        if (model.Selected is not { } item || item.Id != row.Id || !model.CanTrash) return;
+        if (await model.QuickTrashSelectedAsync())
+            QuickDeleteNotice.Show((FrameworkElement?)Window.GetWindow(this) ?? this, "Контакт удалён", () => model.UndoTrashAsync(item.Id, item.Version + 1));
     }
     private void OnKeyDown(object sender, KeyEventArgs e)
     {

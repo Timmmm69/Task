@@ -13,9 +13,9 @@ public sealed partial class WorkHubViewModel
         bool Read() => !_disposed && _sessionAvailable && Has("Contact.Read");
         bool Request() => Read() && _active && IsContacts && _networkAvailable;
         ContactInteractions = new(client, Read, () => Request() && !ShowCompanies && ContactCard?.IsEditing != true && ContactCard?.IsSaving != true,
-            () => Has("Interaction.Create"), () => Has("Interaction.Update"));
+            () => Has("Interaction.Create"), () => Has("Interaction.Update"), () => Has("Interaction.Update"));
         CompanyInteractions = new(client, Read, () => Request() && ShowCompanies && Companies?.IsEditing != true && Companies?.IsBusy != true,
-            () => Has("Interaction.Create"), () => Has("Interaction.Update"));
+            () => Has("Interaction.Create"), () => Has("Interaction.Update"), () => Has("Interaction.Update"));
         if (ContactCard is not null) ContactCard.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ContactCard.Details))

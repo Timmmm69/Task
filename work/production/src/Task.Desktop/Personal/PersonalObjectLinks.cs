@@ -34,7 +34,10 @@ public sealed partial class PersonalTaskStore
         return items;
     });
 
-    public void AddPersonalLink(Guid source, long version, Guid target, string type) => Locked(() =>
+    public void AddPersonalLink(Guid source, long version, Guid target, string type) =>
+        InsertPersonalLink(Guid.NewGuid(), source, version, target, type);
+
+    internal void InsertPersonalLink(Guid id, Guid source, long version, Guid target, string type) => Locked(() =>
     {
         using var tx = _database.Connection.BeginTransaction(); var s = RequireWorkspaceObject(source, version, tx); var t = RequireWorkspaceObject(target, null, tx);
         CheckPersonalLinkWrite(s, tx);
@@ -42,7 +45,7 @@ public sealed partial class PersonalTaskStore
         var valid = (s.ObjectType, t.ObjectType, type) is ("task", "catalog_item", "task_file") or ("project", "catalog_item", "project_file") or ("contact", "catalog_item", "contact_file") or ("task", "contact", "task_contact");
         if (!valid) throw new ArgumentException("Тип связи не соответствует объектам.");
         using var c = Command("INSERT INTO object_links VALUES($id,$source,$target,$type);", tx,
-            ("$id", Guid.NewGuid().ToString("D")), ("$source", source.ToString("D")), ("$target", target.ToString("D")), ("$type", type));
+            ("$id", id.ToString("D")), ("$source", source.ToString("D")), ("$target", target.ToString("D")), ("$type", type));
         c.ExecuteNonQuery(); BumpWorkspaceObject(s, tx); tx.Commit(); return true;
     });
     private void CheckPersonalLinkWrite(PersonalObject source, Microsoft.Data.Sqlite.SqliteTransaction tx)

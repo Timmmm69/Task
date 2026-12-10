@@ -4,6 +4,7 @@
              xmlns:calendarActions="clr-namespace:Task.Desktop.Calendar" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="clr-namespace:Task.Desktop.Views"
              xmlns:vm="clr-namespace:Task.Desktop.ViewModels"
+             xmlns:controls="clr-namespace:Task.Desktop.Controls"
              AutomationProperties.Name="Календарь"
              AutomationProperties.AutomationId="CalendarScreen"
              PreviewKeyDown="OnCalendarPreviewKeyDown"
@@ -243,8 +244,8 @@
             </Style.Triggers>
         </Style>
         <DataTemplate x:Key="Agenda.Entry">
-            <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="22" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <Grid controls:QuickDeleteButton.IsRow="True">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="22" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                 <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Task.Brush.Brand.Primary}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
@@ -291,6 +292,9 @@
                         <TextBlock Grid.Column="1" Text="{Binding Title}" Style="{StaticResource Agenda.EntryText}" VerticalAlignment="Center" />
                     </Grid>
                 </Button>
+                <controls:QuickDeleteButton Grid.Column="2" Subject="{Binding Title}" ToolTip="Удалить событие" Click="OnDeleteEvent"
+                    IsEnabled="{Binding DataContext.CanTrashEvents, RelativeSource={RelativeSource AncestorType=views:CalendarView}}"
+                    Visibility="{Binding IsCalendarEvent, Converter={StaticResource BooleanToVisibilityConverter}}"/>
             </Grid>
         </DataTemplate>
         <Style x:Key="Agenda.DayCard" TargetType="Border" BasedOn="{StaticResource Calendar.Panel}">
@@ -758,6 +762,10 @@
                             Style="{StaticResource Calendar.Button}" HorizontalAlignment="Left"
                             Visibility="{Binding SelectedItem.IsCalendarEvent, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}"
                             AutomationProperties.AutomationId="CalendarEditEvent" />
+                    <controls:QuickDeleteButton ToolTip="Удалить событие" Click="OnDeleteEvent"
+                            IsEnabled="{Binding CanTrash}" HorizontalAlignment="Left" Margin="0,6,0,0"
+                            Visibility="{Binding SelectedItem.IsCalendarEvent, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}"
+                            AutomationProperties.AutomationId="CalendarDeleteEvent" />
                     <Button Content="Открыть задачу" Click="OnOpenTask" HorizontalAlignment="Left">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource Calendar.Button}">

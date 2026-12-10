@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Controls;
+using Task.Desktop.Controls;
+using Task.Desktop.ViewModels;
 
 namespace Task.Desktop.Views;
 
@@ -18,6 +20,21 @@ public partial class InteractionsView : UserControl
         Grid.SetColumn(DetailRegion, compact ? 0 : 1);
         Grid.SetRow(DetailRegion, compact ? 1 : 0);
         ListRegion.Margin = compact ? new Thickness(0, 0, 0, 16) : new Thickness(0, 0, 16, 0);
+    }
+
+    private async void OnDeleteInteraction(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not InteractionsViewModel model) return;
+        var row = (sender as FrameworkElement)?.DataContext as Work.DesktopInteraction;
+        var item = row ?? model.Details;
+        if (item == null) return;
+        var version = await model.TrashDetailsAsync(row: row);
+        if (version is null) return;
+        QuickDeleteNotice.Show((FrameworkElement?)Window.GetWindow(this) ?? this, "Взаимодействие удалено", async () =>
+        {
+            if (!await model.RestoreTrashedInteractionAsync(item.Id, version.Value))
+                throw new InvalidOperationException("Interaction restore failed.");
+        });
     }
 }
 

@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Data;
 using Task.Desktop.Personal;
+using Task.Desktop.Controls;
 namespace Task.Desktop.Views;
 
 public partial class PersonalTaskBrowserView : UserControl
@@ -11,6 +12,12 @@ public partial class PersonalTaskBrowserView : UserControl
     {
         InitializeComponent();
         SizeChanged += (_, _) => UpdateInspectorLayout();
+        BrowserList.SizeChanged += (_, _) =>
+        {
+            var compact = BrowserList.ActualWidth < 470;
+            BrowserList.Tag = compact;
+            PlanHeading.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        };
         Inspector.Expanded += (_, e) => { if (ReferenceEquals(e.OriginalSource, Inspector)) UpdateInspectorLayout(); };
         Inspector.Collapsed += (_, e) => { if (ReferenceEquals(e.OriginalSource, Inspector)) UpdateInspectorLayout(); };
     }
@@ -40,9 +47,14 @@ public partial class PersonalTaskBrowserView : UserControl
     private async void OnTrash(object sender, RoutedEventArgs e)
     {
         if (DataContext is not PersonalTasksViewModel model || model.Selected is not { } item || !model.TrashTaskCommand.CanExecute(null)) return;
-        if (PersonalConfirmationDialog.Confirm(Window.GetWindow(this), "Удалить задачу?", $"«{item.Title}» можно будет восстановить из корзины.", "В корзину")
-            && model.Selected == item && model.TrashTaskCommand.CanExecute(null))
-            await model.TrashTaskCommand.ExecuteAsync();
+        if (await model.QuickTrashSelectedTaskAsync())
+            QuickDeleteNotice.Show((FrameworkElement?)Window.GetWindow(this) ?? this, "Задача удалена", () => model.UndoTrashAsync(item.Source.Id, item.Source.Version + 1));
+    }
+    private async void OnTaskRowTrash(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not PersonalTasksViewModel model || sender is not FrameworkElement { DataContext: PersonalTaskItem item }) return;
+        if (await model.QuickTrashTaskAsync(item))
+            QuickDeleteNotice.Show((FrameworkElement?)Window.GetWindow(this) ?? this, "Задача удалена", () => model.UndoTrashAsync(item.Source.Id, item.Source.Version + 1));
     }
 
     private void OnReset(object sender, RoutedEventArgs e) { if (DataContext is PersonalTasksViewModel model && model.CanSelectTask) model.ResetViewFilters(); }

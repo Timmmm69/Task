@@ -11,11 +11,25 @@ public sealed record DesktopObjectLink(Guid Id, Guid SourceObjectId, Guid Target
     public string TypeLabel => LinkType switch { "task_file" => "Файл задачи", "project_file" => "Файл проекта", "contact_file" => "Файл контакта", "task_contact" => "Контакт задачи", "project_contact" => "Контакт проекта", "task_project" => "Проект задачи", "related" => "Связанный объект", _ => "Связь" };
 }
 public sealed record DesktopObjectLinks(IReadOnlyList<DesktopObjectLink> Items, long SourceVersion);
+internal static class ObjectLinkUndo
+{
+    internal static async System.Threading.Tasks.Task<DesktopObjectLinks> RestoreAsync(IDesktopObjectLinksClient client, DesktopObjectLink link, Infrastructure.ClosePendingOperations? operations = null)
+    {
+        if (await client.GetLinksAsync(link.SourceObjectId) is DesktopWorkResult<DesktopObjectLinks>.Succeeded current &&
+            await (operations == null ? client.RestoreLinkAsync(link, current.Value.SourceVersion) :
+                operations.TrackAsync(() => client.RestoreLinkAsync(link, current.Value.SourceVersion))) is DesktopWorkResult<DesktopObjectLinks>.Succeeded restored &&
+            restored.Value.Items.Any(item => item.Id == link.Id && item.TargetObjectId == link.TargetObjectId))
+            return restored.Value;
+        throw new InvalidOperationException("Не удалось восстановить связь.");
+    }
+}
 public interface IDesktopObjectLinksClient
 {
     System.Threading.Tasks.Task<DesktopWorkResult<DesktopObjectLinks>> GetLinksAsync(Guid source, CancellationToken ct = default);
     System.Threading.Tasks.Task<DesktopWorkResult<DesktopObjectLinks>> AddLinkAsync(Guid source, long version, Guid target, string type, CancellationToken ct = default);
     System.Threading.Tasks.Task<DesktopWorkResult<DesktopObjectLinks>> RemoveLinkAsync(Guid source, long version, Guid linkId, CancellationToken ct = default);
+    System.Threading.Tasks.Task<DesktopWorkResult<DesktopObjectLinks>> RestoreLinkAsync(DesktopObjectLink link, long version, CancellationToken ct = default) =>
+        System.Threading.Tasks.Task.FromResult<DesktopWorkResult<DesktopObjectLinks>>(new DesktopWorkResult<DesktopObjectLinks>.Forbidden());
 }
 
 public sealed partial class DesktopWorkApiClient : IDesktopObjectLinksClient
@@ -75,6 +89,13 @@ public sealed partial class DesktopWorkApiClient : IDesktopObjectLinksClient
     {
         var result = await SendAsync($"objects/{source:D}/links/{linkId:D}", HttpMethod.Delete, new JsonObject(), version, Key(), ct).ConfigureAwait(false);
         return result is AuthenticatedGetResult.Response { StatusCode: HttpStatusCode.OK } ? await GetLinksAsync(source, ct).ConfigureAwait(false) : LinkFailure(result);
+    }
+    public async System.Threading.Tasks.Task<DesktopWorkResult<DesktopObjectLinks>> RestoreLinkAsync(DesktopObjectLink link, long version, CancellationToken ct = default)
+    {
+        var result = await SendAsync($"objects/{link.SourceObjectId:D}/links/{link.Id:D}/restore", HttpMethod.Post,
+            new JsonObject(), version, Key(), ct).ConfigureAwait(false);
+        return result is AuthenticatedGetResult.Response { StatusCode: HttpStatusCode.OK }
+            ? await GetLinksAsync(link.SourceObjectId, ct).ConfigureAwait(false) : LinkFailure(result);
     }
     private static DesktopWorkResult<DesktopObjectLinks> LinkFailure(AuthenticatedGetResult result)
     {

@@ -142,6 +142,25 @@ public sealed partial class PersonalPlanningViewModel : ViewModelBase, IDisposab
         else Message = "Связанный объект больше недоступен. Уведомление сохранено в истории.";
     }
     public event Action? ProjectsChanged;
+    public async System.Threading.Tasks.Task<bool> QuickTrashSelectedProjectAsync()
+    {
+        if (SelectedProject is not { } project || IsBusy) return false;
+        try
+        {
+            _store.ChangeWorkspaceLifecycle(project.Id, project.Version, "trash");
+            await Controls.QuickDeleteButton.AnimateConfirmedRemovalAsync();
+            Refresh(); ProjectsChanged?.Invoke(); Message = "Проект перемещён в корзину.";
+            return true;
+        }
+        catch (Exception e) when (e is PersonalVersionConflictException or PersonalTaskNotFoundException or PersonalTransitionException or ArgumentException or Microsoft.Data.Sqlite.SqliteException or System.IO.IOException or UnauthorizedAccessException)
+        { Message = "Не удалось переместить проект в корзину. Он остался на месте."; return false; }
+    }
+    public System.Threading.Tasks.Task UndoProjectTrashAsync(Guid projectId, long deletedVersion)
+    {
+        _store.ChangeWorkspaceLifecycle(projectId, deletedVersion, "restore");
+        Refresh(); ProjectsChanged?.Invoke();
+        return System.Threading.Tasks.Task.CompletedTask;
+    }
     private IEnumerable<AsyncCommand> Commands => [TrashProjectCommand, OpenProjectTaskCommand, RefreshCommand, NewProjectCommand, EditProjectCommand, SaveProjectCommand, CancelProjectCommand, AddReminderCommand, CancelReminderCommand, ReadNotificationCommand, ReadAllNotificationsCommand, SnoozeNotificationCommand, OpenNotificationCommand];
     private System.Threading.Tasks.Task Run(Action action, string success = "Сохранено на этом компьютере.", bool busy = true)
     {

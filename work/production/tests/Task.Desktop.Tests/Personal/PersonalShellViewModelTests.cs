@@ -30,8 +30,19 @@ public sealed class PersonalShellViewModelTests : IDisposable
         preferences.SetTaskListView("personal", new TaskListViewPreference(99, null, 99, "All", "RemovedSort", "смета", true));
         await tasks.ApplyMyViewCommand.ExecuteAsync();
         Assert.Equal(0, tasks.StatusFilter); Assert.Equal(0, tasks.PriorityFilter); Assert.Equal(0, tasks.SortOrder);
+        Func<System.Threading.Tasks.Task>? undo = null;
+        tasks.Deleted += (_, restore) => undo = restore;
+        var original = preferences.TaskListView("personal");
         await tasks.DeleteMyViewCommand.ExecuteAsync();
         Assert.False(tasks.HasMyView); Assert.False(tasks.ApplyMyViewCommand.CanExecute(null));
+        Assert.NotNull(undo);
+        await undo();
+        Assert.Equal(original, preferences.TaskListView("personal"));
+        await tasks.DeleteMyViewCommand.ExecuteAsync();
+        await tasks.SaveMyViewCommand.ExecuteAsync();
+        var replacement = preferences.TaskListView("personal");
+        await Assert.ThrowsAsync<InvalidOperationException>(undo!);
+        Assert.Equal(replacement, preferences.TaskListView("personal"));
     }
 
     [Fact]

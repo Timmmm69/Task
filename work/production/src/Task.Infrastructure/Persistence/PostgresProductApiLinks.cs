@@ -51,16 +51,30 @@ internal sealed partial class PostgresProductApiStore
         if (r.Route.Operation == "link-remove")
         {
             ValidateFields(r.Body, "");
-            if (Run(c, t, "DELETE FROM core.object_links WHERE organization_id=@org AND source_object_id=@id AND id=@child;", r,
+            Run(c, t, "DELETE FROM core.removed_object_links WHERE expires_at < statement_timestamp();", r);
+            if (Run(c, t, """
+                WITH removed AS (DELETE FROM core.object_links WHERE organization_id=@org AND source_object_id=@id AND id=@child
+                    RETURNING id,organization_id,source_object_id,target_object_id,link_type,created_by,created_at)
+                INSERT INTO core.removed_object_links(id,organization_id,source_object_id,target_object_id,link_type,created_by,created_at,removed_by,expires_at)
+                SELECT removed.*, @user, statement_timestamp() + interval '5 minutes' FROM removed;
+                """, r,
                 ("id", r.Id), ("child", r.ChildId)) != 1) throw Error(404, "OBJECT_NOT_VISIBLE", "Link is not visible.");
         }
         else
         {
-            ValidateFields(r.Body, "sourceObjectId targetObjectId linkType");
-            if (GuidValue(r.Body, "sourceObjectId") != r.Id) throw Invalid("sourceObjectId must match the route.");
-            var target = RequireAny(c, t, r, GuidValue(r.Body, "targetObjectId"));
+            var restoring = r.Route.Operation == "link-restore";
+            ValidateFields(r.Body, restoring ? "" : "sourceObjectId targetObjectId linkType");
+            var link = restoring
+                ? One(c, t, """
+                    SELECT to_jsonb(l) - 'removed_by' - 'expires_at' FROM core.removed_object_links l
+                    WHERE organization_id=@org AND id=@child AND source_object_id=@id AND removed_by=@user
+                      AND expires_at > statement_timestamp();
+                    """, r, ("child", r.ChildId), ("id", r.Id)) ?? throw Error(404, "OBJECT_NOT_VISIBLE", "Link is unavailable.")
+                : (JsonObject)r.Body.DeepClone();
+            if (GuidValue(link, "sourceObjectId") != r.Id) throw Invalid("sourceObjectId must match the route.");
+            var target = RequireAny(c, t, r, GuidValue(link, "targetObjectId"));
             if (Text(target.Object, "lifecycleState") != "active") throw Invalid("Link target must be active.");
-            var type = Text(r.Body, "linkType");
+            var type = Text(link, "linkType");
             var pair = (parent.Resource.Type, target.Resource.Type);
             var valid = type switch
             {
@@ -77,9 +91,21 @@ internal sealed partial class PostgresProductApiStore
             if (!valid) throw Invalid("Link type is incompatible with the object types.");
             if (type is "project_file" or "project_contact" or "task_file" or "task_contact" or "contact_file")
                 CheckObjectAction(c, t, r, GuidValue(target.Object, "id"), target.Resource.Type is "contact" or "company" ? "Contact.Update" : "FileCatalog.Update");
-            result = (JsonObject)r.Body.DeepClone(); result["organizationId"] = r.OrganizationId;
-            result["id"] = Guid.NewGuid(); result["createdBy"] = r.UserId;
-            Insert(c, t, r, "core.object_links", result);
+            if (restoring)
+            {
+                if (Run(c, t, """
+                    WITH restored AS (DELETE FROM core.removed_object_links WHERE organization_id=@org AND id=@child
+                        RETURNING id,organization_id,source_object_id,target_object_id,link_type,created_by,created_at)
+                    INSERT INTO core.object_links(id,organization_id,source_object_id,target_object_id,link_type,created_by,created_at)
+                    SELECT * FROM restored;
+                    """, r, ("child", r.ChildId)) != 1) throw Error(404, "OBJECT_NOT_VISIBLE", "Link is unavailable.");
+            }
+            else
+            {
+                result = link; result["organizationId"] = r.OrganizationId;
+                result["id"] = Guid.NewGuid(); result["createdBy"] = r.UserId;
+                Insert(c, t, r, "core.object_links", result);
+            }
         }
         var updated = Bump(c, t, r, parent.Resource, parent.Object);
         return new(result ?? updated, r.Route.Operation == "link-add" ? 201 : 200, Version(updated));
@@ -94,7 +120,7 @@ internal sealed partial class PostgresProductApiStore
             "project" => "Project.Update",
             "contact" or "company" => "Contact.Update",
             "catalog_item" => "FileCatalog.Update",
-            "task" => r.Route.Operation == "link-add" ? "ObjectLink.Create" : "ObjectLink.Delete",
+            "task" => r.Route.Operation is "link-add" or "link-restore" ? "ObjectLink.Create" : "ObjectLink.Delete",
             "calendar_event" => "CalendarEvent.Update",
             "interaction" => "Interaction.Update",
             _ => ""

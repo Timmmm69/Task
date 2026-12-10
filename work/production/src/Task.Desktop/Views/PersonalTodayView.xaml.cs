@@ -8,6 +8,13 @@ namespace Task.Desktop.Views;
 
 public partial class PersonalTodayView : UserControl
 {
+    private async void DeleteTodayTask(object sender, RoutedEventArgs args)
+    {
+        if (DataContext is PersonalTasksViewModel model && sender is FrameworkElement { DataContext: PersonalTaskItem item }
+            && await model.QuickTrashTaskAsync(item))
+            Controls.QuickDeleteNotice.Show(this, "Задача удалена", () => model.UndoTrashAsync(item.Source.Id, item.Source.Version + 1));
+    }
+
     public PersonalTodayView()
     {
         InitializeComponent();

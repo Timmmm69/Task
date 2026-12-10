@@ -7,6 +7,25 @@ namespace Task.Tests;
 public sealed partial class PostgresProductApiTests
 {
     [RequiresPostgresFact]
+    public void QuickDeleteRestoresOriginalLinkAfterOtherWrites()
+    {
+        using var db = Database.Create()!;
+        var source = Id(db.Call("contacts", "create", """{"firstName":"Test","displayName":"Undo"}"""));
+        var target = Id(db.Call("catalog-items", "create", """{"name":"Document","itemType":"file_reference"}"""));
+        var link = Id(db.Call("objects", "link-add",
+            new JsonObject { ["sourceObjectId"] = source, ["targetObjectId"] = target, ["linkType"] = "contact_file" }.ToJsonString(), source, 1));
+        db.Call("objects", "link-remove", id: source, version: 2, child: link);
+        Assert.Empty(db.Call("objects", "links", id: source).Body!["items"]!.AsArray());
+        Assert.Equal(200, db.Call("catalog-items", "get", id: target).Status);
+        Assert.Equal(412, Assert.Throws<ProductApiException>(() => db.Call("objects", "link-restore", id: source, version: 2, child: link)).Status);
+        db.Call("contacts", "patch", """{"displayName":"Still edited"}""", source, 3);
+        Assert.Equal(200, db.Call("objects", "link-restore", id: source, version: 4, child: link).Status);
+        var restored = Assert.Single(db.Call("objects", "links", id: source).Body!["items"]!.AsArray());
+        Assert.Equal(link, Guid.Parse(restored!["id"]!.ToString()));
+        Assert.Equal(target, Guid.Parse(restored["targetObjectId"]!.ToString()));
+    }
+
+    [RequiresPostgresFact]
     public void ObjectLinks_RecheckLifecycleVersionsAndIndependentMutationPermissions()
     {
         using var db = Database.Create()!;

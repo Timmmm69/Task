@@ -105,6 +105,32 @@ public sealed class PersonalWorkspaceTests : IDisposable
         }
         using var reopened = Open(); Assert.Empty(reopened.PersonalLinks(source).Items); Assert.Equal(3, Version(reopened, source));
     }
+    [Theory]
+    [InlineData("file_reference")]
+    [InlineData("folder_reference")]
+    public async System.Threading.Tasks.Task UnlinkAndUndoKeepPhysicalFileAndOriginalLink(string itemType)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_root, "original"));
+        var file = Path.Combine(folder.FullName, "договор.txt");
+        File.WriteAllText(file, "Содержимое договора");
+        using var store = Open();
+        var task = store.Create(new("Документы", DesktopTaskPriority.Normal));
+        var target = store.CreateCatalog("Договор", itemType, null);
+        var path = itemType == "folder_reference" ? folder.FullName : file;
+        store.AddPersonalLocation(target.Id, target.Version, path);
+        store.AddPersonalLink(task.Id, task.Version, target.Id, "task_file");
+        var snapshot = store.PersonalLinks(task.Id);
+        var original = Assert.Single(snapshot.Items);
+        var client = new PersonalWorkClient(store);
+        await client.RemoveLinkAsync(task.Id, snapshot.SourceVersion, original.Id);
+        Assert.Empty(store.PersonalLinks(task.Id).Items);
+        Assert.Equal("Содержимое договора", File.ReadAllText(file));
+        var restored = await ObjectLinkUndo.RestoreAsync(client, original);
+        Assert.Equal(original, Assert.Single(restored.Items));
+        Assert.Equal(path, store.PersonalLocation(target.Id)!.RawPath);
+        Assert.Equal("Содержимое договора", File.ReadAllText(file));
+    }
+
     [Fact]
     public void TrashTaskWithLinkedFile_RestoresPreviousArchiveStateAndPreservesFile()
     {

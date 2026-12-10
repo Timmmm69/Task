@@ -309,7 +309,7 @@ internal sealed class CorporateApplicationContext : IApplicationExecutionContext
             sessionService.CurrentSessionMetadata?.Capabilities ?? Array.Empty<string>(), work: workClient);
         var inbox = new InboxViewModel(
             new DesktopInboxApiClient(CreateHttpClient(), serverEndpoint, sessionService, tasksClient, connectivity) { Usage = RecordUsage },
-            sessionService.CurrentSessionMetadata?.Capabilities ?? Array.Empty<string>());
+            sessionService.CurrentSessionMetadata?.Capabilities ?? Array.Empty<string>(), workClient);
         var calendarClient = new DesktopCalendarApiClient(CreateHttpClient(), serverEndpoint, sessionService, connectivity);
         var calendar = new CalendarViewModel(
             calendarClient,
@@ -333,7 +333,7 @@ internal sealed class CorporateApplicationContext : IApplicationExecutionContext
             new ProjectFilesViewModel(workClient, workClient,
                 new ObjectLinkTargetPickerViewModel(workClient, sessionService.CurrentSessionMetadata?.Capabilities), workClient.ResolveLocationAsync),
             new ProjectContactsViewModel(workClient, workClient,
-                new ObjectLinkTargetPickerViewModel(workClient, sessionService.CurrentSessionMetadata?.Capabilities)));
+                new ObjectLinkTargetPickerViewModel(workClient, sessionService.CurrentSessionMetadata?.Capabilities)), trashClient: workClient);
         var workHub = new WorkHubViewModel(
             workClient,
             sessionService.CurrentSessionMetadata?.Capabilities ?? Array.Empty<string>(),

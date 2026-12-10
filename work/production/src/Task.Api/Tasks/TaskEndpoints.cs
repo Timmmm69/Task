@@ -50,6 +50,11 @@ internal static partial class TaskEndpoints
         app.MapPost(TaskTransitionRoute, TransitionTaskAsync)
             .RequireAuthorization(TaskPermissionAuthorization.TaskChangeStatusPolicyName);
 
+        app.MapDelete(TaskByIdRoute, TrashTaskAsync)
+            .RequireAuthorization(TaskPermissionAuthorization.TaskUpdatePolicyName);
+        app.MapPost(TaskByIdRoute + "/restore", RestoreTaskAsync)
+            .RequireAuthorization(TaskPermissionAuthorization.TaskUpdatePolicyName);
+
         return app;
     }
 
@@ -861,6 +866,52 @@ internal static partial class TaskEndpoints
         expectedVersion = version;
         error = null!;
         return true;
+    }
+
+    private static Task<IResult> TrashTaskAsync(HttpContext context, string id, CancellationToken ct) =>
+        ChangeTaskTrashStateAsync(context, id, false, ct);
+
+    private static Task<IResult> RestoreTaskAsync(HttpContext context, string id, CancellationToken ct) =>
+        ChangeTaskTrashStateAsync(context, id, true, ct);
+
+    private static async Task<IResult> ChangeTaskTrashStateAsync(HttpContext context, string id, bool restore, CancellationToken ct)
+    {
+        var request = ReadRequestContext(context);
+        var lifecycle = context.RequestServices.GetService<TaskLifecycleService>();
+        var readStore = context.RequestServices.GetService<ITaskReadStore>();
+        if (request is null || lifecycle is null || readStore is null)
+            return await WriteProblemAsync(context, StatusCodes.Status503ServiceUnavailable, "INTERNAL_ERROR", "Task lifecycle access is not configured.", true);
+        if (!Guid.TryParseExact(id, "D", out var taskId) || taskId == Guid.Empty)
+            return await WriteObjectNotVisibleAsync(context);
+        if (!TryReadIfMatch(context.Request.Headers.IfMatch, out var version, out var error))
+            return await WriteProblemAsync(context, error.Status, error.Code, error.Title, false);
+        if (version is < 1 or > int.MaxValue)
+            return await WriteProblemAsync(context, StatusCodes.Status400BadRequest, "VALIDATION_FAILED", "Task version is invalid.", false);
+        try
+        {
+            // Visibility is deliberately insufficient here: assignees may be
+            // allowed to read a task without being allowed to change it.
+            // The PostgreSQL implementation atomically applies task.read and
+            // object-scoped task.update before loading the aggregate.
+            var visible = await readStore.GetWritableIncludingTrashedByIdAsync(
+                request.OrganizationId, taskId, request.UserAccountId, ct);
+            if (visible is null)
+                return await WriteObjectNotVisibleAsync(context);
+            var updated = restore
+                ? lifecycle.RestoreFromTrash(request.OrganizationId, taskId, (int)version, request.UserAccountId, DateTimeOffset.UtcNow)
+                : lifecycle.MoveToTrash(request.OrganizationId, taskId, (int)version, request.UserAccountId, DateTimeOffset.UtcNow);
+            context.Response.Headers.ETag = $"\"v{updated.Metadata.Version.ToString(CultureInfo.InvariantCulture)}\"";
+            return Results.Json(ToResponse(updated), statusCode: restore ? StatusCodes.Status200OK : StatusCodes.Status202Accepted);
+        }
+        catch (TaskLifecycleConcurrencyException)
+        {
+            return await WriteProblemAsync(context, StatusCodes.Status412PreconditionFailed, "VERSION_CONFLICT", "The task version does not match the provided If-Match value.", false);
+        }
+        catch (KeyNotFoundException) { return await WriteObjectNotVisibleAsync(context); }
+        catch (InvalidOperationException exception)
+        { return await WriteProblemAsync(context, StatusCodes.Status409Conflict, "INVALID_STATE_TRANSITION", exception.Message, false); }
+        catch (Exception)
+        { return await WriteProblemAsync(context, StatusCodes.Status503ServiceUnavailable, "INTERNAL_ERROR", "Task lifecycle access is temporarily unavailable.", true); }
     }
 
     private static async Task<IResult> TransitionTaskAsync(

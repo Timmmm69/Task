@@ -11,13 +11,13 @@ public sealed partial class PersonalTaskStore
     private static readonly JsonSerializerOptions PlanningJson = new(JsonSerializerDefaults.Web);
     private DesktopCalendarEvent? Event(Guid id, SqliteTransaction? tx)
     {
-        using var c = Command("SELECT payload FROM personal_events WHERE id=$id;", tx, ("$id", id.ToString("D")));
+        using var c = Command("SELECT payload FROM personal_events WHERE id=$id AND lifecycle='active';", tx, ("$id", id.ToString("D")));
         return c.ExecuteScalar() is string json ? JsonSerializer.Deserialize<DesktopCalendarEvent>(json, PlanningJson) : null;
     }
     public DesktopCalendarEvent? GetEvent(Guid id) => Locked(() => Event(id, null));
     public IReadOnlyList<DesktopCalendarEvent> Events() => Locked(() =>
     {
-        using var c = Command("SELECT payload FROM personal_events ORDER BY id;"); using var r = c.ExecuteReader();
+        using var c = Command("SELECT payload FROM personal_events WHERE lifecycle='active' ORDER BY id;"); using var r = c.ExecuteReader();
         var events = new List<DesktopCalendarEvent>();
         while (r.Read()) events.Add(JsonSerializer.Deserialize<DesktopCalendarEvent>(r.GetString(0), PlanningJson)!);
         return (IReadOnlyList<DesktopCalendarEvent>)events;
@@ -36,11 +36,33 @@ public sealed partial class PersonalTaskStore
             draft.ProjectId, draft.Title.Trim(), draft.Description, timing.EventDate, timing.IsAllDay, timing.StartAtUtc,
             timing.EndAtUtc, timing.TimeZoneId, draft.Status, [], $"\"v{next}\"");
         using var c = Command("""
-            INSERT INTO personal_events VALUES ($id,$version,$payload,$project)
-            ON CONFLICT(id) DO UPDATE SET version=$version,payload=$payload,project_id=$project;
+            INSERT INTO personal_events (id,version,payload,project_id,lifecycle) VALUES ($id,$version,$payload,$project,'active')
+            ON CONFLICT(id) DO UPDATE SET version=$version,payload=$payload,project_id=$project,lifecycle='active';
             """, tx, ("$id", saved.Id.ToString("D")), ("$version", saved.Version),
             ("$payload", JsonSerializer.Serialize(saved, PlanningJson)), ("$project", saved.ProjectId?.ToString("D")));
         c.ExecuteNonQuery(); tx.Commit(); return saved;
+    });
+    public DesktopCalendarTrashReceipt TrashEvent(Guid id, long version) => Locked<DesktopCalendarTrashReceipt>(() =>
+    {
+        using var tx = _database.Connection.BeginTransaction(); var current = Event(id, tx) ?? throw new PersonalTaskNotFoundException();
+        if (current.Version != version) throw new PersonalVersionConflictException();
+        var next = current.Version + 1;
+        using var c = Command("UPDATE personal_events SET version=$next,lifecycle='trashed' WHERE id=$id AND version=$version;", tx, ("$next", next), ("$id", id.ToString("D")), ("$version", version));
+        if (c.ExecuteNonQuery() != 1) throw new PersonalVersionConflictException(); tx.Commit(); return new(id, next);
+    });
+    public DesktopCalendarEvent RestoreEvent(Guid id, long version) => Locked(() =>
+    {
+        using var tx = _database.Connection.BeginTransaction();
+        DesktopCalendarEvent current;
+        {
+            using var read = Command("SELECT payload,version FROM personal_events WHERE id=$id AND lifecycle='trashed';", tx, ("$id", id.ToString("D")));
+            using var row = read.ExecuteReader(); if (!row.Read()) throw new PersonalTaskNotFoundException();
+            if (row.GetInt64(1) != version) throw new PersonalVersionConflictException();
+            current = JsonSerializer.Deserialize<DesktopCalendarEvent>(row.GetString(0), PlanningJson)!;
+        }
+        var next = current with { Version = version + 1, UpdatedAtUtc = _clock.GetUtcNow(), EntityTag = $"\"v{version + 1}\"" };
+        using var update = Command("UPDATE personal_events SET version=$version,payload=$payload,lifecycle='active' WHERE id=$id AND version=$expected;", tx, ("$version", next.Version), ("$payload", JsonSerializer.Serialize(next, PlanningJson)), ("$id", id.ToString("D")), ("$expected", version));
+        if (update.ExecuteNonQuery() != 1) throw new PersonalVersionConflictException(); tx.Commit(); return next;
     });
     public IReadOnlyList<DesktopScheduleItem> Schedule(DateTimeOffset from, DateTimeOffset to, string zoneId) => Locked(() =>
     {
@@ -114,4 +136,6 @@ public sealed class PersonalCalendarClient(PersonalTaskStore store) : IDesktopCa
         Execute(() => store.SaveEvent(null, null, command), cancellationToken);
     public System.Threading.Tasks.Task<DesktopCalendarResult<DesktopCalendarEvent>> UpdateEventAsync(Guid eventId, long expectedVersion, DesktopCalendarEventCommand command, CancellationToken cancellationToken) =>
         Execute(() => store.SaveEvent(eventId, expectedVersion, command), cancellationToken);
+    public System.Threading.Tasks.Task<DesktopCalendarResult<DesktopCalendarTrashReceipt>> TrashEventAsync(Guid eventId, long expectedVersion, CancellationToken cancellationToken) => Execute(() => store.TrashEvent(eventId, expectedVersion), cancellationToken);
+    public System.Threading.Tasks.Task<DesktopCalendarResult<DesktopCalendarEvent>> RestoreTrashedEventAsync(Guid eventId, long expectedVersion, CancellationToken cancellationToken) => Execute(() => store.RestoreEvent(eventId, expectedVersion), cancellationToken);
 }

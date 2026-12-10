@@ -11,6 +11,18 @@ namespace Task.Desktop.Work;
 public sealed record DesktopCatalogItem(Guid Id, long Version, string Name, string ItemType,
     string? Description, string? FileExtension, string LifecycleState, Guid? ParentId = null)
 {
+    public string DeleteLabel => ItemType switch
+    {
+        "file_reference" => "Удалить ссылку на файл",
+        "folder_reference" => "Удалить ссылку на папку",
+        _ => "Удалить папку из каталога"
+    };
+    public string DeletedLabel => ItemType switch
+    {
+        "file_reference" => "Ссылка на файл удалена",
+        "folder_reference" => "Ссылка на папку удалена",
+        _ => "Папка удалена из каталога"
+    };
     public string ItemTypeLabel => ItemType switch { "virtual_folder" => "Виртуальная папка", "folder_reference" => "Папка на диске", _ => "Файл" };
 }
 public sealed record DesktopContact(Guid Id, long Version, string DisplayName, string FirstName,
@@ -158,6 +170,8 @@ public interface IDesktopWorkApiClient
     System.Threading.Tasks.Task<DesktopWorkResult<IReadOnlyList<DesktopLifecycleItem>>> GetTrashAsync(string? cursor, CancellationToken cancellationToken) => GetTrashAsync(cancellationToken);
     System.Threading.Tasks.Task<DesktopWorkResult<bool>> RestoreArchiveAsync(Guid objectId, long version, CancellationToken cancellationToken = default);
     System.Threading.Tasks.Task<DesktopWorkResult<bool>> RestoreTrashAsync(Guid objectId, long version, CancellationToken cancellationToken = default);
+    System.Threading.Tasks.Task<DesktopWorkResult<bool>> ChangeTrashStateAsync(string resource, Guid id, long version, bool restore, CancellationToken ct = default) =>
+        System.Threading.Tasks.Task.FromResult<DesktopWorkResult<bool>>(new DesktopWorkResult<bool>.Forbidden());
     System.Threading.Tasks.Task<DesktopWorkResult<DesktopUserSettings>> GetUserSettingsAsync(CancellationToken cancellationToken = default);
     System.Threading.Tasks.Task<DesktopWorkResult<DesktopUserSettings>> UpdateUserSettingsAsync(DesktopUserSettings settings, CancellationToken cancellationToken = default);
     System.Threading.Tasks.Task<DesktopWorkResult<DesktopNotificationPreferences>> GetNotificationPreferencesAsync(CancellationToken cancellationToken = default);
@@ -284,6 +298,48 @@ public sealed partial class DesktopWorkApiClient : IDesktopWorkApiClient
 
     public System.Threading.Tasks.Task<DesktopWorkResult<bool>> RestoreTrashAsync(Guid objectId, long version, CancellationToken cancellationToken = default) =>
         RestoreAsync("trash", objectId, version, true, cancellationToken);
+
+    public async System.Threading.Tasks.Task<DesktopWorkResult<bool>> ChangeTrashStateAsync(
+        string resource, Guid id, long version, bool restore, CancellationToken ct = default)
+    {
+        if (resource == "inbox-items")
+        {
+            var status = restore ? "unprocessed" : "discarded";
+            var changed = await SendAsync($"inbox-items/{id:D}", HttpMethod.Patch, new JsonObject { ["status"] = status }, version, null, ct).ConfigureAwait(false);
+            if (changed is not AuthenticatedGetResult.Response { StatusCode: HttpStatusCode.OK } responseItem)
+                return Failure<bool>(changed);
+            try
+            {
+                var item = JsonNode.Parse(responseItem.Body);
+                if (Guid.TryParse(item?["id"]?.ToString(), out var itemId) && itemId == id && item?["status"]?.ToString() == status &&
+                    item?["version"]?.GetValue<long>() == version + 1 && ReadVersion(responseItem.EntityTag) == version + 1)
+                    return new DesktopWorkResult<bool>.Succeeded(true, version + 1);
+            }
+            catch (Exception error) when (error is JsonException or FormatException or InvalidOperationException) { }
+            return new DesktopWorkResult<bool>.MalformedResponse();
+        }
+        if (resource is not ("contacts" or "companies" or "projects" or "catalog-items" or "interactions") ||
+            id == Guid.Empty || version is < 1 or >= int.MaxValue)
+            return new DesktopWorkResult<bool>.ValidationFailure("Объект или версия некорректны.");
+        var path = $"{resource}/{id:D}" + (restore ? "/restore" : "");
+        var result = await SendAsync(path, restore ? HttpMethod.Post : HttpMethod.Delete,
+            new JsonObject { ["expectedVersion"] = version }, version, restore ? Key() : null, ct).ConfigureAwait(false);
+        if (result is not AuthenticatedGetResult.Response response ||
+            response.StatusCode != (restore ? HttpStatusCode.OK : HttpStatusCode.Accepted)) return Failure<bool>(result);
+        try
+        {
+            var receipt = JsonNode.Parse(response.Body);
+            var next = ReadVersion(response.EntityTag);
+            if (next != version + 1 || receipt?["version"]?.GetValue<long>() != next ||
+                !Guid.TryParse(receipt?[restore ? "id" : "objectId"]?.ToString(), out var confirmedId) || confirmedId != id ||
+                (restore ? receipt?["lifecycleState"]?.ToString() is not ("active" or "archived")
+                         : receipt?["lifecycleState"]?.ToString() != "trashed"))
+                return new DesktopWorkResult<bool>.MalformedResponse();
+            return new DesktopWorkResult<bool>.Succeeded(true, next);
+        }
+        catch (Exception error) when (error is JsonException or FormatException or InvalidOperationException)
+        { return new DesktopWorkResult<bool>.MalformedResponse(); }
+    }
 
     public System.Threading.Tasks.Task<DesktopWorkResult<DesktopUserSettings>> GetUserSettingsAsync(CancellationToken cancellationToken = default) =>
         GetEntityAsync("settings/me", MapUserSettings, cancellationToken);

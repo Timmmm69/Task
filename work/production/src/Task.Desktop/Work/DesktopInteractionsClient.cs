@@ -25,10 +25,14 @@ public interface IDesktopInteractionsClient
     System.Threading.Tasks.Task<DesktopWorkResult<DesktopInteraction>> GetInteractionAsync(Guid id, CancellationToken ct = default);
     System.Threading.Tasks.Task<DesktopWorkResult<DesktopInteraction>> SaveInteractionAsync(DesktopInteraction value, string? key, CancellationToken ct = default);
     System.Threading.Tasks.Task<DesktopWorkResult<InteractionCounterparty>> GetInteractionCounterpartyAsync(Guid id, string type, CancellationToken ct = default);
+    System.Threading.Tasks.Task<DesktopWorkResult<bool>> ChangeInteractionTrashStateAsync(Guid id, long version, bool restore, CancellationToken ct = default) =>
+        System.Threading.Tasks.Task.FromResult<DesktopWorkResult<bool>>(new DesktopWorkResult<bool>.Forbidden());
 }
 
 public sealed partial class DesktopWorkApiClient : IDesktopInteractionsClient
 {
+    public System.Threading.Tasks.Task<DesktopWorkResult<bool>> ChangeInteractionTrashStateAsync(Guid id, long version, bool restore, CancellationToken ct = default) =>
+        ChangeTrashStateAsync("interactions", id, version, restore, ct);
     // The current list contract has no counterparty filter. One page per explicit user action.
     public System.Threading.Tasks.Task<DesktopWorkResult<IReadOnlyList<DesktopInteraction>>> GetInteractionsAsync(string? cursor, CancellationToken ct = default) =>
         GetPageAsync("interactions?limit=50", MapInteraction, ct, cursor);

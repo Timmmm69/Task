@@ -628,6 +628,8 @@ public sealed partial class CalendarViewModel : ViewModelBase, IDisposable
     private readonly Func<IReadOnlyList<CalendarProjectChoice>>? _projects;
     public bool CanCreate => CanRead && _active && _sessionAllowsWrites && _networkAvailable && _capabilities.Contains("CalendarEvent.Create") && Editor is null;
     public bool CanEdit => CanRead && _active && _sessionAllowsWrites && _networkAvailable && _capabilities.Contains("CalendarEvent.Update") && SelectedEvent is not null && Editor is null;
+    public bool CanTrashEvents => CanRead && _active && _sessionAllowsWrites && _networkAvailable && _capabilities.Contains("CalendarEvent.Delete") && Editor is null;
+    public bool CanTrash => CanTrashEvents && SelectedEvent is not null;
     public bool CanSave => CanRead && _active && _sessionAllowsWrites && _networkAvailable && Editor is not null && !IsBusy && !Editor.AddAttendeeCommand.IsExecuting
         && (Editor.Source is null ? _capabilities.Contains("CalendarEvent.Create") : _capabilities.Contains("CalendarEvent.Update"));
     public string WriteAccessText => IsPersonal ? "Календарь сохраняется на этом компьютере. Пересечения показываются как предупреждения. При повторе часов используется первый UTC-момент."
@@ -636,7 +638,7 @@ public sealed partial class CalendarViewModel : ViewModelBase, IDisposable
         : CanCreate || _capabilities.Contains("CalendarEvent.Update") ? "Изменения календаря синхронизируются с сервером компании." : "Календарь доступен только для просмотра.";
     public CalendarItemViewModel? SelectedItem { get => _selectedItem; set { if (SetProperty(ref _selectedItem, value)) { UpdateSelectionFlags(); OnPropertyChanged(nameof(HasSelectedItem)); _ = LoadSelectedEventAsync(value); } } }
     public bool HasSelectedItem => SelectedItem is not null;
-    public DesktopCalendarEvent? SelectedEvent { get => _selectedEvent; private set { if (SetProperty(ref _selectedEvent, value)) { OnPropertyChanged(nameof(CanEdit)); RaiseCommands(); } } }
+    public DesktopCalendarEvent? SelectedEvent { get => _selectedEvent; private set { if (SetProperty(ref _selectedEvent, value)) { OnPropertyChanged(nameof(CanEdit)); OnPropertyChanged(nameof(CanTrash)); OnPropertyChanged(nameof(CanTrashEvents)); RaiseCommands(); } } }
     public CalendarEventEditorViewModel? Editor { get => _editor; private set { if (!ReferenceEquals(_editor, value)) { _editor?.Dispose(); SetProperty(ref _editor, value); OnPropertyChanged(nameof(CanCreate)); OnPropertyChanged(nameof(CanEdit)); RaiseCommands(); } } }
     public string? RollbackMessage { get => _rollbackMessage; private set { if (SetProperty(ref _rollbackMessage, value)) OnPropertyChanged(nameof(ShowRollback)); } }
     public bool ShowRollback => RollbackMessage is not null;
@@ -656,6 +658,71 @@ public sealed partial class CalendarViewModel : ViewModelBase, IDisposable
     public AsyncCommand EditEventCommand { get; }
     public AsyncCommand SaveEventCommand { get; }
     public AsyncCommand CancelEditorCommand { get; }
+
+    public async global::System.Threading.Tasks.Task<DesktopCalendarTrashReceipt?> TrashSelectedEventAsync(CancellationToken cancellationToken, CalendarItemViewModel? row = null)
+    {
+        var source = SelectedEvent;
+        if (!CanTrashEvents || row is { IsCalendarEvent: false }) return null;
+        if (row != null && source?.Id != row.Id)
+        {
+            DesktopCalendarResult<DesktopCalendarEvent> read;
+            try { read = await _client.GetEventAsync(row.Id, cancellationToken); }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return null; }
+            catch { Message = "Не удалось подтвердить событие. Оно осталось в календаре."; return null; }
+            if (!CanTrashEvents || read is not DesktopCalendarResult<DesktopCalendarEvent>.Succeeded confirmed || confirmed.Value.Id != row.Id)
+            { Message = "Не удалось подтвердить событие. Обновите календарь."; return null; }
+            source = confirmed.Value;
+        }
+        if (source == null) return null;
+        DesktopCalendarResult<DesktopCalendarTrashReceipt> result;
+        try { result = await _closeOperations.TrackAsync(() => _client.TrashEventAsync(source.Id, source.Version, cancellationToken)); }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return null; }
+        catch { Message = "Не удалось удалить событие. Оно осталось в календаре."; return null; }
+        if (result is DesktopCalendarResult<DesktopCalendarTrashReceipt>.Succeeded success)
+        {
+            await Controls.QuickDeleteButton.AnimateConfirmedRemovalAsync();
+            if (SelectedEvent?.Id == source.Id) ClearSelection();
+            await LoadAsync(true, cancellationToken);
+            Announcement = $"Событие «{source.Title}» удалено.";
+            return success.Value;
+        }
+        Message = result switch
+        {
+            DesktopCalendarResult<DesktopCalendarTrashReceipt>.VersionConflict => "Событие изменено другим пользователем и осталось в календаре.",
+            DesktopCalendarResult<DesktopCalendarTrashReceipt>.NotFound => "Событие уже удалено или недоступно.",
+            DesktopCalendarResult<DesktopCalendarTrashReceipt>.Forbidden => "Нет права удалить событие.",
+            DesktopCalendarResult<DesktopCalendarTrashReceipt>.AuthenticationFailure => "Сессия завершена. Событие осталось в календаре.",
+            DesktopCalendarResult<DesktopCalendarTrashReceipt>.ValidationFailure validation => validation.Message,
+            _ => "Не удалось удалить событие. Оно осталось в календаре.",
+        };
+        Announcement = Message;
+        return null;
+    }
+
+    public async global::System.Threading.Tasks.Task<bool> RestoreTrashedEventAsync(DesktopCalendarTrashReceipt receipt, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(receipt);
+        DesktopCalendarResult<DesktopCalendarEvent> result;
+        try { result = await _closeOperations.TrackAsync(() => _client.RestoreTrashedEventAsync(receipt.Id, receipt.Version, cancellationToken)); }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return false; }
+        catch { Message = "Не удалось восстановить событие. Оно остаётся в корзине."; return false; }
+        if (result is not DesktopCalendarResult<DesktopCalendarEvent>.Succeeded success)
+        {
+            Message = result switch
+            {
+                DesktopCalendarResult<DesktopCalendarEvent>.VersionConflict => "Событие изменено другим пользователем. Восстановление не выполнено.",
+                DesktopCalendarResult<DesktopCalendarEvent>.Forbidden => "Нет права восстановить событие.",
+                DesktopCalendarResult<DesktopCalendarEvent>.AuthenticationFailure => "Сессия завершена. Восстановление не выполнено.",
+                DesktopCalendarResult<DesktopCalendarEvent>.ValidationFailure validation => validation.Message,
+                _ => "Не удалось восстановить событие. Оно остаётся в корзине.",
+            };
+            Announcement = Message;
+            return false;
+        }
+        await LoadAsync(true, cancellationToken);
+        Announcement = $"Событие «{success.Value.Title}» восстановлено.";
+        return true;
+    }
 
     private CalendarEventEditorViewModel CreateEditor(DesktopCalendarEvent? source, CalendarDraftPosition? position = null)
     {
@@ -752,7 +819,7 @@ public sealed partial class CalendarViewModel : ViewModelBase, IDisposable
     {
         _capabilities.Clear(); foreach (var capability in capabilities ?? []) _capabilities.Add(capability);
         UpdateEditorAccess();
-        Recurrence?.SetAccess(_capabilities, _active && _sessionAllowsWrites); OnPropertyChanged(nameof(CanRead)); OnPropertyChanged(nameof(CanCreate)); OnPropertyChanged(nameof(CanEdit)); OnPropertyChanged(nameof(WriteAccessText)); RaiseCommands();
+        Recurrence?.SetAccess(_capabilities, _active && _sessionAllowsWrites); OnPropertyChanged(nameof(CanRead)); OnPropertyChanged(nameof(CanCreate)); OnPropertyChanged(nameof(CanEdit)); OnPropertyChanged(nameof(CanTrash)); OnPropertyChanged(nameof(CanTrashEvents)); OnPropertyChanged(nameof(WriteAccessText)); RaiseCommands();
         OnPropertyChanged(nameof(IsReadOnly)); OnPropertyChanged(nameof(ShowReadOnlyState));
         if (!IsPersonal && !_capabilities.Contains("Task.Read"))
         {
@@ -766,7 +833,7 @@ public sealed partial class CalendarViewModel : ViewModelBase, IDisposable
     public void UpdateSessionState(bool signedIn)
     {
         _sessionAllowsWrites = signedIn; UpdateEditorAccess(); Recurrence?.SetAccess(_capabilities, _active && signedIn);
-        OnPropertyChanged(nameof(CanCreate)); OnPropertyChanged(nameof(CanEdit)); RaiseCommands();
+        OnPropertyChanged(nameof(CanCreate)); OnPropertyChanged(nameof(CanEdit)); OnPropertyChanged(nameof(CanTrash)); OnPropertyChanged(nameof(CanTrashEvents)); RaiseCommands();
         OnPropertyChanged(nameof(IsReadOnly)); OnPropertyChanged(nameof(ShowReadOnlyState));
         if (signedIn) return;
         Interlocked.Increment(ref _generation); _requestCancellation?.Cancel(); ClearProtectedData(preserveEditor: true); State = CalendarScreenState.SessionEnded;
@@ -787,6 +854,7 @@ public sealed partial class CalendarViewModel : ViewModelBase, IDisposable
         Recurrence?.SetAccess(_capabilities, _active && _sessionAllowsWrites && available);
         OnPropertyChanged(nameof(CanCreate));
         OnPropertyChanged(nameof(CanEdit));
+        OnPropertyChanged(nameof(CanTrash)); OnPropertyChanged(nameof(CanTrashEvents));
         OnPropertyChanged(nameof(CanSave));
         OnPropertyChanged(nameof(WriteAccessText));
         OnPropertyChanged(nameof(IsReadOnly));

@@ -34,6 +34,13 @@ public partial class PersonalInboxView : UserControl
         }
         InboxList.Focus();
     }
+    private async void DeleteNote(object sender, RoutedEventArgs args)
+    {
+        if (DataContext is PersonalTasksViewModel model && sender is FrameworkElement { DataContext: PersonalTaskItem item }
+            && await model.QuickTrashTaskAsync(item))
+            Controls.QuickDeleteNotice.Show(this, "Пометка удалена", () => model.UndoTrashAsync(item.Source.Id, item.Source.Version + 1));
+    }
+
     private void OnClearSearch(object sender, RoutedEventArgs e)
     {
         if (DataContext is PersonalTasksViewModel model) model.InboxSearchText = "";

@@ -18,7 +18,7 @@ public sealed partial class WorkHubViewModel
         {
             Companies = new(client, () => !_disposed && _sessionAvailable && Has("Contact.Read"),
                 () => !_disposed && _active && IsContacts && ShowCompanies && _sessionAvailable && _networkAvailable,
-                () => Has("Contact.Create"), () => Has("Contact.Update"));
+                () => Has("Contact.Create"), () => Has("Contact.Update"), () => Has("Contact.Delete"), () => Has("Contact.Restore"));
             Companies.OpenContactRequested += async id =>
             {
                 SetCompanySurface(false);

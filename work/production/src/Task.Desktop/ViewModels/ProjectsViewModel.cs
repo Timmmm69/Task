@@ -134,7 +134,7 @@ public sealed partial class ProjectEditorViewModel : ViewModelBase, IDisposable
     { value = null; if (string.IsNullOrWhiteSpace(text)) return true; if (DateOnly.TryParseExact(text.Trim(), "dd.MM.yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)) { value = parsed; return true; } return false; }
 }
 
-public sealed partial class ProjectsViewModel : ViewModelBase, IDisposable
+public sealed partial class ProjectsViewModel : ViewModelBase, IDisposable, Controls.IQuickDeleteFeedback
 {
     private readonly Infrastructure.ClosePendingOperations _closeOperations = new();
     internal bool HasUnconfirmedMutation => _closeOperations.HasPending;
@@ -173,7 +173,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IDisposable
 
     public ProjectsViewModel(IDesktopProjectsApiClient client, Guid currentUserId,
         IEnumerable<string>? capabilities = null, IDesktopTasksApiClient? tasks = null, IDesktopEmployeeDirectory? directory = null, ProjectFilesViewModel? files = null, ProjectContactsViewModel? contacts = null,
-        Func<string, string, string, bool>? confirmAction = null)
+        Func<string, string, string, bool>? confirmAction = null, Work.IDesktopWorkApiClient? trashClient = null)
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
         ConfirmAction = confirmAction ?? ((_, _, _) => false);
@@ -208,6 +208,11 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IDisposable
         EditProjectCommand = new((_, ct) => OpenEditorAsync(SelectedItem?.Source, ct), _ => CanUpdate && SelectedItem is not null);
         SaveProjectCommand = new(SaveAsync, _ => Editor is not null && (Editor.Source is null ? CanCreate : CanUpdate));
         CancelEditorCommand = new((_, _) => { Editor = null; return System.Threading.Tasks.Task.CompletedTask; });
+        DeleteProjectCommand = CorporateTrashCommand.Create<ProjectItemViewModel>(trashClient, _closeOperations, "projects",
+            row => (row.Id, row.Source.Version), row => !_disposed && CanWrite("Project.Delete") && Editor is null &&
+                Items.Contains(row) && row.Source.LifecycleState == "active", () => !_disposed && _sessionAvailable && _capabilities.Contains("Project.Restore"),
+            row => { Items = Items.Where(p => p.Id != row.Id).ToArray(); if (SelectedItem?.Id == row.Id) SelectedItem = null; },
+            () => RefreshCommand.ExecuteAsync(null), "Проект удалён", text => Message = text, (text, undo) => Deleted?.Invoke(text, undo));
         ArchiveProjectCommand = new(ArchiveAsync, _ => CanArchiveSelectedProject);
         AddMemberCommand = new(AddMemberAsync, _ => CanAddMember);
         ChangeMemberRoleCommand = new(ChangeMemberRoleAsync, parameter => CanManageMembers && !MembersSection.IsLoading && parameter is ProjectMemberItemViewModel { SelectedRole: not null } roleMember && Members.Contains(roleMember));
@@ -280,6 +285,9 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IDisposable
     public AsyncCommand EditProjectCommand { get; }
     public AsyncCommand SaveProjectCommand { get; }
     public AsyncCommand CancelEditorCommand { get; }
+    public event Action<string, Func<System.Threading.Tasks.Task>>? Deleted;
+    public string? ProjectDeleteConfirmation => _capabilities.Contains("Project.Restore") ? null : "У вас нет прав на восстановление проекта. Удалить проект?";
+    public AsyncCommand DeleteProjectCommand { get; }
     public AsyncCommand ArchiveProjectCommand { get; }
     public AsyncCommand AddMemberCommand { get; }
     public AsyncCommand ChangeMemberRoleCommand { get; }
@@ -704,7 +712,7 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IDisposable
         NotifyRelatedTasks(); ReloadMembersCommand?.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(IsActive)); OnPropertyChanged(nameof(CanCreate)); OnPropertyChanged(nameof(CanUpdate));
         OnPropertyChanged(nameof(CanArchive)); OnPropertyChanged(nameof(CanManageMembers)); OnPropertyChanged(nameof(AccessText));
-        foreach (var command in new[] { RefreshCommand, LoadMoreProjectsCommand, NewProjectCommand, EditProjectCommand, SaveProjectCommand, CancelEditorCommand, ArchiveProjectCommand, AddMemberCommand, ChangeMemberRoleCommand, RemoveMemberCommand }) command.RaiseCanExecuteChanged();
+        foreach (var command in new[] { RefreshCommand, LoadMoreProjectsCommand, NewProjectCommand, EditProjectCommand, SaveProjectCommand, CancelEditorCommand, DeleteProjectCommand, ArchiveProjectCommand, AddMemberCommand, ChangeMemberRoleCommand, RemoveMemberCommand }) command.RaiseCanExecuteChanged();
     }
 
     private bool CanWrite(string capability) => !_writesForbidden && IsActive && _sessionAvailable && _networkAvailable
@@ -723,6 +731,6 @@ public sealed partial class ProjectsViewModel : ViewModelBase, IDisposable
             Contacts.VersionConfirmed -= LinksVersionConfirmed; Contacts.SessionExpired -= LinksSessionExpired; Contacts.Dispose();
         }
         MemberPicker?.Dispose(); Editor?.Dispose();
-        foreach (var command in new[] { RefreshCommand, LoadMoreProjectsCommand, NewProjectCommand, EditProjectCommand, SaveProjectCommand, CancelEditorCommand, ArchiveProjectCommand, AddMemberCommand, ChangeMemberRoleCommand, RemoveMemberCommand }) command.Dispose();
+        foreach (var command in new[] { RefreshCommand, LoadMoreProjectsCommand, NewProjectCommand, EditProjectCommand, SaveProjectCommand, CancelEditorCommand, DeleteProjectCommand, ArchiveProjectCommand, AddMemberCommand, ChangeMemberRoleCommand, RemoveMemberCommand }) command.Dispose();
     }
 }

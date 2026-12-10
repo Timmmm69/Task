@@ -117,10 +117,18 @@ public sealed partial class WorkHubViewModel : ViewModelBase, IDisposable
             && (_paletteSearchActive || IsPersonal || SearchFilterError is null));
         CreateCatalogItemCommand = new(CreateCatalogItemAsync, _ => CanStartCatalogCreation && !string.IsNullOrWhiteSpace(NewItemName));
         CreateCatalogFolderCommand = new((_, ct) => CreateCatalogEntryAsync("virtual_folder", ct), _ => CanStartCatalogCreation && !string.IsNullOrWhiteSpace(NewItemName));
+        DeleteCatalogItemCommand = new(DeleteCatalogItemAsync, p => p is CatalogNodeViewModel node &&
+            CanWriteCatalog && Has("FileCatalog.Delete") && _catalogNodes.GetValueOrDefault(node.Id) == node);
         MoveCatalogItemCommand = new(MoveCatalogItemAsync, p => MoveRequest(p) is { } move && CanMoveCatalogItem(move.ItemId, move.ParentId));
         SelectCatalogRootCommand = new((_, _) => { SelectedCatalogItem = null; return System.Threading.Tasks.Task.CompletedTask; }, _ => Has("FileCatalog.Read"));
         AddLocationCommand = new(AddLocationAsync, _ => CanWriteCatalog && CanUpdateLocation && SelectedCatalogItem?.ItemType is "file_reference" or "folder_reference" && !string.IsNullOrWhiteSpace(NewItemPath));
         OpenFileCommand = new(OpenFileAsync, _ => _active && _sessionAvailable && CanOpenFile && SelectedCatalogItem?.ItemType is "file_reference" or "folder_reference");
+        DeleteContactCommand = CorporateTrashCommand.Create<DesktopContact>(_client, _closeOperations, "contacts",
+            row => (row.Id, row.Version), row => IsCorporate && CanUseServerWrites && IsContacts && ShowContactPeople && !IsLoading &&
+                !HasContactCardDraft && Has("Contact.Delete") && Contacts.Contains(row) && row.LifecycleState == "active",
+            () => !_disposed && _sessionAvailable && Has("Contact.Restore"),
+            row => Contacts = Contacts.Where(p => p.Id != row.Id).ToArray(), () => RefreshCommand.ExecuteAsync(null),
+            "Контакт удалён", text => SetFeedback(text, WorkHubFeedbackKind.Warning), (text, undo) => Deleted?.Invoke(text, undo));
         CreateContactCommand = new(CreateContactAsync, _ => CanUseServerWrites && CanCreateContact && !string.IsNullOrWhiteSpace(NewContactFirstName) && !string.IsNullOrWhiteSpace(NewContactDisplayName));
         MarkReadCommand = new(MarkReadAsync, p => CanUseNotificationWrites && (p as DesktopNotification ?? SelectedNotification) is { Status: not "read" and not "dismissed" });
         MarkAllReadCommand = new(MarkAllReadAsync, _ => CanUseNotificationWrites && Notifications.Any(n => n.Status is not ("read" or "dismissed")));
@@ -377,6 +385,8 @@ public sealed partial class WorkHubViewModel : ViewModelBase, IDisposable
     public AsyncCommand CreateCatalogItemCommand { get; }
     public AsyncCommand AddLocationCommand { get; }
     public AsyncCommand OpenFileCommand { get; }
+    public string? ContactDeleteConfirmation => Has("Contact.Restore") ? null : "У вас нет прав на восстановление контакта. Удалить контакт?";
+    public AsyncCommand DeleteContactCommand { get; }
     public AsyncCommand CreateContactCommand { get; }
     public AsyncCommand MarkReadCommand { get; }
     public AsyncCommand MarkAllReadCommand { get; }
@@ -386,9 +396,9 @@ public sealed partial class WorkHubViewModel : ViewModelBase, IDisposable
     public AsyncCommand SaveUserSettingsCommand { get; }
     public AsyncCommand SaveNotificationPreferencesCommand { get; }
     public AsyncCommand SaveOrganizationSettingsCommand { get; }
-    private IEnumerable<AsyncCommand> Commands => [SelectLinkSourceCommand, RefreshCommand, LoadMoreCommand, SearchCommand, CreateCatalogItemCommand, CreateCatalogFolderCommand, MoveCatalogItemCommand, SelectCatalogRootCommand, AddLocationCommand, OpenFileCommand, CreateContactCommand, MarkReadCommand, MarkAllReadCommand, OpenNotificationSourceCommand, OpenSearchResultCommand, RestoreLifecycleItemCommand, SaveUserSettingsCommand, SaveNotificationPreferencesCommand, SaveOrganizationSettingsCommand, .. _reminderCommands];
+    private IEnumerable<AsyncCommand> Commands => [SelectLinkSourceCommand, RefreshCommand, LoadMoreCommand, SearchCommand, CreateCatalogItemCommand, CreateCatalogFolderCommand, MoveCatalogItemCommand, DeleteCatalogItemCommand, SelectCatalogRootCommand, AddLocationCommand, OpenFileCommand, DeleteContactCommand, CreateContactCommand, MarkReadCommand, MarkAllReadCommand, OpenNotificationSourceCommand, OpenSearchResultCommand, RestoreLifecycleItemCommand, SaveUserSettingsCommand, SaveNotificationPreferencesCommand, SaveOrganizationSettingsCommand, .. _reminderCommands];
 
-    internal bool HasRunningMutation => new[] { CreateCatalogItemCommand, CreateCatalogFolderCommand, MoveCatalogItemCommand, AddLocationCommand, CreateContactCommand,
+    internal bool HasRunningMutation => new[] { CreateCatalogItemCommand, CreateCatalogFolderCommand, MoveCatalogItemCommand, DeleteCatalogItemCommand, AddLocationCommand, DeleteContactCommand, CreateContactCommand,
         RestoreLifecycleItemCommand, SaveUserSettingsCommand, SaveNotificationPreferencesCommand, SaveOrganizationSettingsCommand,
         SaveReminderCommand, CancelReminderCommand, RestoreReminderCommand, SnoozeReminderCommand, DismissReminderCommand, SnoozeNotificationCommand }
         .Any(command => command.IsExecuting) || ContactInteractions?.IsMutating == true || CompanyInteractions?.IsMutating == true || Companies?.IsBusy == true || ContactCard?.IsSaving == true || _catalogMutationPending || Locations?.IsMutating == true || Links?.IsMutating == true;

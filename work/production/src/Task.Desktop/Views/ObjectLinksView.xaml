@@ -1,4 +1,4 @@
-<UserControl x:Class="Task.Desktop.Views.ObjectLinksView" x:Name="LinksRoot"
+<UserControl xmlns:quick="clr-namespace:Task.Desktop.Controls" quick:QuickDeleteNotice.Observe="True" x:Class="Task.Desktop.Views.ObjectLinksView" x:Name="LinksRoot"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:views="clr-namespace:Task.Desktop.Views" xmlns:state="clr-namespace:Task.Desktop.Infrastructure"
@@ -124,6 +124,7 @@
         <Setter Property="ToolTip" Value="{Binding Title}"/>
        </Style></DataGridTextColumn.ElementStyle>
       </DataGridTextColumn>
+      <DataGridTemplateColumn Width="44" CanUserSort="False" CanUserResize="False"><DataGridTemplateColumn.CellTemplate><DataTemplate><quick:QuickDeleteButton ToolTip="Удалить привязку" Subject="{Binding Title}" Confirmation="{Binding DataContext.RemoveConfirmation, RelativeSource={RelativeSource AncestorType=UserControl}}" Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
      </DataGrid.Columns>
     </DataGrid>
        <StackPanel IsHitTestVisible="False" Margin="20,52,20,20" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -151,8 +152,6 @@
        </TextBlock>
        <TextBlock Text="{Binding Selected.Title}" FontSize="{DynamicResource Task.Font.Size.Section}" FontWeight="SemiBold" TextWrapping="Wrap"/>
        <TextBlock Text="{Binding Selected.TypeLabel}" Style="{StaticResource Links.Caption}" Margin="0,4,0,12"/>
-       <Button Style="{StaticResource Task.Button.Secondary}" Content="Убрать связь" Command="{Binding RemoveCommand}"
-        HorizontalAlignment="Left" AutomationProperties.Name="Убрать связь" ToolTip="Убрать только связь, сохранив сам объект"/>
        <TextBlock Text="Сам объект останется на месте." Style="{StaticResource Links.Caption}" Margin="0,8,0,0"/>
       </StackPanel>
      </StackPanel>

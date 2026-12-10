@@ -53,4 +53,6 @@ public sealed class PersonalWorkClient(PersonalTaskStore store) : IDesktopWorkAp
     public System.Threading.Tasks.Task<DesktopWorkResult<DesktopObjectLinks>> GetLinksAsync(Guid source, CancellationToken ct = default) => Run(() => store.PersonalLinks(source), ct);
     public System.Threading.Tasks.Task<DesktopWorkResult<DesktopObjectLinks>> AddLinkAsync(Guid source, long version, Guid target, string type, CancellationToken ct = default) => Run(() => { store.AddPersonalLink(source, version, target, type); return store.PersonalLinks(source); }, ct);
     public System.Threading.Tasks.Task<DesktopWorkResult<DesktopObjectLinks>> RemoveLinkAsync(Guid source, long version, Guid linkId, CancellationToken ct = default) => Run(() => { store.RemovePersonalLink(source, version, linkId); return store.PersonalLinks(source); }, ct);
+    public System.Threading.Tasks.Task<DesktopWorkResult<DesktopObjectLinks>> RestoreLinkAsync(DesktopObjectLink link, long version, CancellationToken ct = default) =>
+        Run(() => { store.InsertPersonalLink(link.Id, link.SourceObjectId, version, link.TargetObjectId, link.LinkType); return store.PersonalLinks(link.SourceObjectId); }, ct);
 }

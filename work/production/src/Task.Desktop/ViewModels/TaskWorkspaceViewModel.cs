@@ -5,7 +5,11 @@ using Task.Desktop.Work;
 
 namespace Task.Desktop.ViewModels;
 
-public sealed record TaskWorkspaceItem(Guid Id, Guid? TargetId, string Text, bool Completed = false);
+public sealed record TaskWorkspaceItem(Guid Id, Guid? TargetId, string Text, bool Completed = false)
+{
+    public long? TrashableTaskVersion { get; init; }
+    public bool CanMoveToTrash => TrashableTaskVersion > 0;
+}
 
 public sealed class TaskWorkspaceViewModel : ViewModelBase
 {
@@ -40,7 +44,12 @@ public sealed class TaskWorkspaceViewModel : ViewModelBase
         if (documents is not null)
         {
             Documents = new(source.Id, documents, SearchFilesAsync, ChangeFileLinkAsync,
-                code => _allowsWrites && _capabilities.Contains(code), () => CanEditTask, () => TaskIsActive);
+                code => _allowsWrites && _capabilities.Contains(code), () => CanEditTask, () => TaskIsActive, async () =>
+                {
+                    if (_lifetime.IsCancellationRequested) return;
+                    var latest = await _tasks.GetTaskByIdAsync(source.Id, _lifetime);
+                    if (latest is DesktopTasksApiResult<DesktopTaskDto>.Succeeded updated) _apply(updated.Value);
+                });
             Documents.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(TaskDocumentsViewModel.IsMutating))
@@ -117,7 +126,14 @@ public sealed class TaskWorkspaceViewModel : ViewModelBase
             IReadOnlyList<TaskWorkspaceItem> Items(string key, Func<JsonNode, string> text) => (b[key]?.AsArray() ?? []).Select(n => new TaskWorkspaceItem(Guid.Parse(n!["id"]!.ToString()), Guid.TryParse(n["targetId"]?.ToString(), out var id) ? id : null, text(n), n["isCompleted"]?.GetValue<bool>() ?? false)).ToArray();
             Checklist = Items("checklist", n => n["text"]!.ToString());
             Comments = Items("comments", n => $"{n["authorName"]}: {n["body"]}");
-            Subtasks = Items("subtasks", n => $"{n["name"]} · {Status(n["status"]?.ToString())}");
+            Subtasks = (b["subtasks"]?.AsArray() ?? []).OfType<JsonObject>().Select(node =>
+            {
+                var status = node["status"]?.ToString();
+                return new TaskWorkspaceItem(Guid.Parse(node["id"]!.ToString()), null, $"{node["name"]} · {Status(status)}")
+                {
+                    TrashableTaskVersion = status is "completed" or "cancelled" ? node["version"]?.GetValue<long>() : null
+                };
+            }).ToArray();
             Dependencies = Items("dependencies", n => $"{n["name"]} · {Status(n["status"]?.ToString())}");
             if (Documents is not null && access == _accessGeneration)
                 Documents.SetSnapshot((b["files"]?.AsArray() ?? []).Select(n => new TaskDocument(
@@ -175,6 +191,8 @@ public sealed class TaskWorkspaceViewModel : ViewModelBase
             var result = await _client.WriteWorkspaceAsync(_source.Id, _version, path, method, body, key, operation.Token);
             if (!result.Succeeded) { Message = result.Error; return false; }
             _keys.Remove(signature);
+            if (method == HttpMethod.Delete)
+                await Controls.QuickDeleteButton.AnimateConfirmedRemovalAsync();
             // Clear only the submitted draft if it was not changed while the request was in flight.
             if (path == "comments" && Comment == body["body"]?.ToString()) Comment = "";
             if (path == "checklist" && method == HttpMethod.Post && CheckText == body["text"]?.ToString()) CheckText = "";

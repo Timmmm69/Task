@@ -2,7 +2,7 @@ using Task.Desktop.Work;
 
 namespace Task.Desktop.ViewModels;
 
-public sealed partial class CompaniesViewModel : ViewModelBase, IDisposable
+public sealed partial class CompaniesViewModel : ViewModelBase, IDisposable, Controls.IQuickDeleteFeedback
 {
     private readonly Infrastructure.ClosePendingOperations _closeOperations = new();
 
@@ -17,10 +17,16 @@ public sealed partial class CompaniesViewModel : ViewModelBase, IDisposable
     private IReadOnlyList<DesktopCompany> _items = [];
     private readonly HashSet<string> _cursors = new(StringComparer.Ordinal);
 
-    public CompaniesViewModel(IDesktopCompaniesClient client, Func<bool> canRead, Func<bool> canRequest, Func<bool> canCreate, Func<bool> canUpdate)
+    public CompaniesViewModel(IDesktopCompaniesClient client, Func<bool> canRead, Func<bool> canRequest, Func<bool> canCreate, Func<bool> canUpdate, Func<bool>? canDelete = null, Func<bool>? canRestore = null)
     {
         _client = client; _canRead = canRead; _canRequest = canRequest; _canCreate = canCreate; _canUpdate = canUpdate;
         RefreshCommand = new((_, ct) => LoadListAsync(false, ct), _ => CanRequest && !IsLoadingList && !IsBusy);
+        _canRestore = canRestore ?? (() => false);
+        DeleteCompanyCommand = CorporateTrashCommand.Create<DesktopCompany>(client as IDesktopWorkApiClient, _closeOperations, "companies",
+            row => (row.Id, row.Version), row => CanRequest && !IsBusy && !IsEditing && !IsLoadingList && canDelete?.Invoke() == true &&
+                Items.Contains(row) && row.LifecycleState == "active", () => !_disposed && _canRead() && _canRestore(),
+            row => { Items = Items.Where(p => p.Id != row.Id).ToArray(); if (SelectedCompany?.Id == row.Id) SelectedCompany = null; },
+            () => RefreshCommand.ExecuteAsync(null), "Компания удалена", text => Message = text, (text, undo) => Deleted?.Invoke(text, undo));
         MoreCommand = new((_, ct) => LoadListAsync(true, ct), _ => CanRequest && HasMore && !IsLoadingList && !IsBusy);
         ReloadCommand = new((_, ct) => LoadCardAsync(SelectedCompany?.Id, ct), _ => CanRequest && SelectedCompany is not null && !IsBusy && !IsEditing && !IsLoadingCard);
         NewCommand = new((_, _) =>
@@ -87,13 +93,17 @@ public sealed partial class CompaniesViewModel : ViewModelBase, IDisposable
     public string Status { get => _status; set => SetProperty(ref _status, value); }
     public IReadOnlyList<ContactStatusChoice> StatusChoices { get; } = [new("active", "Активный"), new("inactive", "Неактивный")];
     public AsyncCommand RefreshCommand { get; }
+    private readonly Func<bool> _canRestore;
+    public event Action<string, Func<System.Threading.Tasks.Task>>? Deleted;
+    public string? CompanyDeleteConfirmation => _canRestore() ? null : "У вас нет прав на восстановление компании. Удалить компанию?";
+    public AsyncCommand DeleteCompanyCommand { get; }
     public AsyncCommand MoreCommand { get; }
     public AsyncCommand ReloadCommand { get; }
     public AsyncCommand NewCommand { get; }
     public AsyncCommand EditCommand { get; }
     public AsyncCommand CancelCommand { get; }
     public AsyncCommand SaveCommand { get; }
-    private IEnumerable<AsyncCommand> Commands => new[] { RefreshCommand, MoreCommand, ReloadCommand, NewCommand, EditCommand, CancelCommand, SaveCommand }.Concat(RelationCommands);
+    private IEnumerable<AsyncCommand> Commands => new[] { DeleteCompanyCommand, RefreshCommand, MoreCommand, ReloadCommand, NewCommand, EditCommand, CancelCommand, SaveCommand }.Concat(RelationCommands);
 
     public async System.Threading.Tasks.Task LoadListAsync(bool append = false, CancellationToken ct = default)
     {

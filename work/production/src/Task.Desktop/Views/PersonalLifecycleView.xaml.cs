@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using Task.Desktop.Personal;
+using Task.Desktop.Controls;
 
 namespace Task.Desktop.Views;
 
@@ -16,10 +17,9 @@ public partial class PersonalLifecycleView : UserControl
     private void OnReset(object sender, RoutedEventArgs e) => Model?.ResetLifecycleFilters();
     private async void OnTrash(object sender, RoutedEventArgs e)
     {
-        if (Model is not { Selected: { } selected } model || !model.TrashCommand.CanExecute(null)) return;
-        if ((selected.ObjectType != "catalog_item" || model.Hub.ConfirmCatalogDelete) &&
-            !PersonalConfirmationDialog.Confirm(Window.GetWindow(this), "Переместить в корзину?", $"«{selected.Title}»\nЗапись можно восстановить. Файлы на диске останутся.", "В корзину")) return;
-        if (model.Selected == selected && model.TrashCommand.CanExecute(null)) await model.TrashCommand.ExecuteAsync();
+        if (Model is not { Selected: { } selected } model || !model.CanTrash) return;
+        if (await model.QuickTrashSelectedAsync())
+            QuickDeleteNotice.Show((FrameworkElement?)Window.GetWindow(this) ?? this, "Запись удалена", () => model.UndoTrashAsync(selected.Id, selected.Version + 1));
     }
     private async void OnPurge(object sender, RoutedEventArgs e)
     {

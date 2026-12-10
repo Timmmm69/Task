@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Task.Desktop.Personal;
+using Task.Desktop.Controls;
 using Task.Desktop.Work;
 
 namespace Task.Desktop.Views;
@@ -93,8 +94,10 @@ public partial class PersonalCatalogView : UserControl
     }
     private async void OnTrash(object sender, RoutedEventArgs e)
     {
-        if (Model is not { } model || !model.TrashCommand.CanExecute(null)) return;
-        if (model.Hub.ConfirmCatalogDelete && !PersonalConfirmationDialog.Confirm(Window.GetWindow(this), "Переместить запись в корзину?", "Запись можно восстановить. Файлы на диске останутся.", "В корзину")) return;
-        await model.TrashCommand.ExecuteAsync();
+        if (Model is not { } model || sender is not FrameworkElement { DataContext: PersonalCatalogRow row }) return;
+        model.CatalogSelection = row;
+        if (model.Selected is not { } item || item.Id != row.Id || !model.CanTrash) return;
+        if (await model.QuickTrashSelectedAsync())
+            QuickDeleteNotice.Show((FrameworkElement?)Window.GetWindow(this) ?? this, row.Source.DeletedLabel, () => model.UndoTrashAsync(item.Id, item.Version + 1));
     }
 }

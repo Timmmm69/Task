@@ -7,6 +7,25 @@ namespace Task.Tests;
 public sealed partial class PostgresProductApiTests
 {
     [RequiresPostgresFact]
+    public void Inbox_UndoDiscardPreservesNoteAndRequiresOwnerAndCurrentVersion()
+    {
+        using var db = Database.Create();
+        var note = db.Call("inbox-items", "create", """{"itemType":"note","title":"Заметка"}""");
+        var id = Id(note);
+        var discarded = db.Call("inbox-items", "patch", """{"status":"discarded"}""", id, 1);
+        Assert.Equal(2, discarded.Version);
+        Assert.Empty(db.Call("inbox-items", "list").Body!["items"]!.AsArray());
+        const string undo = """{"status":"unprocessed"}""";
+        Assert.Equal(404, Assert.Throws<ProductApiException>(() => db.Call("inbox-items", "patch", undo, id, 2, user: db.OtherUser)).Status);
+        Assert.Equal(412, Assert.Throws<ProductApiException>(() => db.Call("inbox-items", "patch", undo, id, 1)).Status);
+        Assert.Equal(409, Assert.Throws<ProductApiException>(() => db.Call("inbox-items", "patch", """{"status":"unprocessed","title":"Изменено"}""", id, 2)).Status);
+        Assert.Equal(3, db.Call("inbox-items", "patch", undo, id, 2).Version);
+        var restored = Assert.Single(db.Call("inbox-items", "list").Body!["items"]!.AsArray())!;
+        Assert.Equal(id, Guid.Parse(restored["id"]!.GetValue<string>()));
+        Assert.Equal("Заметка", restored["title"]!.GetValue<string>());
+    }
+
+    [RequiresPostgresFact]
     public async System.Threading.Tasks.Task Inbox_ConcurrentReplayCreatesExactlyOneTask()
     {
         using var db = Database.Create(); Assert.NotNull(db);

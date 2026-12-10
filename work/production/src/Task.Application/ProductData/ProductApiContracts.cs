@@ -152,6 +152,7 @@ public static class ProductApiRoutes
         Extra("GET", "objects/{id}/links", "objects", "links", "ObjectLink.Read");
         Extra("POST", "objects/{id}/links", "objects", "link-add", "ObjectLink.Create", true, true);
         Extra("DELETE", "objects/{id}/links/{childId}", "objects", "link-remove", "ObjectLink.Delete", true);
+        Extra("POST", "objects/{id}/links/{childId}/restore", "objects", "link-restore", "ObjectLink.Create", true, true);
         Extra("POST", "file-locations/{id}/check-result", "file-locations", "check", "FileReference.Open", false, true);
         return routes;
 

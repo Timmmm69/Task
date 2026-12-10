@@ -410,6 +410,7 @@ public sealed partial class PostgresProductApiTests
             using var grants = assembly.GetManifestResourceStream(assembly.GetManifestResourceNames().Single(n => n.EndsWith("grant-runtime.sql")))!;
             using var reader = new StreamReader(grants);
             var grantLines = reader.ReadToEnd().Split('\n').Where(line => !line.TrimStart().StartsWith('\\'));
+            if (schemaVersion < 24) grantLines = grantLines.Where(line => !line.Contains("core.removed_object_links", StringComparison.Ordinal));
             if (schemaVersion < 21) grantLines = grantLines.Where(line => !line.Contains("work.material_inventory", StringComparison.Ordinal));
             if (schemaVersion < 19) grantLines = grantLines.Where(line => !line.Contains("calendar.reconcile_due_deadlines", StringComparison.Ordinal)
                 && !line.Contains("calendar.reminder_recovery_queue", StringComparison.Ordinal));

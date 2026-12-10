@@ -30,6 +30,7 @@ internal static class TaskPersistenceMigrationCatalog
         Load(21, "material_inventory", "021_material_inventory.sql"),
         Load(22, "preserve_at_deadline_delivery", "022_preserve_at_deadline_delivery.sql"),
         Load(23, "inbox_scheduled_date", "023_inbox_scheduled_date.sql"),
+        Load(24, "removed_object_links", "024_removed_object_links.sql"),
     ];
 
     public static int LatestVersion => All[^1].Version;

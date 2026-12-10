@@ -31,6 +31,20 @@ public sealed partial class ViewStateStore
         });
     }
 
+    internal void DeleteTaskListView(string mode, Action notify, Action<string, Func<System.Threading.Tasks.Task>>? deleted)
+    {
+        if (TaskListView(mode) is not { } saved) return;
+        SetTaskListView(mode, null);
+        notify();
+        deleted?.Invoke("Сохранённый вид удалён", () =>
+        {
+            if (TaskListView(mode) is not null) throw new InvalidOperationException("Уже сохранён новый вид.");
+            SetTaskListView(mode, saved);
+            notify();
+            return System.Threading.Tasks.Task.CompletedTask;
+        });
+    }
+
     private void ReadTaskListViews(JsonElement root)
     {
         if (!root.TryGetProperty("taskListViews", out var values) || values.ValueKind != JsonValueKind.Object) return;

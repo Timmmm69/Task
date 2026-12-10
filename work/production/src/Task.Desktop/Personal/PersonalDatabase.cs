@@ -7,7 +7,7 @@ namespace Task.Desktop.Personal;
 internal sealed class PersonalDatabase : IDisposable
 {
     internal const int ApplicationId = 0x54534B50;
-    internal const int CurrentSchemaVersion = 7;
+    internal const int CurrentSchemaVersion = 8;
     internal SqliteConnection Connection { get; }
 
     public PersonalDatabase(PersonalDataPaths paths, Action<string>? fault = null, bool restoring = false, int targetVersion = CurrentSchemaVersion)
@@ -139,6 +139,12 @@ internal sealed class PersonalDatabase : IDisposable
         if (version == 6 && targetVersion >= 7)
         {
             command.CommandText = "ALTER TABLE tasks ADD COLUMN calendar_note_date TEXT; PRAGMA user_version=7;";
+            command.ExecuteNonQuery();
+            version = 7;
+        }
+        if (version == 7 && targetVersion >= 8)
+        {
+            command.CommandText = "ALTER TABLE personal_events ADD COLUMN lifecycle TEXT NOT NULL DEFAULT 'active' CHECK(lifecycle IN ('active','trashed')); PRAGMA user_version=8;";
             command.ExecuteNonQuery();
         }
         command.CommandText = "SELECT value FROM personal_metadata WHERE key='PersonalActorId';";

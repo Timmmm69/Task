@@ -23,7 +23,13 @@ public sealed partial class PersonalTasksViewModel
         Documents = source is null ? null : new(source.Id, _documentAccess, SearchDocumentsAsync,
             (id, attach, token) => ChangeDocumentLinkAsync(source.Id, id, attach, token), _ => !_disposed && IsTasks,
             () => CanEditTask && Editor is null && string.IsNullOrEmpty(CheckText),
-            () => Selected?.Source.Status is DesktopTaskStatus.New or DesktopTaskStatus.InProgress or DesktopTaskStatus.Review);
+            () => Selected?.Source.Status is DesktopTaskStatus.New or DesktopTaskStatus.InProgress or DesktopTaskStatus.Review, async () =>
+            {
+                if (_disposed || Documents is not { } current || current.Source != source.Id) return;
+                var latest = await _client.GetTaskByIdAsync(source.Id, _lifetime.Token);
+                if (!_disposed && latest is DesktopTasksApiResult<DesktopTaskDto>.Succeeded updated) UpdateTask(updated.Value);
+                await LoadDocumentsAsync(current);
+            });
         if (Documents is { } documents)
         {
             documents.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(TaskDocumentsViewModel.IsMutating)) Notify(); };
@@ -65,6 +71,8 @@ public sealed partial class PersonalTasksViewModel
             var result = attach
                 ? await _client.Work.AddLinkAsync(source, task.Version, id, "task_file", token)
                 : await _client.Work.RemoveLinkAsync(source, task.Version, id, token);
+            if (!attach && result is DesktopWorkResult<DesktopObjectLinks>.Succeeded confirmed && confirmed.Value.Items.All(row => row.Id != id))
+                await Controls.QuickDeleteButton.AnimateConfirmedRemovalAsync();
             var latest = await _client.GetTaskByIdAsync(source, token);
             if (!_disposed && latest is DesktopTasksApiResult<DesktopTaskDto>.Succeeded updated) UpdateTask(updated.Value);
             await LoadDocumentsAsync(documents);

@@ -14,6 +14,7 @@ public sealed class InteractionsViewModelTests
         public Func<Guid, CancellationToken, System.Threading.Tasks.Task<DesktopWorkResult<DesktopInteraction>>>? Read;
         public Func<DesktopWorkResult<InteractionCounterparty>>? Scope;
         public Func<DesktopInteraction, DesktopWorkResult<DesktopInteraction>>? Save;
+        public Func<Guid, long, bool, DesktopWorkResult<bool>>? Trash;
         public System.Threading.Tasks.Task<DesktopWorkResult<IReadOnlyList<DesktopInteraction>>> GetInteractionsAsync(string? cursor, CancellationToken ct = default)
         { PageCalls++; return System.Threading.Tasks.Task.FromResult<DesktopWorkResult<IReadOnlyList<DesktopInteraction>>>(new DesktopWorkResult<IReadOnlyList<DesktopInteraction>>.Succeeded(Values) { NextCursor = cursor is null ? "second" : null }); }
         public System.Threading.Tasks.Task<DesktopWorkResult<DesktopInteraction>> GetInteractionAsync(Guid id, CancellationToken ct = default) =>
@@ -22,6 +23,8 @@ public sealed class InteractionsViewModelTests
         { Writes++; Submitted.Add((value, key)); return System.Threading.Tasks.Task.FromResult(Save?.Invoke(value) ?? new DesktopWorkResult<DesktopInteraction>.Succeeded(value with { Id = value.Id == Guid.Empty ? Guid.NewGuid() : value.Id, Version = value.Version + 1 })); }
         public System.Threading.Tasks.Task<DesktopWorkResult<InteractionCounterparty>> GetInteractionCounterpartyAsync(Guid id, string type, CancellationToken ct = default) =>
             System.Threading.Tasks.Task.FromResult(Scope?.Invoke() ?? (id == Target.Id && type == Target.Type ? new DesktopWorkResult<InteractionCounterparty>.Succeeded(Target) : (DesktopWorkResult<InteractionCounterparty>)new DesktopWorkResult<InteractionCounterparty>.NotFound()));
+        public System.Threading.Tasks.Task<DesktopWorkResult<bool>> ChangeInteractionTrashStateAsync(Guid id, long version, bool restore, CancellationToken ct = default) =>
+            System.Threading.Tasks.Task.FromResult(Trash?.Invoke(id, version, restore) ?? new DesktopWorkResult<bool>.Succeeded(true, version + 1));
         public DesktopInteraction Record(Guid? target = null) => new(Guid.NewGuid(), 3, target ?? Target.Id, "call", new DateTimeOffset(2026, 10, 18, 10, 12, 34, TimeSpan.Zero).AddTicks(1234), "Тема", "Детали", "Шаг", DateTimeOffset.UtcNow, []);
         public InteractionsViewModel Model() { var vm = new InteractionsViewModel(this, () => true, () => true, () => true, () => true); vm.SetCounterparty(Target); return vm; }
     }
@@ -72,6 +75,16 @@ public sealed class InteractionsViewModelTests
         api.Scope = () => code switch { "401" => new DesktopWorkResult<InteractionCounterparty>.AuthenticationFailure(), "403" => new DesktopWorkResult<InteractionCounterparty>.Forbidden(), _ => new DesktopWorkResult<InteractionCounterparty>.NotFound() };
         await vm.RefreshCommand.ExecuteAsync(); Assert.Null(vm.Details); Assert.Empty(vm.Items); Assert.Null(vm.Counterparty); Assert.Empty(vm.Participants);
         Assert.False(vm.NewCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task TrashUsesConfirmedVersionRemovesOnlyConfirmedRecordAndRestoresIt()
+    {
+        var api = new Client(); var value = api.Record(); api.Values = [value];
+        using var vm = api.Model(); await vm.OpenAsync(value.Id);
+        var receipt = await vm.TrashDetailsAsync();
+        Assert.Equal(4, receipt); Assert.Null(vm.Details); Assert.Empty(vm.Items);
+        Assert.True(await vm.RestoreTrashedInteractionAsync(value.Id, receipt!.Value));
     }
 
     [Fact]

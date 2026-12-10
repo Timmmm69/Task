@@ -94,6 +94,7 @@ public sealed class TaskItemViewModel
         AutomationName = $"{task.Title}. Проект: {ProjectText}. Исполнитель: {AssigneeText}. Статус: {StatusText}. Приоритет: {PriorityText}. Срок: {DeadlineText}.";
     }
 
+    public bool CanMoveToTrash => Source.Status is DesktopTaskStatus.Completed or DesktopTaskStatus.Cancelled;
     public DesktopTaskDto Source { get; }
 
     public Guid Id => Source.Id;
@@ -284,8 +285,10 @@ public sealed class TaskDetailsViewModel
 /// Read-only task screen state. Network and session access stay behind
 /// <see cref="IDesktopTasksApiClient"/>; the view model only coordinates presentation.
 /// </summary>
-public sealed partial class TasksViewModel : ViewModelBase, IDisposable
+public sealed partial class TasksViewModel : ViewModelBase, IDisposable, Controls.IQuickDeleteFeedback
 {
+    public event Action<string, Func<System.Threading.Tasks.Task>>? Deleted;
+
     private readonly IDesktopTasksApiClient _client;
     private readonly SemaphoreSlim _requestGate = new(1, 1);
     private readonly SemaphoreSlim _mutationGate = new(1, 1);
@@ -446,11 +449,10 @@ public sealed partial class TasksViewModel : ViewModelBase, IDisposable
             _ => HasActiveFilters);
         SaveMyViewCommand = new AsyncCommand((_, _) => { SaveMyView(); return global::System.Threading.Tasks.Task.CompletedTask; }, _ => IsActive && _viewState?.Ready.IsCompletedSuccessfully == true);
         ApplyMyViewCommand = new AsyncCommand((_, _) => { ApplyMyView(); return global::System.Threading.Tasks.Task.CompletedTask; }, _ => HasMyView);
-        DeleteMyViewCommand = new AsyncCommand((_, _) =>
+        DeleteMyViewCommand = new((_, _) =>
         {
-            _viewState?.SetTaskListView("corporate", null);
-            NotifyMyViewChanged();
-            return global::System.Threading.Tasks.Task.CompletedTask;
+            _viewState?.DeleteTaskListView("corporate", NotifyMyViewChanged, Deleted);
+            return System.Threading.Tasks.Task.CompletedTask;
         }, _ => HasMyView);
     }
 
@@ -668,6 +670,60 @@ public sealed partial class TasksViewModel : ViewModelBase, IDisposable
     public bool CanEdit => IsActive && CanUpdate && SelectedItem is { Source.Status: not DesktopTaskStatus.Completed and not DesktopTaskStatus.Cancelled }
         && (SelectedDetails?.Id != SelectedItem.Id || SelectedDetails.Source.Status is not (DesktopTaskStatus.Completed or DesktopTaskStatus.Cancelled))
         && !IsMutationBusy && Workspace?.IsChangingDocuments != true;
+    public bool CanTrashRows => CanUpdate && CanOpenTaskAction && Workspace?.IsBusy != true;
+    public bool CanTrash => CanTrashRows && SelectedItem?.CanMoveToTrash == true;
+
+    public System.Threading.Tasks.Task<long?> TrashTaskAsync(TaskItemViewModel item, CancellationToken cancellationToken = default) =>
+        CanTrashRows && item.CanMoveToTrash && Items.Contains(item)
+            ? TrashTaskCoreAsync(item.Id, item.Source.Version, cancellationToken)
+            : System.Threading.Tasks.Task.FromResult<long?>(null);
+
+    public async System.Threading.Tasks.Task<long?> TrashSubtaskAsync(TaskWorkspaceItem row, CancellationToken cancellationToken = default)
+    {
+        var workspace = Workspace;
+        if (!CanTrashRows || row.TrashableTaskVersion is not long version || workspace is null ||
+            !workspace.Subtasks.Any(current => ReferenceEquals(current, row))) return null;
+        var receipt = await TrashTaskCoreAsync(row.Id, version, cancellationToken);
+        if (receipt.HasValue && ReferenceEquals(workspace, Workspace)) await workspace.LoadAsync();
+        return receipt;
+    }
+
+    private async System.Threading.Tasks.Task<long?> TrashTaskCoreAsync(Guid id, long version, CancellationToken cancellationToken)
+    {
+        IsMutationBusy = true;
+        try
+        {
+            var result = await _client.TrashTaskAsync(id, version, cancellationToken);
+            if (result is DesktopTaskWriteResult<DesktopTaskDto>.Succeeded saved && saved.Value.Id == id)
+            {
+                await Controls.QuickDeleteButton.AnimateConfirmedRemovalAsync();
+                if (SelectedItem?.Id == id) SelectedItem = null;
+                Items = Items.Where(row => row.Id != id).ToArray();
+                return saved.Version;
+            }
+            ScreenMessage = result switch
+            {
+                DesktopTaskWriteResult<DesktopTaskDto>.VersionConflict => "Задача изменилась. Обновите список.",
+                DesktopTaskWriteResult<DesktopTaskDto>.Forbidden => "Нет права удалить задачу.",
+                DesktopTaskWriteResult<DesktopTaskDto>.NotFound => "Задача уже удалена или недоступна.",
+                _ => "Не удалось подтвердить удаление. Проверьте подключение и обновите список."
+            };
+            return null;
+        }
+        finally { IsMutationBusy = false; }
+    }
+
+    public async System.Threading.Tasks.Task<bool> RestoreTrashedTaskAsync(Guid id, long version, CancellationToken cancellationToken = default)
+    {
+        var result = await _client.RestoreTrashedTaskAsync(id, version, cancellationToken).ConfigureAwait(true);
+        if (result is not DesktopTaskWriteResult<DesktopTaskDto>.Succeeded)
+        {
+            ScreenMessage = "Не удалось восстановить задачу. Она остаётся в корзине.";
+            return false;
+        }
+        await RefreshCommand.ExecuteAsync(null, cancellationToken);
+        return true;
+    }
     public bool CanStart => SelectedItem?.Source.Status == DesktopTaskStatus.New
         && CanTransitionTo(DesktopTaskStatus.InProgress);
     public bool CanReturnForRework => SelectedItem?.Source.Status == DesktopTaskStatus.Review
@@ -1974,6 +2030,8 @@ public sealed partial class TasksViewModel : ViewModelBase, IDisposable
         OpenSavedTaskCommand?.RaiseCanExecuteChanged();
         CreateAnotherTaskCommand?.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(CanEdit));
+        OnPropertyChanged(nameof(CanTrash));
+        OnPropertyChanged(nameof(CanTrashRows));
         OnPropertyChanged(nameof(CanStart));
         OnPropertyChanged(nameof(CanReturnForRework));
         OnPropertyChanged(nameof(TransitionConfirmationLabel));

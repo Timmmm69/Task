@@ -8,6 +8,11 @@ internal sealed class TaskDocumentAccess(IDesktopWorkApiClient catalog, IDesktop
     private readonly WindowsFileAccessAdapter _windows = windows ?? new();
     private readonly CatalogPathAddition _paths = new(catalog);
 
+    internal async System.Threading.Tasks.Task RestoreAsync(DesktopObjectLink link)
+    {
+        await ObjectLinkUndo.RestoreAsync(links, link);
+    }
+
     internal async System.Threading.Tasks.Task<CatalogPathResult> AddPathAsync(string path, Func<bool> canWrite, CancellationToken token)
     {
         var snapshot = await catalog.GetCatalogAsync(token);

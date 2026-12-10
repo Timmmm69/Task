@@ -72,6 +72,25 @@ public sealed class DesktopCalendarApiClient : IDesktopCalendarApiClient
         return MapEvent(result);
     }
 
+    public async global::System.Threading.Tasks.Task<DesktopCalendarResult<DesktopCalendarTrashReceipt>> TrashEventAsync(
+        Guid eventId, long expectedVersion, CancellationToken cancellationToken)
+    {
+        if (eventId == Guid.Empty || expectedVersion < 1) throw new ArgumentException("Event identity and version are required.");
+        var result = await _executor.SendAsync(HttpMethod.Delete, BuildUri($"api/v1/calendar-events/{eventId:D}"), Array.Empty<byte>(),
+            NewCorrelationId(), $"\"v{expectedVersion.ToString(CultureInfo.InvariantCulture)}\"", null, cancellationToken).ConfigureAwait(false);
+        return MapTrashReceipt(result);
+    }
+
+    public async global::System.Threading.Tasks.Task<DesktopCalendarResult<DesktopCalendarEvent>> RestoreTrashedEventAsync(
+        Guid eventId, long expectedVersion, CancellationToken cancellationToken)
+    {
+        if (eventId == Guid.Empty || expectedVersion < 1) throw new ArgumentException("Event identity and version are required.");
+        var body = JsonSerializer.SerializeToUtf8Bytes(new { expectedVersion }, JsonOptions);
+        var result = await _executor.SendAsync(HttpMethod.Post, BuildUri($"api/v1/calendar-events/{eventId:D}/restore"), body,
+            NewCorrelationId(), $"\"v{expectedVersion.ToString(CultureInfo.InvariantCulture)}\"", Guid.NewGuid().ToString("N"), cancellationToken).ConfigureAwait(false);
+        return MapEvent(result);
+    }
+
     private DesktopCalendarResult<DesktopCalendarEvent> MapEvent(AuthenticatedGetResult result, HttpStatusCode success = HttpStatusCode.OK) =>
         result switch
         {
@@ -82,6 +101,15 @@ public sealed class DesktopCalendarApiClient : IDesktopCalendarApiClient
                 new DesktopCalendarResult<DesktopCalendarEvent>.MalformedResponse(response.CorrelationId),
             _ => MapFailure<DesktopCalendarEvent>(result),
         };
+
+    private static DesktopCalendarResult<DesktopCalendarTrashReceipt> MapTrashReceipt(AuthenticatedGetResult result) => result switch
+    {
+        AuthenticatedGetResult.Response response when response.StatusCode == HttpStatusCode.Accepted && TryReadTrashReceipt(response.Body, out var receipt) =>
+            new DesktopCalendarResult<DesktopCalendarTrashReceipt>.Succeeded(receipt, response.CorrelationId),
+        AuthenticatedGetResult.Response response when response.StatusCode == HttpStatusCode.Accepted =>
+            new DesktopCalendarResult<DesktopCalendarTrashReceipt>.MalformedResponse(response.CorrelationId),
+        _ => MapFailure<DesktopCalendarTrashReceipt>(result),
+    };
 
     private static DesktopCalendarResult<T> Map<T>(AuthenticatedGetResult result, Func<AuthenticatedGetResult.Response, T?> reader)
         where T : class => result switch
@@ -197,6 +225,19 @@ public sealed class DesktopCalendarApiClient : IDesktopCalendarApiClient
         catch (JsonException) { return false; }
     }
 
+    private static bool TryReadTrashReceipt(string body, out DesktopCalendarTrashReceipt receipt)
+    {
+        receipt = null!;
+        try
+        {
+            var payload = JsonSerializer.Deserialize<DeletionReceiptPayload>(body, JsonOptions);
+            if (payload is null || payload.ObjectId == Guid.Empty || payload.ObjectType != "calendar_event" || payload.Version < 1) return false;
+            receipt = new(payload.ObjectId, payload.Version);
+            return true;
+        }
+        catch (JsonException) { return false; }
+    }
+
     private static bool TryMapAttendee(AttendeePayload p, bool isUser, out DesktopCalendarAttendee attendee)
     {
         attendee = null!;
@@ -299,6 +340,7 @@ public sealed class DesktopCalendarApiClient : IDesktopCalendarApiClient
     private sealed class SchedulePagePayload { public List<ScheduleItemPayload?>? Items { get; init; } public string? NextCursor { get; init; } public DateTimeOffset? RangeStart { get; init; } public DateTimeOffset? RangeEnd { get; init; } }
     private sealed class ScheduleItemPayload { public Guid? RecurrenceSeriesId { get; init; } public string? Description { get; init; } public Guid ObjectId { get; init; } public string? ItemType { get; init; } public string? Title { get; init; } public DateOnly LocalDate { get; init; } public DateTimeOffset? StartAtUtc { get; init; } public DateTimeOffset? EndAtUtc { get; init; } public bool IsAllDay { get; init; } public Guid? ProjectId { get; init; } public string? Status { get; init; } public string? Priority { get; init; } }
     private sealed class EventPayload { public Guid Id { get; init; } public Guid OrganizationId { get; init; } public long Version { get; init; } public DateTimeOffset? CreatedAt { get; init; } public DateTimeOffset? UpdatedAt { get; init; } public Guid? ProjectId { get; init; } public string? Title { get; init; } public string? Description { get; init; } public DateOnly EventDate { get; init; } public bool IsAllDay { get; init; } public DateTimeOffset? StartAtUtc { get; init; } public DateTimeOffset? EndAtUtc { get; init; } public string? TimeZone { get; init; } public string? Status { get; init; } public List<AttendeePayload>? UserAttendees { get; init; } public List<AttendeePayload>? ContactAttendees { get; init; } }
+    private sealed class DeletionReceiptPayload { public Guid ObjectId { get; init; } public string? ObjectType { get; init; } public long Version { get; init; } }
     private sealed class AttendeePayload { public Guid? UserAccountId { get; init; } public Guid? ContactId { get; init; } public string? Role { get; init; } public string? ResponseStatus { get; init; } public DateTimeOffset? RespondedAt { get; init; } }
     private sealed class ConflictPayload { public Guid LeftObjectId { get; init; } public Guid RightObjectId { get; init; } public DateTimeOffset? OverlapStart { get; init; } public DateTimeOffset? OverlapEnd { get; init; } public string? Severity { get; init; } }
     private sealed class ProblemPayload { [JsonPropertyName("title")] public string? Title { get; init; } }

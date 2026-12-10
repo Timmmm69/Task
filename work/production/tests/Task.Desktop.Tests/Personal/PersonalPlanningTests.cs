@@ -23,6 +23,7 @@ public sealed class PersonalPlanningTests : IDisposable
     private PersonalDataPaths Paths => new(_root);
     private readonly Clock _clock = new(new(2026, 10, 5, 8, 0, 0, TimeSpan.Zero));
     internal const string RemoveDeadlineSchema = """
+        ALTER TABLE personal_events DROP COLUMN lifecycle;
         ALTER TABLE tasks DROP COLUMN calendar_note_date;
         ALTER TABLE tasks DROP COLUMN planning_month;
         DROP INDEX personal_task_deadline_reminder;
@@ -205,6 +206,23 @@ public sealed class PersonalPlanningTests : IDisposable
         using var reopened = Open(); Assert.Equal(JsonSerializer.Serialize(saved), JsonSerializer.Serialize(reopened.GetEvent(saved.Id)));
         Assert.Equal(saved.StartAtUtc!.Value.AddMinutes(30), reopened.Get(taskId)!.StartAtUtc);
         Assert.Equal(2, reopened.GetEvent(saved.Id)!.Version); Assert.Empty(reopened.GetEvent(saved.Id)!.Attendees);
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task CalendarEventTrashHidesThenRestoresTheSameEvent()
+    {
+        using var store = Open();
+        var client = new PersonalCalendarClient(store);
+        var saved = store.SaveEvent(null, null, new(null, "Встреча", "Описание", new DateOnly(2026, 10, 5), true, null, null, "UTC"));
+
+        var receipt = Assert.IsType<DesktopCalendarResult<DesktopCalendarTrashReceipt>.Succeeded>(await client.TrashEventAsync(saved.Id, saved.Version, default)).Value;
+        Assert.Null(store.GetEvent(saved.Id));
+        Assert.DoesNotContain(store.Schedule(_clock.Now.AddDays(-30), _clock.Now.AddDays(30), "UTC"), item => item.ObjectId == saved.Id);
+
+        var restored = Assert.IsType<DesktopCalendarResult<DesktopCalendarEvent>.Succeeded>(await client.RestoreTrashedEventAsync(receipt.Id, receipt.Version, default)).Value;
+        Assert.Equal(saved.Id, restored.Id);
+        Assert.Equal(receipt.Version + 1, restored.Version);
+        Assert.Equal("Встреча", store.GetEvent(saved.Id)!.Title);
     }
     [Theory]
     [InlineData("daily")]

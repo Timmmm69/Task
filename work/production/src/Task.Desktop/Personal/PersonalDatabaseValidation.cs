@@ -62,7 +62,7 @@ internal static class PersonalDatabaseValidation
         if (version >= 3)
         {
             columns["personal_projects"] = "id,version,name,description,status,start_date,planned_end_date,actual_end_at,time_zone,color,lifecycle";
-            columns["personal_events"] = "id,version,payload,project_id";
+            columns["personal_events"] = version >= 8 ? "id,version,payload,project_id,lifecycle" : "id,version,payload,project_id";
             columns["personal_series"] = "id,version,definition,horizon,project_id";
             columns["personal_occurrences"] = "series_id,local_date,task_id,generated_version,skipped,is_exception,template,dst_adjustment";
             columns["personal_reminders"] = "id,version,target_id,target_kind,trigger_type,offset_minutes,absolute_at,due_at,state,dedupe_key,delivered_at,last_delivery";

@@ -398,7 +398,7 @@
             </StackPanel>
 
             <!-- CMP-009 PageLayout and Task read vertical slice -->
-            <Grid DataContext="{Binding Tasks}"
+            <Grid logo:QuickDeleteNotice.Observe="True" DataContext="{Binding Tasks}"
                   AutomationProperties.Name="Экран задач"
                   AutomationProperties.AutomationId="TasksScreen">
                 <Grid.Resources>
@@ -771,7 +771,8 @@
                                             <TextBlock Text="{Binding PriorityText}" Margin="5,0,0,0"
                                                        Style="{StaticResource Task.Table.CellText}" />
                                         </StackPanel>
-                                        <TextBlock Grid.Column="3" Text="{Binding DeadlineText}" ToolTip="{Binding DeadlineText}">
+                                        <Grid Grid.Column="3">
+                                        <TextBlock Text="{Binding DeadlineText}" ToolTip="{Binding DeadlineText}" Margin="0,0,34,0">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Task.Table.CellText}">
                                                     <Style.Triggers>
@@ -783,6 +784,11 @@
                                                 </Style>
                                             </TextBlock.Style>
                                         </TextBlock>
+                                        <logo:QuickDeleteButton ToolTip="Удалить задачу" Click="OnDeleteSelectedTask" Subject="{Binding Title}"
+                                                Visibility="{Binding CanMoveToTrash, Converter={StaticResource Task.BooleanToVisibilityConverter}}"
+                                                IsEnabled="{Binding DataContext.CanTrashRows, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                HorizontalAlignment="Right" VerticalAlignment="Center" AutomationProperties.AutomationId="DeleteTaskRowButton" />
+                                        </Grid>
                                     </Grid>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
@@ -946,6 +952,7 @@
                                                 </Button.Style>
                                             </Button>
                                             <Button Content="Подзадача" Command="{Binding DataContext.Tasks.AddSubtaskCommand, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,6,6" ToolTip="{Binding DataContext.Tasks.SubtaskActionHint, RelativeSource={RelativeSource AncestorType=Window}}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Добавить подзадачу" AutomationProperties.AutomationId="AddSubtaskButton"><Button.Style><Style TargetType="Button" BasedOn="{StaticResource TasksActionButton}"><Style.Triggers><DataTrigger Binding="{Binding ActualWidth,ElementName=RootWindow,Converter={StaticResource Task.WindowWidthAtLeastConverter},ConverterParameter=1160}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></Button.Style></Button>
+                                            <logo:QuickDeleteButton ToolTip="Удалить задачу" Click="OnDeleteSelectedTask" IsEnabled="{Binding DataContext.Tasks.CanTrash, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,6,6" AutomationProperties.AutomationId="DeleteTaskButton" />
                                             <Button Content="Создать похожую задачу" ToolTip="Создать похожую задачу"
                                                     Command="{Binding DataContext.Tasks.CreateSimilarTaskCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     Margin="0,0,6,6"

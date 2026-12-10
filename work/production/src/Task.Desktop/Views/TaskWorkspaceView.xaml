@@ -1,5 +1,5 @@
 <UserControl x:Class="Task.Desktop.Views.TaskWorkspaceView" x:Name="Workspace"
- xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:state="clr-namespace:Task.Desktop.Infrastructure" xmlns:views="clr-namespace:Task.Desktop.Views">
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:state="clr-namespace:Task.Desktop.Infrastructure" xmlns:views="clr-namespace:Task.Desktop.Views" xmlns:controls="clr-namespace:Task.Desktop.Controls">
  <UserControl.Resources>
   <Style TargetType="ComboBox" BasedOn="{StaticResource Task.Card.Combo}"/>
   <Style TargetType="TextBox" BasedOn="{StaticResource Task.Input.Text}"/>
@@ -19,7 +19,18 @@
   </Border>
   <Expander Header="Подзадачи" state:ViewState.Section="task/v1/subtasks"><StackPanel>
    <TextBlock Text="Добавьте подзадачу действием в карточке выше."/>
-   <ItemsControl ItemsSource="{Binding Subtasks}"><ItemsControl.ItemTemplate><DataTemplate><TextBlock TextWrapping="Wrap" Text="{Binding Text}"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+   <ItemsControl ItemsSource="{Binding Subtasks}">
+       <ItemsControl.ItemTemplate><DataTemplate>
+           <Grid controls:QuickDeleteButton.IsRow="True">
+               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="40"/></Grid.ColumnDefinitions>
+               <TextBlock TextWrapping="Wrap" Text="{Binding Text}" VerticalAlignment="Center"/>
+               <controls:QuickDeleteButton Grid.Column="1" ToolTip="Удалить подзадачу" Subject="{Binding Text}"
+                   Visibility="{Binding CanMoveToTrash, Converter={StaticResource Task.BooleanToVisibilityConverter}}"
+                   IsEnabled="{Binding DataContext.Tasks.CanTrashRows, RelativeSource={RelativeSource AncestorType=Window}}"
+                   Click="OnTrashSubtask"/>
+           </Grid>
+       </DataTemplate></ItemsControl.ItemTemplate>
+   </ItemsControl>
   </StackPanel></Expander>
   <Border Style="{StaticResource Task.Card.Group}" Margin="0,16,0,0"><StackPanel>
   <TextBox Text="{Binding Search,UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Task.Input.Search}" Tag="Найти предшествующую задачу…" AutomationProperties.Name="Поиск предшествующей задачи"/>
@@ -27,7 +38,7 @@
   </StackPanel></Border>
   <Expander Header="Предшествующие задачи" state:ViewState.Section="task/v1/predecessors"><StackPanel>
    <TextBlock Text="Зависимость «окончание — начало». Перед завершением проверьте состояния предшествующих задач."/>
-   <ItemsControl ItemsSource="{Binding Dependencies}"><ItemsControl.ItemTemplate><DataTemplate><StackPanel><TextBlock TextWrapping="Wrap" Text="{Binding Text}"/><Button Content="Убрать зависимость" Command="{Binding DataContext.RemoveDependencyCommand,ElementName=Workspace}" CommandParameter="{Binding}"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+   <ItemsControl ItemsSource="{Binding Dependencies}"><ItemsControl.ItemTemplate><DataTemplate><Grid controls:QuickDeleteButton.IsRow="True"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock TextWrapping="Wrap" Text="{Binding Text}"/><controls:QuickDeleteButton Grid.Column="1" ToolTip="Удалить зависимость" Confirmation="Зависимость между задачами будет удалена без возможности восстановления." Command="{Binding DataContext.RemoveDependencyCommand,ElementName=Workspace}" CommandParameter="{Binding}"/></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
    <ComboBox ItemsSource="{Binding TaskOptions}" SelectedItem="{Binding Dependency}" DisplayMemberPath="Name" AutomationProperties.Name="Предшествующая задача"/>
    <Button Content="Добавить зависимость" Command="{Binding AddDependencyCommand}"/>
   </StackPanel></Expander>

@@ -35,7 +35,10 @@ internal sealed partial class PostgresProductApiStore
         if (Text(current, "lifecycleState") != "active") throw Error(409, "INVALID_STATE_TRANSITION", "Restore the inbox item before editing.");
         if (r.Route.Operation == "get") return new(RedactInbox(current), Version: Version(current));
         if (r.ExpectedVersion != Version(current)) throw Error(412, "VERSION_CONFLICT", "Inbox item has changed.");
-        if (Text(current, "status") != "unprocessed") throw Error(409, "INVALID_STATE_TRANSITION", "Inbox item has already been processed.");
+        // Undo is the only edit permitted on a discarded note. Converted notes remain immutable.
+        bool restoring = r.Route.Operation == "patch" && Text(current, "status") == "discarded" &&
+            r.Body.Count == 1 && Text(r.Body, "status") == "unprocessed";
+        if (Text(current, "status") != "unprocessed" && !restoring) throw Error(409, "INVALID_STATE_TRANSITION", "Inbox item has already been processed.");
         if (r.Route.Operation == "patch")
         {
             var body = (JsonObject)r.Body.DeepClone(); ValidateInbox(body, create: false);

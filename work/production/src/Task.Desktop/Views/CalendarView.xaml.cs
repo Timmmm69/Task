@@ -7,6 +7,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Task.Desktop.Calendar;
+using Task.Desktop.Controls;
 using Task.Desktop.ViewModels;
 
 namespace Task.Desktop.Views;
@@ -73,6 +74,20 @@ public partial class CalendarView : UserControl
             _revealedMonthDate = null;
             CalendarTimelineScroll.ScrollToTop();
         }
+    }
+
+    private async void OnDeleteEvent(object sender, RoutedEventArgs e)
+    {
+        var calendar = _subscribed;
+        if (calendar is null) return;
+        var row = (sender as FrameworkElement)?.DataContext as CalendarItemViewModel;
+        var receipt = await calendar.TrashSelectedEventAsync(CancellationToken.None, row);
+        if (receipt is null) return;
+        QuickDeleteNotice.Show((FrameworkElement?)Window.GetWindow(this) ?? this, "Событие удалено", async () =>
+        {
+            if (!await calendar.RestoreTrashedEventAsync(receipt, CancellationToken.None))
+                throw new InvalidOperationException("Calendar event restore failed.");
+        });
     }
 
     private void OnFreeTimeChosen(FreeTimeSlot slot)
@@ -194,6 +209,13 @@ public partial class CalendarView : UserControl
         if (DataContext is not CalendarViewModel calendar || sender is not Button { DataContext: CalendarItemViewModel item, ContextMenu: { } menu }) return;
         menu.Items.Clear();
         menu.Items.Add(new MenuItem { Header = "Открыть детали", Command = calendar.SelectItemCommand, CommandParameter = item });
+        if (item.IsCalendarEvent && calendar.CanTrashEvents && sender is Button { Parent: Panel panel } &&
+            panel.Children.OfType<QuickDeleteButton>().FirstOrDefault() is { } trash)
+        {
+            var remove = new MenuItem { Header = "Удалить событие", InputGestureText = "Delete" };
+            remove.Click += (_, _) => trash.InvokeAction();
+            menu.Items.Add(remove);
+        }
         if (calendar.CompleteAgendaTaskCommand.CanExecute(item))
             menu.Items.Add(new MenuItem { Header = "Отметить выполненной", Command = calendar.CompleteAgendaTaskCommand, CommandParameter = item });
     }

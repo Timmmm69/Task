@@ -14,7 +14,7 @@ public sealed record ProjectContactItem(DesktopObjectLink Link, ProjectContactTa
 }
 
 /// <summary>Only authorized names are retained; CRM detail cards belong to the existing workspace.</summary>
-public sealed class ProjectContactsViewModel : ViewModelBase, IDisposable
+public sealed class ProjectContactsViewModel : ViewModelBase, IDisposable, Controls.IQuickDeleteFeedback
 {
     private readonly Infrastructure.ClosePendingOperations _closeOperations = new();
     internal bool HasUnconfirmedMutation => _closeOperations.HasPending;
@@ -38,12 +38,9 @@ public sealed class ProjectContactsViewModel : ViewModelBase, IDisposable
         AddCommand = new(AddAsync, _ => CanMutate("ObjectLink.Create") && Has("Contact.Update") && Picker.State == ObjectLinkTargetPickerState.Selected
             && Picker.CanQuery && Picker.SelectedTarget is { ObjectType: "contact" or "company" } target && target.ObjectId != _project?.Id
             && !Items.Any(row => row.Link.TargetObjectId == target.ObjectId));
-        RemoveCommand = new((_, ct) =>
-        {
-            var source = _project!.Id; var link = Selected!.Link.Id;
-            return RemoveAsync(source, link, ct);
-        },
-            _ => CanMutate("ObjectLink.Delete") && ConfirmedSelection);
+        RemoveCommand = new((p, ct) => RemoveAsync(((p as ProjectContactItem) ?? Selected)!.Link, ct),
+            p => CanMutate("ObjectLink.Delete") && (p ?? Selected) is ProjectContactItem row &&
+                IsCurrentLink(row));
         NavigateCommand = new((parameter, ct) => UseTargetAsync((ProjectContactItem?)parameter ?? Selected!, ct),
             parameter => (parameter ?? Selected) is ProjectContactItem { CanNavigate: true } row
                 && CanUse && !IsBusy && _snapshot && IsCurrentLink(row));
@@ -134,15 +131,27 @@ public sealed class ProjectContactsViewModel : ViewModelBase, IDisposable
         catch (Exception) { if (Current(generation, ct)) Fail(new DesktopWorkResult<DesktopObjectLinks>.ServerUnavailable()); }
     }
 
-    private async AsyncTask RemoveAsync(Guid source, Guid link, CancellationToken ct)
+    public event Action<string, Func<AsyncTask>>? Deleted;
+    public string? RemoveConfirmation => Has("ObjectLink.Create") ? null : "У вас нет прав на восстановление связи. Удалить привязку?";
+
+    private async AsyncTask RemoveAsync(DesktopObjectLink link, CancellationToken ct)
     {
+        var source = link.SourceObjectId;
+        var generation = _generation;
         using var mutation = _linkState.BeginMutation(source);
         if (mutation is null) return;
         var version = _linkState.Version;
-        await RunAsync(() => _links.RemoveLinkAsync(source, version, link, ct), true, ct);
+        await RunAsync(() => _links.RemoveLinkAsync(source, version, link.Id, ct), true, ct, link.Id);
+        if (generation == _generation && _snapshot && Items.All(row => row.Link.Id != link.Id) && Has("ObjectLink.Create"))
+            Deleted?.Invoke("Связь удалена", async () =>
+            {
+                if (_disposed || !_ready || !_online || !Has("ObjectLink.Create")) throw new InvalidOperationException();
+                await ObjectLinkUndo.RestoreAsync(_links, link, _closeOperations);
+                if (_project?.Id == source && CanUse) await RefreshCommand.ExecuteAsync(null);
+            });
     }
 
-    private async AsyncTask RunAsync(Func<System.Threading.Tasks.Task<DesktopWorkResult<DesktopObjectLinks>>> operation, bool mutation, CancellationToken ct)
+    private async AsyncTask RunAsync(Func<System.Threading.Tasks.Task<DesktopWorkResult<DesktopObjectLinks>>> operation, bool mutation, CancellationToken ct, Guid? removed = null)
     {
         var generation = _generation; var source = _project!.Id;
         using var request = Section.BeginRequest(ct);
@@ -165,6 +174,11 @@ public sealed class ProjectContactsViewModel : ViewModelBase, IDisposable
                 rows.Add(new(link, item));
             }
             if (success.Value.SourceVersion < _linkState.Version) { Fail(new DesktopWorkResult<DesktopObjectLinks>.Conflict()); return; }
+            if (removed.HasValue && rows.All(row => row.Link.Id != removed))
+            {
+                await Controls.QuickDeleteButton.AnimateConfirmedRemovalAsync();
+                if (!Current(generation, request.Token)) return;
+            }
             Items = rows; _snapshot = true;
             Selected = Items.FirstOrDefault();
             Section.SetState(rows.Any(row => row.Target is null) ? ProjectSectionState.PartialAccess
@@ -230,7 +244,9 @@ public sealed class ProjectContactsViewModel : ViewModelBase, IDisposable
     {
         _snapshot = false; Picker.ClearSelection();
         if (result is DesktopWorkResult<DesktopObjectLinks>.AuthenticationFailure) { Expire(); return; }
-        Items = []; Selected = null;
+        if (result is not DesktopWorkResult<DesktopObjectLinks>.ServerUnavailable)
+            Items = [];
+        Selected = null;
         Section.SetState(result switch
         {
             DesktopWorkResult<DesktopObjectLinks>.Forbidden or DesktopWorkResult<DesktopObjectLinks>.NotFound => ProjectSectionState.Forbidden,

@@ -7,6 +7,7 @@
         <ResourceDictionary Source="Icons.xaml" />
         <ResourceDictionary Source="Capsule.Tokens.xaml" />
         <ResourceDictionary Source="Controls.Buttons.xaml" />
+        <ResourceDictionary Source="Controls.QuickDelete.xaml" />
         <ResourceDictionary Source="Controls.Search.xaml" />
         <ResourceDictionary Source="Personal.Select.xaml" />
         <ResourceDictionary Source="Controls.TaskCard.xaml" />

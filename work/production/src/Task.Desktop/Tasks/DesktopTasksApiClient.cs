@@ -170,6 +170,13 @@ public interface IDesktopTaskWriteApiClient
     global::System.Threading.Tasks.Task<DesktopTaskWriteResult<DesktopTaskDto>> TransitionTaskAsync(
         DesktopTransitionTaskCommand command,
         CancellationToken cancellationToken = default);
+
+    global::System.Threading.Tasks.Task<DesktopTaskWriteResult<DesktopTaskDto>> TrashTaskAsync(
+        Guid id, long expectedVersion, CancellationToken cancellationToken = default) =>
+        System.Threading.Tasks.Task.FromResult<DesktopTaskWriteResult<DesktopTaskDto>>(new DesktopTaskWriteResult<DesktopTaskDto>.Forbidden());
+    global::System.Threading.Tasks.Task<DesktopTaskWriteResult<DesktopTaskDto>> RestoreTrashedTaskAsync(
+        Guid id, long expectedVersion, CancellationToken cancellationToken = default) =>
+        System.Threading.Tasks.Task.FromResult<DesktopTaskWriteResult<DesktopTaskDto>>(new DesktopTaskWriteResult<DesktopTaskDto>.Forbidden());
 }
 
 /// <summary>Typed Task API outcome; cancellation is propagated as an exception.</summary>
@@ -391,6 +398,20 @@ public sealed partial class DesktopTasksApiClient : IDesktopTasksApiClient, IDes
             && result is DesktopTaskWriteResult<DesktopTaskDto>.Succeeded { WasReplayed: false, Value.Status: DesktopTaskStatus.Completed })
             UsageInstrumentation.Record(Usage, UsageEvent.TaskCompleted);
         return result;
+    }
+
+    public async global::System.Threading.Tasks.Task<DesktopTaskWriteResult<DesktopTaskDto>> TrashTaskAsync(Guid id, long expectedVersion, CancellationToken cancellationToken = default)
+    {
+        var response = await SendWriteAsync(HttpMethod.Delete, new Uri($"{_tasksUri.AbsoluteUri}/{id:D}"), Array.Empty<byte>(),
+            FormatEntityTag(expectedVersion), Guid.NewGuid().ToString("D"), cancellationToken);
+        return MapWriteResult(response, HttpStatusCode.Accepted);
+    }
+
+    public async global::System.Threading.Tasks.Task<DesktopTaskWriteResult<DesktopTaskDto>> RestoreTrashedTaskAsync(Guid id, long expectedVersion, CancellationToken cancellationToken = default)
+    {
+        var response = await SendWriteAsync(HttpMethod.Post, new Uri($"{_tasksUri.AbsoluteUri}/{id:D}/restore"), Array.Empty<byte>(),
+            FormatEntityTag(expectedVersion), Guid.NewGuid().ToString("D"), cancellationToken);
+        return MapWriteResult(response, HttpStatusCode.OK);
     }
 
     private async global::System.Threading.Tasks.Task<AuthenticatedGetResult> SendWriteAsync(

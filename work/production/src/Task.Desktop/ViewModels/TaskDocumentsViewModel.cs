@@ -16,7 +16,7 @@ public sealed record TaskDocument(Guid Id, Guid TargetId, string Name, string? T
     public bool CanOpen => Type is "file_reference" or "folder_reference" or null;
 }
 
-public sealed class TaskDocumentsViewModel : ViewModelBase, IDisposable
+public sealed class TaskDocumentsViewModel : ViewModelBase, IDisposable, Controls.IQuickDeleteFeedback
 {
     private readonly Func<string, bool> _has;
     private readonly Func<bool> _canEdit;
@@ -30,7 +30,7 @@ public sealed class TaskDocumentsViewModel : ViewModelBase, IDisposable
     internal TaskDocumentsViewModel(Guid source, TaskDocumentAccess documents,
         Func<string, CancellationToken, System.Threading.Tasks.Task<IReadOnlyList<TaskChoice>?>> search,
         Func<Guid, bool, CancellationToken, System.Threading.Tasks.Task<bool>> changeLink,
-        Func<string, bool> has, Func<bool> canEdit, Func<bool> isActiveTask)
+        Func<string, bool> has, Func<bool> canEdit, Func<bool> isActiveTask, Func<AsyncTask>? refresh = null)
     {
         Source = source;
         _has = has;
@@ -69,8 +69,16 @@ public sealed class TaskDocumentsViewModel : ViewModelBase, IDisposable
         }, _ => CanAddPath && !IsBusy && !string.IsNullOrWhiteSpace(PathText));
         RemoveCommand = new(async (parameter, token) =>
         {
-            if (await changeLink(((TaskDocument)parameter!).Id, false, token) && !_disposed)
-                Message = "Связь убрана.";
+            var item = (TaskDocument)parameter!;
+            var report = Deleted;
+            if (!await changeLink(item.Id, false, token)) return;
+            Message = "Связь убрана.";
+            if (has("ObjectLink.Create"))
+                report?.Invoke(item.Type == "folder_reference" ? "Папка откреплена" : "Файл откреплён", async () =>
+                {
+                    await documents.RestoreAsync(new(item.Id, source, item.TargetId, "task_file"));
+                    if (refresh != null) await refresh();
+                });
         }, parameter => CanRemove && !IsBusy && parameter is TaskDocument item && Items.Contains(item));
         OpenCommand = new(async (parameter, token) =>
         {
@@ -87,6 +95,8 @@ public sealed class TaskDocumentsViewModel : ViewModelBase, IDisposable
     }
 
     internal Guid Source { get; }
+    public event Action<string, Func<AsyncTask>>? Deleted;
+    public string? RemoveConfirmation => Has("ObjectLink.Create") ? null : "У вас нет прав на восстановление связи. Открепить объект?";
     public IReadOnlyList<TaskDocument> Items { get => _items; private set => SetProperty(ref _items, value); }
     public IReadOnlyList<TaskChoice> Choices { get => _choices; private set => SetProperty(ref _choices, value); }
     public TaskChoice? Selected { get => _selected; set { if (SetProperty(ref _selected, value)) AddCommand.RaiseCanExecuteChanged(); } }

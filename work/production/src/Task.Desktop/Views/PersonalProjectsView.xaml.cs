@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using Task.Desktop.Personal;
+using Task.Desktop.Controls;
 namespace Task.Desktop.Views;
 
 public partial class PersonalProjectsView : System.Windows.Controls.UserControl
@@ -30,10 +31,11 @@ public partial class PersonalProjectsView : System.Windows.Controls.UserControl
     }
     private async void OnTrash(object sender, RoutedEventArgs e)
     {
-        if (DataContext is not PersonalPlanningViewModel model || model.SelectedProject is not { } item || !model.TrashProjectCommand.CanExecute(null)) return;
-        if (PersonalConfirmationDialog.Confirm(Window.GetWindow(this), "Удалить проект?", $"«{item.Name}» можно будет восстановить из корзины.", "В корзину")
-            && model.SelectedProject == item && model.TrashProjectCommand.CanExecute(null))
-            await model.TrashProjectCommand.ExecuteAsync();
+        if (DataContext is not PersonalPlanningViewModel model || sender is not FrameworkElement { DataContext: PersonalProject item } || !model.CanSelectProject) return;
+        model.SelectedProject = item;
+        if (model.SelectedProject?.Id != item.Id || !model.TrashProjectCommand.CanExecute(null)) return;
+        if (await model.QuickTrashSelectedProjectAsync())
+            QuickDeleteNotice.Show((FrameworkElement?)Window.GetWindow(this) ?? this, "Проект удалён", () => model.UndoProjectTrashAsync(item.Id, item.Version + 1));
     }
 
     private void OnReset(object sender, RoutedEventArgs e)

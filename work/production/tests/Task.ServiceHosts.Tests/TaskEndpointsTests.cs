@@ -395,15 +395,17 @@ public sealed partial class TaskEndpointsTests
                 if (deviceStore is not null) services.AddSingleton(deviceStore);
                 if (passwordHasher is not null) services.AddSingleton(passwordHasher);
 
+                if (aggregateStore is not null)
+                {
+                    services.AddSingleton<ITaskAggregateStore>(aggregateStore);
+                    services.AddSingleton<TaskLifecycleService>();
+                }
+
                 if (writeExecutor is not null)
                 {
                     services.AddSingleton(writeExecutor);
                     services.AddSingleton<TaskCreateCommandService>();
-                    if (aggregateStore is not null)
-                    {
-                        services.AddSingleton(aggregateStore);
-                        services.AddSingleton<TaskUpdateCommandService>();
-                    }
+                    if (aggregateStore is not null) services.AddSingleton<TaskUpdateCommandService>();
                 }
 
                 services.AddSingleton<IAuthorizationPolicyStore>(new FakePolicyStore(
@@ -558,6 +560,7 @@ public sealed partial class TaskEndpointsTests
         public TaskReadPage Page { get; set; }
 
         public bool RejectCursor { get; set; }
+        public bool HideFromActor { get; set; }
 
         public TaskReadPageRequest? LastPageRequest { get; private set; }
 
@@ -571,6 +574,28 @@ public sealed partial class TaskEndpointsTests
             LastDetailRequest = (organizationId, taskId);
             var visible = _tasks.Find(task => task.OrganizationId == organizationId && task.Id == taskId);
             return global::System.Threading.Tasks.Task.FromResult(visible);
+        }
+
+        public global::System.Threading.Tasks.Task<TaskReadProjection?> GetVisibleByIdAsync(
+            Guid organizationId, Guid taskId, Guid actorUserId, CancellationToken cancellationToken = default) =>
+            HideFromActor
+                ? global::System.Threading.Tasks.Task.FromResult<TaskReadProjection?>(null)
+                : GetByIdAsync(organizationId, taskId, cancellationToken);
+
+        public bool DenyObjectWrite { get; init; }
+
+        public global::System.Threading.Tasks.Task<TaskReadProjection?> GetWritableIncludingTrashedByIdAsync(
+            Guid organizationId, Guid taskId, Guid actorUserId, CancellationToken cancellationToken = default) =>
+            DenyObjectWrite ? global::System.Threading.Tasks.Task.FromResult<TaskReadProjection?>(null)
+                : GetVisibleIncludingTrashedByIdAsync(organizationId, taskId, actorUserId, cancellationToken);
+
+        public bool IncludingTrashedRequested { get; private set; }
+
+        public global::System.Threading.Tasks.Task<TaskReadProjection?> GetVisibleIncludingTrashedByIdAsync(
+            Guid organizationId, Guid taskId, Guid actorUserId, CancellationToken cancellationToken = default)
+        {
+            IncludingTrashedRequested = true;
+            return GetVisibleByIdAsync(organizationId, taskId, actorUserId, cancellationToken);
         }
 
         public global::System.Threading.Tasks.Task<TaskReadPage> GetPageAsync(

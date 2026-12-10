@@ -59,7 +59,7 @@ public sealed class InboxItemViewModel
     }
 }
 
-public sealed class InboxViewModel : ViewModelBase, IDisposable
+public sealed class InboxViewModel : ViewModelBase, IDisposable, Controls.IQuickDeleteFeedback
 {
     private readonly IDesktopTasksApiClient _client;
     private readonly HashSet<string> _capabilities;
@@ -90,13 +90,18 @@ public sealed class InboxViewModel : ViewModelBase, IDisposable
     private CancellationTokenSource? _activationCancellation;
     private long _activationGeneration;
 
-    public InboxViewModel(IDesktopTasksApiClient client, IEnumerable<string>? capabilities = null)
+    public InboxViewModel(IDesktopTasksApiClient client, IEnumerable<string>? capabilities = null, Work.IDesktopWorkApiClient? work = null)
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _capabilities = new HashSet<string>(capabilities ?? [], StringComparer.Ordinal);
         RefreshCommand = new AsyncCommand(
             async (_, token) => await RefreshAsync(token).ConfigureAwait(true),
             _ => IsActive && !IsBusy);
+        DeleteNoteCommand = CorporateTrashCommand.Create<InboxItemViewModel>(work, _deleteOperations, "inbox-items",
+            row => (row.Id, row.Source.Version), row => CanConvertItem(row) && Items.Contains(row),
+            () => !_disposed && _sessionAllowsWrites && _networkAvailable && CanManageInbox,
+            row => { Items = Items.Where(i => i.Id != row.Id).ToArray(); if (SelectedItem?.Id == row.Id) SelectedItem = Items.FirstOrDefault(); },
+            () => RefreshCommand.ExecuteAsync(null), "Заметка удалена", text => ScreenMessage = text, (text, undo) => Deleted?.Invoke(text, undo));
         CaptureCommand = new AsyncCommand(
             async (_, token) => await CaptureAsync(token).ConfigureAwait(true),
             _ => CanCapture);
@@ -229,7 +234,10 @@ public sealed class InboxViewModel : ViewModelBase, IDisposable
         or DesktopTaskWriteResult<DesktopTaskDto>.RequestInProgress;
 
     private bool _unconfirmedCapture, _unconfirmedConversion;
-    internal bool HasUnconfirmedMutation => _unconfirmedCapture || _unconfirmedConversion;
+    private readonly Infrastructure.ClosePendingOperations _deleteOperations = new();
+    public AsyncCommand DeleteNoteCommand { get; }
+    public event Action<string, Func<System.Threading.Tasks.Task>>? Deleted;
+    internal bool HasUnconfirmedMutation => _deleteOperations.HasPending || _unconfirmedCapture || _unconfirmedConversion;
 
     public bool IsBusy
     {
@@ -716,6 +724,7 @@ public sealed class InboxViewModel : ViewModelBase, IDisposable
 
     private void NotifyCommandState()
     {
+        DeleteNoteCommand.RaiseCanExecuteChanged();
         RefreshCommand.RaiseCanExecuteChanged();
         CaptureCommand.RaiseCanExecuteChanged();
         ConvertCommand.RaiseCanExecuteChanged();
@@ -731,6 +740,7 @@ public sealed class InboxViewModel : ViewModelBase, IDisposable
         _activationCancellation?.Cancel();
         _activationCancellation?.Dispose();
         if (_conversion is not null) _conversion.PropertyChanged -= OnConversionPropertyChanged;
+        DeleteNoteCommand.Dispose();
         _requestGate.Dispose();
         _mutationGate.Dispose();
     }

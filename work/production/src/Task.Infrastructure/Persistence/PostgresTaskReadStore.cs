@@ -39,14 +39,19 @@ public sealed partial class PostgresTaskReadStore : ITaskReadStore
     }
 
     public global::System.Threading.Tasks.Task<TaskReadProjection?> GetByIdAsync(Guid organizationId, Guid taskId, CancellationToken cancellationToken = default) =>
-        ReadByIdAsync(organizationId, taskId, null, cancellationToken);
+        ReadByIdAsync(organizationId, taskId, null, includeTrashed: false, cancellationToken: cancellationToken);
 
     public global::System.Threading.Tasks.Task<TaskReadProjection?> GetVisibleByIdAsync(Guid organizationId, Guid taskId, Guid actorUserId, CancellationToken cancellationToken = default) =>
-        ReadByIdAsync(organizationId, taskId, actorUserId, cancellationToken);
+        ReadByIdAsync(organizationId, taskId, actorUserId, includeTrashed: false, cancellationToken: cancellationToken);
+
+    public global::System.Threading.Tasks.Task<TaskReadProjection?> GetVisibleIncludingTrashedByIdAsync(Guid organizationId, Guid taskId, Guid actorUserId, CancellationToken cancellationToken = default) =>
+        ReadByIdAsync(organizationId, taskId, actorUserId, includeTrashed: true, cancellationToken: cancellationToken);
+
+    public global::System.Threading.Tasks.Task<TaskReadProjection?> GetWritableIncludingTrashedByIdAsync(Guid organizationId, Guid taskId, Guid actorUserId, CancellationToken cancellationToken = default) =>
+        ReadByIdAsync(organizationId, taskId, actorUserId, includeTrashed: true, requireUpdate: true, cancellationToken);
 
     private async global::System.Threading.Tasks.Task<TaskReadProjection?> ReadByIdAsync(
-        Guid organizationId,
-        Guid taskId, Guid? actorUserId,
+        Guid organizationId, Guid taskId, Guid? actorUserId, bool includeTrashed, bool requireUpdate = false,
         CancellationToken cancellationToken = default)
     {
         EnsureIdentifier(organizationId, nameof(organizationId));
@@ -77,12 +82,16 @@ public sealed partial class PostgresTaskReadStore : ITaskReadStore
             WHERE o.organization_id = $1
               AND o.id = $2
               AND o.object_type = 'task'
-              AND o.lifecycle_state = 'active' AND ($3::uuid IS NULL OR work.task_visible(o.organization_id,t.id,$3));
+              AND (o.lifecycle_state = 'active' OR ($4 AND o.lifecycle_state = 'trashed'))
+              AND ($3::uuid IS NULL OR work.task_visible(o.organization_id,t.id,$3))
+              AND (NOT $5 OR iam.object_allowed(o.organization_id,t.id,$3,'task.update',false));
             """,
             connection);
         command.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = organizationId });
         command.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = taskId });
         AddNullableGuid(command, actorUserId);
+        command.Parameters.Add(new NpgsqlParameter<bool> { TypedValue = includeTrashed });
+        command.Parameters.Add(new NpgsqlParameter<bool> { TypedValue = requireUpdate });
 
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         return await reader.ReadAsync(cancellationToken) ? ReadProjection(reader) : null;

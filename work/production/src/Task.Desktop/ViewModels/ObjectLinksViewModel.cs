@@ -6,7 +6,7 @@ namespace Task.Desktop.ViewModels;
 public sealed record ObjectLinkTypeChoice(string Value, string Label);
 
 /// <summary>Confirmed relations; Corporate uses the stage 10.1 picker, Personal keeps local TargetId.</summary>
-public sealed class ObjectLinksViewModel : ViewModelBase, IDisposable
+public sealed class ObjectLinksViewModel : ViewModelBase, IDisposable, Controls.IQuickDeleteFeedback
 {
     private readonly Infrastructure.ClosePendingOperations _closeOperations = new();
     internal bool HasUnconfirmedMutation => _closeOperations.HasPending;
@@ -40,11 +40,20 @@ public sealed class ObjectLinksViewModel : ViewModelBase, IDisposable
             var source = _source; var generation = _generation; var target = TargetObjectId; var type = LinkType; var version = _version;
             await ExecuteOperationAsync(() => _client.AddLinkAsync(source, version, target, type, ct), generation, true, ct);
         }, _ => CanAdd);
-        RemoveCommand = new(async (_, ct) =>
+        RemoveCommand = new(async (p, ct) =>
         {
-            var source = _source; var generation = _generation; var version = _version; var link = Selected!.Id;
-            await ExecuteOperationAsync(() => _client.RemoveLinkAsync(source, version, link, ct), generation, true, ct);
-        }, _ => CanRead && _canRemove() && _sourceActive && !_needsRefresh && !IsBusy && Selected?.SourceObjectId == _source && _version > 0);
+            var link = ((DesktopObjectLink?)p ?? Selected)!;
+            var source = _source; var generation = _generation; var version = _version;
+            await ExecuteOperationAsync(() => _client.RemoveLinkAsync(source, version, link.Id, ct), generation, true, ct, link.Id);
+            if (generation == _generation && !_needsRefresh && !Items.Any(i => i.Id == link.Id) && _canWrite())
+                Deleted?.Invoke("Связь удалена", async () =>
+                {
+                    if (_disposed || !_sessionReady || !_canWrite()) throw new InvalidOperationException();
+                    var restored = await ObjectLinkUndo.RestoreAsync(_client, link, _closeOperations);
+                    if (_source == source && CanRead) Apply(new DesktopWorkResult<DesktopObjectLinks>.Succeeded(restored), _generation, true);
+                });
+        }, p => CanRead && _canRemove() && _sourceActive && !_needsRefresh && !IsBusy && (p ?? Selected) is DesktopObjectLink row &&
+                Items.Contains(row) && row.SourceObjectId == _source && _version > 0);
         foreach (var command in new[] { RefreshCommand, AddCommand, RemoveCommand })
         {
             command.CanExecuteChanged += OnExecutionChanged;
@@ -52,6 +61,8 @@ public sealed class ObjectLinksViewModel : ViewModelBase, IDisposable
         if (TargetPicker is not null) TargetPicker.PropertyChanged += OnPickerChanged;
     }
 
+    public event Action<string, Func<System.Threading.Tasks.Task>>? Deleted;
+    public string? RemoveConfirmation => _canWrite() ? null : "У вас нет прав на восстановление связи. Удалить привязку?";
     public event Action<long>? Changed;
     public bool ShowTargetId { get; init; } = true;
     public ObjectLinkTargetPickerViewModel? TargetPicker { get; }
@@ -123,12 +134,15 @@ public sealed class ObjectLinksViewModel : ViewModelBase, IDisposable
         foreach (var command in new[] { RefreshCommand, AddCommand, RemoveCommand }) command.Cancel();
     }
     private async System.Threading.Tasks.Task ExecuteOperationAsync(Func<System.Threading.Tasks.Task<DesktopWorkResult<DesktopObjectLinks>>> operation,
-        long generation, bool mutation, CancellationToken ct)
+        long generation, bool mutation, CancellationToken ct, Guid? removed = null)
     {
         try
         {
             var result = mutation ? await _closeOperations.TrackAsync(operation) : await operation();
             ct.ThrowIfCancellationRequested();
+            if (removed.HasValue && generation == _generation && result is DesktopWorkResult<DesktopObjectLinks>.Succeeded confirmed
+                && confirmed.Value.Items.All(row => row.Id != removed))
+                await Controls.QuickDeleteButton.AnimateConfirmedRemovalAsync();
             Apply(result, generation, mutation);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)

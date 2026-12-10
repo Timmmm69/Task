@@ -2,7 +2,7 @@ using Task.Desktop.Work;
 
 namespace Task.Desktop.ViewModels;
 
-public sealed class CatalogNodeViewModel(DesktopCatalogItem item) : ViewModelBase
+public sealed class CatalogNodeViewModel(DesktopCatalogItem item, bool canRestore = true) : ViewModelBase
 {
     private bool _isExpanded;
     private bool _isSelected;
@@ -19,6 +19,9 @@ public sealed class CatalogNodeViewModel(DesktopCatalogItem item) : ViewModelBas
     public string ItemTypeLabel => Item.ItemTypeLabel;
     public string? Description => Item.Description;
     public Guid? ParentId => Item.ParentId;
+    public string DeleteLabel => Item.DeleteLabel;
+    public string DeletedLabel => Item.DeletedLabel;
+    public string? DeleteConsequences => !canRestore ? "У вас нет прав на восстановление. Удалить объект из каталога?" : Children.Count > 0 ? "После удаления папки её содержимое будет показано отдельно. Удалить папку?" : null;
     public bool IsFolder => ItemType == "virtual_folder";
     public string Icon => IsFolder ? "📁" : "📄";
     public List<CatalogNodeViewModel> Children { get; } = [];

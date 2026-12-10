@@ -23,8 +23,10 @@ public sealed record PersonalTaskItem(DesktopTaskDto Source)
 }
 
 /// <summary>Personal presentation uses the shared draft, statuses and Inbox semantics.</summary>
-public sealed partial class PersonalTasksViewModel : ViewModelBase, IDisposable
+public sealed partial class PersonalTasksViewModel : ViewModelBase, IDisposable, Controls.IQuickDeleteFeedback
 {
+    public event Action<string, Func<System.Threading.Tasks.Task>>? Deleted;
+
     private readonly PersonalTasksClient _client;
     private readonly Func<IReadOnlyList<PersonalProject>> _projects;
     private readonly CancellationTokenSource _lifetime = new();
@@ -88,7 +90,11 @@ public sealed partial class PersonalTasksViewModel : ViewModelBase, IDisposable
         MonthlyPlan = new(client, () => CanSelectTask, () => CanNavigate, OpenMonthlyTaskAsync, clock, UpdateTask, _documentAccess);
         SaveMyViewCommand = new((_, _) => { SaveMyView(); return System.Threading.Tasks.Task.CompletedTask; }, _ => CanSelectTask && _viewState?.Ready.IsCompletedSuccessfully == true);
         ApplyMyViewCommand = new((_, _) => { ApplyMyView(); return System.Threading.Tasks.Task.CompletedTask; }, _ => HasMyView);
-        DeleteMyViewCommand = new((_, _) => { _viewState?.SetTaskListView("personal", null); NotifyMyViewChanged(); return System.Threading.Tasks.Task.CompletedTask; }, _ => HasMyView);
+        DeleteMyViewCommand = new((_, _) =>
+        {
+            _viewState?.DeleteTaskListView("personal", NotifyMyViewChanged, Deleted);
+            return System.Threading.Tasks.Task.CompletedTask;
+        }, _ => HasMyView);
         foreach (var command in Commands) command.ExecutionFailed += _ => Message = "Не удалось выполнить действие. Введённые данные остались в форме.";
     }
     private IEnumerable<AsyncCommand> Commands => [TrashTaskCommand, OpenRowCommand, AddSubtaskCommand, RefreshCommand, NewCommand, OpenTasksCommand, OpenSavedTaskCommand, CreateAnotherTaskCommand, EditCommand, SaveCommand, CancelCommand, CaptureCommand, TransitionCommand, ReloadEditorCommand, AddCheckCommand, ToggleCheckCommand, RemoveCheckCommand, ShowCompletedCommand, SaveMyViewCommand, ApplyMyViewCommand, DeleteMyViewCommand];
@@ -553,22 +559,42 @@ public sealed partial class PersonalTasksViewModel : ViewModelBase, IDisposable
     }
     internal void DismissFeedback() => Message = "";
 
-    private async System.Threading.Tasks.Task TrashSelectedTaskAsync()
+    public System.Threading.Tasks.Task<bool> QuickTrashSelectedTaskAsync() => Selected is { } item
+        ? QuickTrashTaskAsync(item) : System.Threading.Tasks.Task.FromResult(false);
+
+    public async System.Threading.Tasks.Task<bool> QuickTrashTaskAsync(PersonalTaskItem item)
     {
-        if (Selected is not { Source: var task }) return;
+        if (!CanSelectTask || (!Items.Contains(item) && !Subtasks.Contains(item))) return false;
+        var task = item.Source;
         IsBusy = true;
         try
         {
             var result = await _client.Work.TrashAsync(task.Id, task.Version, _lifetime.Token);
             if (result is Work.DesktopWorkResult<bool>.Succeeded)
             {
+                await Controls.QuickDeleteButton.AnimateConfirmedRemovalAsync();
                 Message = $"Задача «{task.Title}» перемещена в корзину.";
                 await ReloadAsync();
+                return true;
             }
             else Message = result is Work.DesktopWorkResult<bool>.ValidationFailure failure
                 ? failure.Message : "Задача изменилась или больше недоступна. Обновите список.";
         }
         finally { IsBusy = false; }
+        return false;
+    }
+
+    private async System.Threading.Tasks.Task TrashSelectedTaskAsync() => await QuickTrashSelectedTaskAsync();
+
+    public async System.Threading.Tasks.Task UndoTrashAsync(Guid taskId, long deletedVersion)
+    {
+        var result = await _client.Work.RestoreTrashAsync(taskId, deletedVersion, _lifetime.Token);
+        if (result is Work.DesktopWorkResult<bool>.Succeeded)
+        {
+            Message = "Задача восстановлена.";
+            await ReloadAsync();
+        }
+        else throw new InvalidOperationException("Не удалось восстановить задачу.");
     }
 
     private async System.Threading.Tasks.Task TransitionAsync(DesktopTaskStatus status)

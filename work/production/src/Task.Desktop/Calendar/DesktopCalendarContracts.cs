@@ -68,6 +68,9 @@ public sealed record DesktopCalendarEventCommand(
     IReadOnlyList<DesktopCalendarAttendee>? Attendees = null,
     DateOnly? EndDate = null);
 
+/// <summary>Server acknowledgement for a reversible move of a calendar event to the trash.</summary>
+public sealed record DesktopCalendarTrashReceipt(Guid Id, long Version);
+
 public abstract record DesktopCalendarResult<T>(string? CorrelationId)
 {
     public sealed record Succeeded(T Value, string? Id = null) : DesktopCalendarResult<T>(Id);
@@ -93,4 +96,12 @@ public interface IDesktopCalendarApiClient
         DesktopCalendarEventCommand command, CancellationToken cancellationToken);
     global::System.Threading.Tasks.Task<DesktopCalendarResult<DesktopCalendarEvent>> UpdateEventAsync(
         Guid eventId, long expectedVersion, DesktopCalendarEventCommand command, CancellationToken cancellationToken);
+    global::System.Threading.Tasks.Task<DesktopCalendarResult<DesktopCalendarTrashReceipt>> TrashEventAsync(
+        Guid eventId, long expectedVersion, CancellationToken cancellationToken) =>
+        global::System.Threading.Tasks.Task.FromResult<DesktopCalendarResult<DesktopCalendarTrashReceipt>>(
+            new DesktopCalendarResult<DesktopCalendarTrashReceipt>.ValidationFailure("Удаление события недоступно."));
+    global::System.Threading.Tasks.Task<DesktopCalendarResult<DesktopCalendarEvent>> RestoreTrashedEventAsync(
+        Guid eventId, long expectedVersion, CancellationToken cancellationToken) =>
+        global::System.Threading.Tasks.Task.FromResult<DesktopCalendarResult<DesktopCalendarEvent>>(
+            new DesktopCalendarResult<DesktopCalendarEvent>.ValidationFailure("Восстановление события недоступно."));
 }

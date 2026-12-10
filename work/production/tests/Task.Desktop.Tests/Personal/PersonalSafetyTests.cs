@@ -240,9 +240,11 @@ public sealed class PersonalSafetyTests : IDisposable
     [InlineData(4, false)]
     [InlineData(5, false)]
     [InlineData(5, true)]
+    [InlineData(7, false)]
     public void HistoricalBackup_RestoresAndMigrates_OrMigrationFailureReturnsCurrentDb(int version, bool failMigration)
     {
         var historical = new PersonalDataPaths(Path.Combine(_root, "historical"));
+        Guid? legacyEventId = null;
         using (var old = new PersonalDatabase(historical, targetVersion: version))
         {
             using var insert = old.Connection.CreateCommand();
@@ -266,6 +268,19 @@ public sealed class PersonalSafetyTests : IDisposable
                      "nextGenerationDate":"2027-01-01","template":{{template}}}
                     """);
                 legacy.ExecuteNonQuery();
+            }
+            if (version >= 7)
+            {
+                legacyEventId = Guid.NewGuid();
+                var now = new DateTimeOffset(2026, 10, 5, 9, 0, 0, TimeSpan.Zero);
+                var legacyEvent = new DesktopCalendarEvent(legacyEventId.Value, Guid.Empty, 1, now, now,
+                    null, "Legacy calendar event", null, new DateOnly(2026, 12, 31), true, null, null,
+                    "UTC", "scheduled", [], "\"v1\"");
+                using var eventInsert = old.Connection.CreateCommand();
+                eventInsert.CommandText = "INSERT INTO personal_events(id,version,payload,project_id) VALUES($id,1,$payload,NULL);";
+                eventInsert.Parameters.AddWithValue("$id", legacyEventId.Value.ToString("D"));
+                eventInsert.Parameters.AddWithValue("$payload", JsonSerializer.Serialize(legacyEvent, JsonOptions));
+                eventInsert.ExecuteNonQuery();
             }
         }
         using (var archive = ZipFile.Open(Package, ZipArchiveMode.Create))
@@ -296,6 +311,7 @@ public sealed class PersonalSafetyTests : IDisposable
                 var restored = Assert.Single(store!.List());
                 Assert.Equal("Historical backup", restored.Title);
                 Assert.Equal("Steps", restored.Card!.Description);
+                if (legacyEventId is { } eventId) Assert.Equal("Legacy calendar event", store.GetEvent(eventId)!.Title);
                 Assert.Null(restored.Card.PlanningMonth);
                 Assert.Equal("2026-12", restored.Card.EffectivePlanningMonth);
                 if (version >= 3)

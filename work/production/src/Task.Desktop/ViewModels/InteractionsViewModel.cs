@@ -8,7 +8,7 @@ public sealed class InteractionsViewModel : ViewModelBase, IDisposable
     private readonly Infrastructure.ClosePendingOperations _closeOperations = new();
 
     private readonly IDesktopInteractionsClient _client;
-    private readonly Func<bool> _canRead, _canRequest, _canCreate, _canUpdate;
+    private readonly Func<bool> _canRead, _canRequest, _canCreate, _canUpdate, _canDelete;
     private CancellationTokenSource? _request;
     private long _generation;
     private bool _disposed, _busy, _editing, _blocked;
@@ -20,9 +20,9 @@ public sealed class InteractionsViewModel : ViewModelBase, IDisposable
     private IReadOnlyList<string> _participants = [];
     private string _type = "call", _occurredAt = "", _subject = "", _detailText = "", _nextStep = "", _dueAt = "";
 
-    public InteractionsViewModel(IDesktopInteractionsClient client, Func<bool> canRead, Func<bool> canRequest, Func<bool> canCreate, Func<bool> canUpdate)
+    public InteractionsViewModel(IDesktopInteractionsClient client, Func<bool> canRead, Func<bool> canRequest, Func<bool> canCreate, Func<bool> canUpdate, Func<bool>? canDelete = null)
     {
-        _client = client; _canRead = canRead; _canRequest = canRequest; _canCreate = canCreate; _canUpdate = canUpdate;
+        _client = client; _canRead = canRead; _canRequest = canRequest; _canCreate = canCreate; _canUpdate = canUpdate; _canDelete = canDelete ?? canUpdate;
         RefreshCommand = new((_, ct) => LoadPageAsync(false, ct), _ => CanRequest && !IsBusy && !IsEditing);
         MoreCommand = new((_, ct) => LoadPageAsync(true, ct), _ => CanRequest && !IsBusy && !IsEditing && _cursor is not null);
         OpenCommand = new((p, ct) => OpenAsync(((DesktopInteraction)p!).Id, ct), p => CanRequest && !IsBusy && !IsEditing && p is DesktopInteraction v && Items.Contains(v));
@@ -71,6 +71,47 @@ public sealed class InteractionsViewModel : ViewModelBase, IDisposable
     public AsyncCommand CancelCommand { get; }
     public AsyncCommand SaveCommand { get; }
     private IEnumerable<AsyncCommand> Commands => [RefreshCommand, MoreCommand, OpenCommand, NewCommand, EditCommand, CancelCommand, SaveCommand];
+
+    public bool CanTrashRows => CanRequest && _canDelete() && !_blocked && !IsBusy && !IsEditing;
+    public bool CanTrashDetails => CanTrashRows && Details is { LifecycleState: "active" };
+
+    public async System.Threading.Tasks.Task<long?> TrashDetailsAsync(CancellationToken ct = default, DesktopInteraction? row = null)
+    {
+        var item = row ?? Details;
+        if (!CanTrashRows || item is not { LifecycleState: "active" } || row != null && !Items.Contains(row)) return null;
+        DesktopWorkResult<bool> result;
+        try { result = await _closeOperations.TrackAsync(() => _client.ChangeInteractionTrashStateAsync(item.Id, item.Version, false, ct)); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { return null; }
+        catch { Message = "Не удалось удалить взаимодействие. Оно осталось в списке."; return null; }
+        if (result is DesktopWorkResult<bool>.Succeeded { Value: true, EntityVersion: { } next })
+        {
+            await Controls.QuickDeleteButton.AnimateConfirmedRemovalAsync();
+            Items = Items.Where(value => value.Id != item.Id).ToArray();
+            if (Details?.Id == item.Id) { Details = null; Participants = []; } Message = "Взаимодействие перемещено в корзину.";
+            return next;
+        }
+        if (result is DesktopWorkResult<bool>.ServerUnavailable or DesktopWorkResult<bool>.MalformedResponse)
+            Message = "Удаление не подтверждено. Проверьте подключение и обновите список.";
+        else
+            Failure(result);
+        return null;
+    }
+
+    public async System.Threading.Tasks.Task<bool> RestoreTrashedInteractionAsync(Guid id, long version, CancellationToken ct = default)
+    {
+        DesktopWorkResult<bool> result;
+        try { result = await _closeOperations.TrackAsync(() => _client.ChangeInteractionTrashStateAsync(id, version, true, ct)); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { return false; }
+        catch { Message = "Не удалось восстановить взаимодействие. Оно остаётся в корзине."; return false; }
+        if (result is DesktopWorkResult<bool>.Succeeded { Value: true })
+        {
+            Message = "Взаимодействие восстановлено.";
+            await LoadPageAsync(false, ct);
+            return true;
+        }
+        Failure(result);
+        return false;
+    }
 
     public void SetCounterparty(InteractionCounterparty? value)
     {
@@ -238,6 +279,7 @@ public sealed class InteractionsViewModel : ViewModelBase, IDisposable
     private void Notify()
     {
         OnPropertyChanged(nameof(CanChangeDraft));
+        OnPropertyChanged(nameof(CanTrashDetails)); OnPropertyChanged(nameof(CanTrashRows));
         if (SaveCommand is not null) foreach (var command in Commands) command.RaiseCanExecuteChanged();
     }
     public void Dispose() { _disposed = true; InvalidateScope(); foreach (var command in Commands) command.Dispose(); }
