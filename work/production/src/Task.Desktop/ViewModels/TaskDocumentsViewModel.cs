@@ -6,6 +6,8 @@ namespace Task.Desktop.ViewModels;
 
 public sealed record TaskDocument(Guid Id, Guid TargetId, string Name, string? Type)
 {
+    public string? ItemType => Type;
+    public bool IsFolder => Type == "virtual_folder";
     public string Kind => Type switch
     {
         "folder_reference" => "Папка",
@@ -18,6 +20,8 @@ public sealed record TaskDocument(Guid Id, Guid TargetId, string Name, string? T
 
 public sealed class TaskDocumentsViewModel : ViewModelBase, IDisposable, Controls.IQuickDeleteFeedback
 {
+    private readonly TaskDocumentAccess _documents;
+    private readonly Func<Guid, bool, CancellationToken, System.Threading.Tasks.Task<bool>> _changeLink;
     private readonly Func<string, bool> _has;
     private readonly Func<bool> _canEdit;
     private readonly Func<bool> _isActiveTask;
@@ -33,6 +37,8 @@ public sealed class TaskDocumentsViewModel : ViewModelBase, IDisposable, Control
         Func<string, bool> has, Func<bool> canEdit, Func<bool> isActiveTask, Func<AsyncTask>? refresh = null)
     {
         Source = source;
+        _documents = documents;
+        _changeLink = changeLink;
         _has = has;
         _canEdit = canEdit;
         _isActiveTask = isActiveTask;
@@ -53,20 +59,10 @@ public sealed class TaskDocumentsViewModel : ViewModelBase, IDisposable, Control
         AddPathCommand = new(async (_, token) =>
         {
             var entered = PathText;
-            var result = await documents.AddPathAsync(entered.Trim(), () => !_disposed && CanAddPath, token);
-            token.ThrowIfCancellationRequested();
-            if (!result.HasLocation || result.ItemId is not { } id) { Message = result.Message; return; }
-            if (Contains(id)) { Message = "Эта ссылка уже есть у задачи."; return; }
-            if (!CanAddPath) { Message = "Путь добавлен в каталог. Связывание сейчас недоступно."; return; }
-            if (PathText == entered) PathText = "";
-            if (await changeLink(id, true, token) && !_disposed)
-                Message = "Связь добавлена.";
-            else if (!_disposed)
-            {
-                if (string.IsNullOrEmpty(PathText)) PathText = entered;
-                Message = "Путь доступен в каталоге. Проверьте, сохранилась ли связь, и при необходимости повторите.";
-            }
-        }, _ => CanAddPath && !IsBusy && !string.IsNullOrWhiteSpace(PathText));
+            if (await AttachPathsAsync([entered.Trim()], token) && PathText == entered) PathText = "";
+        }, _ => CanAttachPaths && !string.IsNullOrWhiteSpace(PathText));
+        AttachPathsCommand = new(async (parameter, token) => await AttachPathsAsync((string[])parameter!, token),
+            parameter => CanAttachPaths && parameter is string[] { Length: > 0 });
         RemoveCommand = new(async (parameter, token) =>
         {
             var item = (TaskDocument)parameter!;
@@ -94,6 +90,49 @@ public sealed class TaskDocumentsViewModel : ViewModelBase, IDisposable, Control
         }
     }
 
+    private async System.Threading.Tasks.Task<bool> AttachPathsAsync(string[] paths, CancellationToken token)
+    {
+        if (paths.Length > CatalogPathAddition.MaximumBatch)
+        {
+            Message = $"За один раз можно прикрепить до {CatalogPathAddition.MaximumBatch} объектов.";
+            return false;
+        }
+        // Reuse a single catalog snapshot and create at most one reference per Windows path.
+        var groups = paths.GroupBy(path => CatalogPathAddition.Normalize(path) ?? path, StringComparer.OrdinalIgnoreCase).ToArray();
+        Message = "Прикрепляем…";
+        var results = await _documents.AddPathsAsync(groups.Select(group => group.First()).ToArray(), () => CanAddPath, token);
+        var added = 0;
+        var existing = 0;
+        var failures = new List<string>();
+        foreach (var result in results)
+        {
+            token.ThrowIfCancellationRequested();
+            if (result.Index == 0) { Message = result.Message; return false; }
+            var count = groups[result.Index - 1].Count();
+            string? failure = null;
+            if (!result.HasLocation || result.ItemId is not { } id) failure = result.Message;
+            else if (Contains(id)) existing += count;
+            else if (!CanAddPath) failure = "Для привязки нужны права и подключение.";
+            else if (await _changeLink(id, true, token)) { added++; existing += count - 1; }
+            else failure = "Проверьте права, подключение и актуальность карточки.";
+            if (failure is not null) failures.Add(paths.Length == 1 ? failure : $"{result.Name} — {failure}");
+        }
+        token.ThrowIfCancellationRequested();
+        Message = paths.Length == 1 ? failures.FirstOrDefault() ?? (existing > 0 ? "Эта ссылка уже есть у задачи." : "Связь добавлена.")
+            : $"Прикреплено: {added}. Уже в задаче: {existing}. Не прикреплено: {paths.Length - added - existing}."
+                + (failures.Count == 0 ? "" : "\n" + string.Join("\n", failures.Take(3)) + (failures.Count > 3 ? $"\nЕщё ошибок: {failures.Count - 3}." : ""));
+        return added > 0;
+    }
+
+    internal async System.Threading.Tasks.Task<string?> GetVisiblePathAsync(TaskDocument item, CancellationToken token)
+    {
+        bool MayShow() => CanRead && Has("FileReference.Open")
+            && item.CanOpen && Items.Contains(item);
+        if (!MayShow()) return null;
+        var path = await _documents.VisiblePathAsync(Source, item.TargetId, token);
+        return MayShow() ? path : null;
+    }
+
     internal Guid Source { get; }
     public event Action<string, Func<AsyncTask>>? Deleted;
     public string? RemoveConfirmation => Has("ObjectLink.Create") ? null : "У вас нет прав на восстановление связи. Открепить объект?";
@@ -108,20 +147,22 @@ public sealed class TaskDocumentsViewModel : ViewModelBase, IDisposable, Control
     public bool ShowPathEditor => ShowLinkEditor && Has("FileCatalog.Create") && Has("FileCatalog.Update") && Has("FileLocation.Update");
     public bool CanAdd => _confirmed && ShowLinkEditor && _canEdit();
     public bool CanAddPath => _confirmed && ShowPathEditor && _canEdit();
+    public bool CanAttachPaths => CanAddPath && !IsBusy;
     public bool CanRemove => _confirmed && CanRead && Has("ObjectLink.Delete") && _canEdit();
     public bool HasItems => Items.Count > 0;
     public string EmptyText => !CanRead ? "Связи недоступны с текущими правами или без подключения."
         : !_confirmed ? "Загружаем связи…" : "Связанных файлов и папок пока нет.";
     internal bool HasDraft => Selected is not null || !string.IsNullOrWhiteSpace(PathText);
-    internal bool IsMutating => AddCommand.IsExecuting || AddPathCommand.IsExecuting || RemoveCommand.IsExecuting;
+    internal bool IsMutating => AddCommand.IsExecuting || AddPathCommand.IsExecuting || AttachPathsCommand.IsExecuting || RemoveCommand.IsExecuting;
     private bool IsBusy => IsMutating || SearchCommand.IsExecuting || OpenCommand.IsExecuting;
 
     public AsyncCommand SearchCommand { get; }
     public AsyncCommand AddCommand { get; }
     public AsyncCommand AddPathCommand { get; }
+    public AsyncCommand AttachPathsCommand { get; }
     public AsyncCommand RemoveCommand { get; }
     public AsyncCommand OpenCommand { get; }
-    private AsyncCommand[] Commands => [SearchCommand, AddCommand, AddPathCommand, RemoveCommand, OpenCommand];
+    private AsyncCommand[] Commands => [SearchCommand, AddCommand, AddPathCommand, AttachPathsCommand, RemoveCommand, OpenCommand];
 
     private bool Has(string code) => _has(code);
     private bool Contains(Guid id) => Items.Any(item => item.TargetId == id);
@@ -168,7 +209,7 @@ public sealed class TaskDocumentsViewModel : ViewModelBase, IDisposable, Control
         _notifying = true;
         try
         {
-            foreach (var name in new[] { nameof(ShowLinkEditor), nameof(ShowPathEditor), nameof(CanAdd), nameof(CanAddPath), nameof(CanRemove), nameof(HasItems), nameof(EmptyText) })
+            foreach (var name in new[] { nameof(ShowLinkEditor), nameof(ShowPathEditor), nameof(CanAdd), nameof(CanAddPath), nameof(CanAttachPaths), nameof(CanRemove), nameof(HasItems), nameof(EmptyText) })
                 OnPropertyChanged(name);
             foreach (var command in Commands) command.RaiseCanExecuteChanged();
         }

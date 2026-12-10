@@ -13,13 +13,18 @@ internal sealed class TaskDocumentAccess(IDesktopWorkApiClient catalog, IDesktop
         await ObjectLinkUndo.RestoreAsync(links, link);
     }
 
-    internal async System.Threading.Tasks.Task<CatalogPathResult> AddPathAsync(string path, Func<bool> canWrite, CancellationToken token)
+    internal async System.Threading.Tasks.Task<IReadOnlyList<CatalogPathResult>> AddPathsAsync(IReadOnlyList<string> paths, Func<bool> canWrite, CancellationToken token)
     {
         var snapshot = await catalog.GetCatalogAsync(token);
         if (snapshot is not DesktopWorkResult<IReadOnlyList<DesktopCatalogItem>>.Succeeded current)
-            return new(1, "", null, false, "Не удалось прочитать каталог. Проверьте подключение и права.");
-        var results = await _paths.AddAsync([path], null, canWrite, current.Value, token, reuseAcrossFolders: true);
-        return results[0];
+            return [new(0, "", null, false, "Не удалось прочитать каталог. Проверьте подключение и права.")];
+        return await _paths.AddAsync(paths, null, canWrite, current.Value, token, reuseAcrossFolders: true);
+    }
+
+    internal async System.Threading.Tasks.Task<string?> VisiblePathAsync(Guid task, Guid target, CancellationToken token)
+    {
+        if (await ReadTargetsAsync(task, token) is not { } targets || !targets.Contains(target)) return null;
+        return await ResolveAsync(target, token);
     }
 
     internal async System.Threading.Tasks.Task<string> OpenAsync(Guid task, Guid target, bool folder, CancellationToken token)

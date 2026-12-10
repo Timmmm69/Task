@@ -15,7 +15,7 @@ public sealed class TaskWorkspaceViewModel : ViewModelBase
 {
     private readonly IDesktopTaskWorkspaceClient _client;
     private readonly IDesktopTasksApiClient _tasks;
-    private readonly DesktopTaskDto _source;
+    private DesktopTaskDto _source;
     private readonly Action<DesktopTaskDto> _apply;
     private readonly CancellationToken _lifetime;
     private readonly HashSet<string> _capabilities;
@@ -161,10 +161,15 @@ public sealed class TaskWorkspaceViewModel : ViewModelBase
             .Select(n => new TaskChoice(Guid.Parse(n!["id"]!.ToString()), n["name"]!.ToString())).ToArray();
     }
 
-    private System.Threading.Tasks.Task<bool> ChangeFileLinkAsync(Guid id, bool attach, CancellationToken token) =>
-        attach
-            ? Write("links", HttpMethod.Post, new() { ["sourceObjectId"] = _source.Id, ["targetObjectId"] = id, ["linkType"] = "task_file" }, token)
-            : Write($"links/{id:D}", HttpMethod.Delete, new(), token);
+    private async System.Threading.Tasks.Task<bool> ChangeFileLinkAsync(Guid id, bool attach, CancellationToken token)
+    {
+        var saved = attach
+            ? await Write("links", HttpMethod.Post, new() { ["sourceObjectId"] = _source.Id, ["targetObjectId"] = id, ["linkType"] = "task_file" }, token)
+            : await Write($"links/{id:D}", HttpMethod.Delete, new(), token);
+        if (saved && !token.IsCancellationRequested) await LoadAsync();
+        if (!saved && Documents is not null) Documents.Message = Message ?? "Не удалось сохранить связь.";
+        return saved;
+    }
 
     private async System.Threading.Tasks.Task LoadOptionsAsync()
     {
@@ -197,7 +202,11 @@ public sealed class TaskWorkspaceViewModel : ViewModelBase
             if (path == "comments" && Comment == body["body"]?.ToString()) Comment = "";
             if (path == "checklist" && method == HttpMethod.Post && CheckText == body["text"]?.ToString()) CheckText = "";
             var task = await _tasks.GetTaskByIdAsync(_source.Id, _lifetime);
-            if (task is DesktopTasksApiResult<DesktopTaskDto>.Succeeded ok) _apply(ok.Value);
+            if (task is DesktopTasksApiResult<DesktopTaskDto>.Succeeded ok)
+            {
+                _source = ok.Value;
+                _apply(ok.Value);
+            }
             else { Message = "Изменение сохранено. Обновите карточку для актуальных данных."; _loaded = false; }
             return true;
         }

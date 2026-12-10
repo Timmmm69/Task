@@ -568,7 +568,8 @@ public sealed partial class TasksViewModel : ViewModelBase, IDisposable, Control
             }
 
             ClearTransition();
-            BeginLoadDetails(value);
+            if (_refreshingDocumentTask is null || value?.Id != _refreshingDocumentTask)
+                BeginLoadDetails(value);
             NotifyMutationState();
         }
     }
@@ -1956,6 +1957,8 @@ public sealed partial class TasksViewModel : ViewModelBase, IDisposable, Control
         }
     }
 
+    private Guid? _refreshingDocumentTask;
+
     private void ApplyServerTask(DesktopTaskDto task)
     {
         CancelDetailsLoad();
@@ -1963,10 +1966,15 @@ public sealed partial class TasksViewModel : ViewModelBase, IDisposable, Control
             ? _allTasks.Select(existing => existing.Id == task.Id ? task : existing).ToArray()
             : _allTasks.Prepend(task).ToArray();
         UpdateProjectFilters();
-        ApplyFilters(task.Id);
+        var keepDocuments = Workspace?.IsChangingDocuments == true && SelectedDetails?.Id == task.Id;
+        if (keepDocuments) _refreshingDocumentTask = task.Id;
+        try { ApplyFilters(task.Id); }
+        finally { _refreshingDocumentTask = null; }
         if (SelectedItem?.Id == task.Id)
         {
-            SelectedDetails = new TaskDetailsViewModel(task, _displayLookup);
+            var details = new TaskDetailsViewModel(task, _displayLookup);
+            if (keepDocuments) SetProperty(ref _selectedDetails, details, nameof(SelectedDetails));
+            else SelectedDetails = details;
             DetailsState = TaskDetailsState.Loaded;
             DetailMessage = string.Empty;
         }

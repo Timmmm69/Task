@@ -120,7 +120,14 @@ public sealed class CatalogPathAddition(IDesktopWorkApiClient client, Func<strin
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or OperationCanceledException or System.Security.SecurityException)
                 {
-                    var result = _attempts.GetValueOrDefault(key) ?? Fail("Windows не предоставила доступ к элементу.", createdId);
+                    var reason = e switch
+                    {
+                        UnauthorizedAccessException or System.Security.SecurityException => "Windows запретила доступ к файлу или папке.",
+                        IOException when path.StartsWith(@"\\") => "Сетевой путь недоступен. Проверьте подключение и адрес папки.",
+                        FileNotFoundException or DirectoryNotFoundException => "Файл или папка больше не найдены по этому пути.",
+                        _ => "Windows не предоставила доступ к элементу."
+                    };
+                    var result = _attempts.GetValueOrDefault(key) ?? Fail(reason, createdId);
                     results.Add(result);
                 }
                 catch

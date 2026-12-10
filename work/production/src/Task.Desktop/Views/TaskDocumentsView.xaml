@@ -1,69 +1,110 @@
-<UserControl x:Class="Task.Desktop.Views.TaskDocumentsView" x:Name="DocumentsPanel" xmlns:controls="clr-namespace:Task.Desktop.Controls" controls:QuickDeleteNotice.Observe="True"
+<UserControl x:Class="Task.Desktop.Views.TaskDocumentsView" x:Name="DocumentsPanel"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Task.Desktop.Controls"
+             controls:QuickDeleteNotice.Observe="True"
+             DataContextChanged="ContextChanged" Unloaded="OnUnloaded" PreviewKeyDown="EditorKey">
     <UserControl.Resources>
-        <Style TargetType="Button" BasedOn="{StaticResource Task.Button.Secondary}">
-            <Setter Property="Margin" Value="0,4,8,4"/>
-        </Style>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="../Resources/CorporateCatalog.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
     </UserControl.Resources>
-    <StackPanel AutomationProperties.AutomationId="TaskDocuments">
-        <TextBlock Text="{Binding EmptyText}" TextWrapping="Wrap" Margin="0,4,0,4">
-            <TextBlock.Style>
-                <Style TargetType="TextBlock" BasedOn="{StaticResource Task.State.Body}">
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding HasItems}" Value="True">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </TextBlock.Style>
-        </TextBlock>
-        <ItemsControl ItemsSource="{Binding Items}">
-            <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                    <Grid controls:QuickDeleteButton.IsRow="True" Margin="0,4,0,4"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel>
-                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontWeight="SemiBold"/>
-                        <TextBlock Text="{Binding Kind}" Style="{StaticResource Task.State.Body}"/>
-                        <WrapPanel>
-                            <Button Content="Открыть" Command="{Binding DataContext.OpenCommand, ElementName=DocumentsPanel}"
-                                    CommandParameter="{Binding}" AutomationProperties.AutomationId="TaskDocumentOpen"
-                                    Visibility="{Binding CanOpen, Converter={StaticResource Task.BooleanToVisibilityConverter}}"
-                                    AutomationProperties.Name="{Binding Name, StringFormat=Открыть {0}}"/>
-                        </WrapPanel>
-                    </StackPanel>
-                    <controls:QuickDeleteButton Grid.Column="1" ToolTip="Открепить файл или папку" Subject="{Binding Name}" Confirmation="{Binding DataContext.RemoveConfirmation, ElementName=DocumentsPanel}" Command="{Binding DataContext.RemoveCommand, ElementName=DocumentsPanel}"
-                                    CommandParameter="{Binding}" AutomationProperties.AutomationId="TaskDocumentUnlink"
-                                    AutomationProperties.Name="{Binding Name, StringFormat=Отвязать {0}}"
+    <Border x:Name="DropArea" Background="Transparent" Padding="4" AllowDrop="True"
+            PreviewDragEnter="DragOverArea" PreviewDragOver="DragOverArea" PreviewDragLeave="LeaveArea" PreviewDrop="DropPaths">
+        <StackPanel AutomationProperties.AutomationId="TaskDocuments">
+            <Button x:Name="Attach" Content="Прикрепить ▾" HorizontalAlignment="Left" Click="ShowMenu"
+                    Style="{StaticResource Task.Files.Action}" AutomationProperties.Name="Прикрепить"
+                    AutomationProperties.AutomationId="TaskDocumentAttach" IsEnabled="{Binding CanAdd}"
+                    Visibility="{Binding ShowLinkEditor, Converter={StaticResource Task.BooleanToVisibilityConverter}}">
+                <Button.ContextMenu>
+                    <ContextMenu Placement="Bottom" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                        <MenuItem Header="Файлы…" Click="PickFiles" IsEnabled="{Binding CanAttachPaths}"
+                                  Visibility="{Binding ShowPathEditor, Converter={StaticResource Task.BooleanToVisibilityConverter}}"/>
+                        <MenuItem Header="Папки…" Click="PickFolders" IsEnabled="{Binding CanAttachPaths}"
+                                  Visibility="{Binding ShowPathEditor, Converter={StaticResource Task.BooleanToVisibilityConverter}}"/>
+                        <MenuItem Header="По пути…" Click="ShowPath" IsEnabled="{Binding CanAttachPaths}" AutomationProperties.AutomationId="TaskDocumentByPath"
+                                  Visibility="{Binding ShowPathEditor, Converter={StaticResource Task.BooleanToVisibilityConverter}}"/>
+                        <MenuItem Header="Из каталога…" Click="ShowCatalog" IsEnabled="{Binding CanAdd}" AutomationProperties.AutomationId="TaskDocumentFromCatalog"/>
+                    </ContextMenu>
+                </Button.ContextMenu>
+            </Button>
+            <TextBlock Text="{Binding EmptyText}" TextWrapping="Wrap" Margin="0,4,0,4">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource Task.State.Body}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasItems}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+            <ListBox x:Name="Rows" ItemsSource="{Binding Items}" Style="{StaticResource Task.DataList}"
+                     AutomationProperties.Name="Вложения задачи" Visibility="{Binding HasItems, Converter={StaticResource Task.BooleanToVisibilityConverter}}"
+                     PreviewKeyDown="RowKey" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource Task.DataList.Item}">
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+                        <Setter Property="Tag" Value="{Binding DataContext, ElementName=DocumentsPanel}"/>
+                        <Setter Property="ContextMenu">
+                            <Setter.Value>
+                                <ContextMenu DataContext="{Binding PlacementTarget, RelativeSource={RelativeSource Self}}">
+                                    <MenuItem Header="Открыть" Visibility="{Binding DataContext.CanOpen, Converter={StaticResource Task.BooleanToVisibilityConverter}}"
+                                              Command="{Binding Tag.OpenCommand}" CommandParameter="{Binding DataContext}"/>
+                                </ContextMenu>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <Grid Background="Transparent" MouseLeftButtonDown="OpenRow">
+                                <Grid.ToolTip>
+                                    <ToolTip Opened="ShowRowPath" Closed="HideRowPath"/>
+                                </Grid.ToolTip>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <Path Style="{StaticResource Catalog.EntryGlyph}" Margin="0,0,8,0"/>
+                                <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                            </Grid>
+                            <controls:QuickDeleteButton Grid.Column="1" ToolTip="Открепить файл или папку" Subject="{Binding Name}"
+                                    Confirmation="{Binding DataContext.RemoveConfirmation, ElementName=DocumentsPanel}"
+                                    Command="{Binding DataContext.RemoveCommand, ElementName=DocumentsPanel}" CommandParameter="{Binding}"
+                                    AutomationProperties.AutomationId="TaskDocumentUnlink" AutomationProperties.Name="{Binding Name, StringFormat=Отвязать {0}}"
                                     Visibility="{Binding DataContext.CanRemove, ElementName=DocumentsPanel, Converter={StaticResource Task.BooleanToVisibilityConverter}}"/>
-                    </Grid>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <Expander Header="Связать файл или папку" Style="{StaticResource Task.Card.Section}" Margin="0,8,0,0"
-                  Visibility="{Binding ShowLinkEditor, Converter={StaticResource Task.BooleanToVisibilityConverter}}"
-                  AutomationProperties.AutomationId="TaskDocumentAttach">
-            <StackPanel Margin="0,6,0,0">
-                <Label Content="Название в каталоге" Target="{Binding ElementName=CatalogQuery}"/>
-                <TextBox x:Name="CatalogQuery" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
-                         Style="{StaticResource Task.Input.Search}" Tag="Найти файл или папку…" MaxLength="200"
-                         AutomationProperties.AutomationId="TaskDocumentQuery"/>
-                <Button Content="Найти в каталоге" Command="{Binding SearchCommand}" HorizontalAlignment="Left"
-                        AutomationProperties.AutomationId="TaskDocumentSearch"/>
-                <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}" DisplayMemberPath="Name"
-                          Style="{StaticResource Task.Card.Combo}" AutomationProperties.Name="Объект каталога"
-                          AutomationProperties.AutomationId="TaskDocumentChoice"/>
-                <Button Content="Связать выбранное" Command="{Binding AddCommand}" HorizontalAlignment="Left"
-                        AutomationProperties.AutomationId="TaskDocumentLink"/>
-                <StackPanel Margin="0,8,0,0" Visibility="{Binding ShowPathEditor, Converter={StaticResource Task.BooleanToVisibilityConverter}}">
-                    <Label Content="Путь к файлу или папке" Target="{Binding ElementName=PathInput}"/>
-                    <TextBox x:Name="PathInput" Style="{StaticResource Task.Input.Text}" MaxLength="4096"
-                             Text="{Binding PathText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="TaskDocumentPath"/>
-                    <Button Content="Связать по пути" Command="{Binding AddPathCommand}" HorizontalAlignment="Left"
-                            AutomationProperties.AutomationId="TaskDocumentLinkPath"/>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <StackPanel Visibility="{Binding ShowLinkEditor, Converter={StaticResource Task.BooleanToVisibilityConverter}}">
+                <StackPanel x:Name="CatalogForm" Margin="0,4,0,0" Visibility="Collapsed">
+                    <Label Content="Название в каталоге" Target="{Binding ElementName=CatalogQuery}"/>
+                    <TextBox x:Name="CatalogQuery" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource Task.Input.Search}" Tag="Найти файл или папку…" MaxLength="200"
+                             AutomationProperties.AutomationId="TaskDocumentQuery"/>
+                    <Button Content="Найти в каталоге" Command="{Binding SearchCommand}" HorizontalAlignment="Left"
+                            AutomationProperties.AutomationId="TaskDocumentSearch"/>
+                    <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}" DisplayMemberPath="Name"
+                              Style="{StaticResource Task.Card.Combo}" AutomationProperties.Name="Объект каталога"
+                              AutomationProperties.AutomationId="TaskDocumentChoice"/>
+                    <Button Content="Связать выбранное" Command="{Binding AddCommand}" HorizontalAlignment="Left"
+                            AutomationProperties.AutomationId="TaskDocumentLink"/>
                 </StackPanel>
+                <Grid Visibility="{Binding ShowPathEditor, Converter={StaticResource Task.BooleanToVisibilityConverter}}">
+                    <StackPanel x:Name="PathForm" Margin="0,4,0,0" Visibility="Collapsed">
+                        <Label Content="Путь к файлу или папке" Target="{Binding ElementName=PathInput}"/>
+                        <TextBox x:Name="PathInput" Style="{StaticResource Task.Input.Text}" MaxLength="4096"
+                                 Text="{Binding PathText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.AutomationId="TaskDocumentPath"/>
+                        <Button Content="Связать по пути" Command="{Binding AddPathCommand}" HorizontalAlignment="Left"
+                                AutomationProperties.AutomationId="TaskDocumentLinkPath"/>
+                    </StackPanel>
+                </Grid>
             </StackPanel>
-        </Expander>
-        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,4,0,0"
-                   Style="{StaticResource Task.State.Body}" AutomationProperties.LiveSetting="Polite"/>
-    </StackPanel>
+            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,4,0,0"
+                       Style="{StaticResource Task.State.Body}" AutomationProperties.LiveSetting="Polite"/>
+        </StackPanel>
+    </Border>
 </UserControl>
