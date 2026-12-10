@@ -27,13 +27,16 @@ public sealed partial class PostgresProductApiTests
         foreach (var delivery in await worker.ClaimReminderDeliveriesAsync("auto-test", Guid.NewGuid(), TimeSpan.FromMinutes(1), 100)) await worker.DeliverReminderAsync(delivery);
     }
 
-    [RequiresPostgresFact]
-    public async System.Threading.Tasks.Task AutomaticDeadline_UpgradePreservesScheduledZeroOffsetDelivery()
+    [RequiresPostgresTheory]
+    [InlineData(null)]
+    [InlineData(21)]
+    public async System.Threading.Tasks.Task AutomaticDeadline_PreservesScheduledZeroOffsetDelivery(int? initialSchemaVersion)
     {
-        using var db = Database.Create(21)!;
+        using var db = Database.Create(initialSchemaVersion)!;
         DeadlineRoles(db);
         var id = DeadlineTask(db, DateTimeOffset.UtcNow.AddHours(1), new() { ["deadlineReminderOffsetMinutes"] = 0 });
         var originalRule = DeadlineValue<Guid>(db, "SELECT id FROM calendar.reminders WHERE target_object_id=$1", id);
+        await db.Runtime.CreateMigrator().ApplyPendingAsync();
         await db.Runtime.CreateMigrator().ApplyPendingAsync();
 
         var due = DateTimeOffset.UtcNow.AddSeconds(-5);
