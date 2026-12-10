@@ -115,10 +115,21 @@ internal sealed class PersonalApplicationContext(
     private bool _disposed;
     private PersonalBackupService BackupService => new(_paths, _ownership ?? throw new PersonalStoreBusyException());
     public ApplicationMode Mode => ApplicationMode.Personal;
+    public event Action? ReadyToPersistMode;
+    public event Action? StartupCancelled;
+    public void SetModeTransitionPending(bool value)
+    {
+        if (_window is not null) _window.IsEnabled = !value;
+    }
     public global::System.Threading.Tasks.Task StartAsync()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        try { _ownership = PersonalStoreOwnership.Acquire(_paths); Open(); ShowPersonal(); }
+        try
+        {
+            _ownership = PersonalStoreOwnership.Acquire(_paths);
+            Open();
+            ShowPersonal();
+        }
         catch (Exception error) { ShowRecovery(error); }
         return global::System.Threading.Tasks.Task.CompletedTask;
     }
@@ -134,6 +145,7 @@ internal sealed class PersonalApplicationContext(
         window.BackupRequested += Backup;
         window.RestoreRequested += Restore;
         Show(window);
+        ReadyToPersistMode?.Invoke();
         analytics?.ModeOpened(Mode);
     }
     private void ShowRecovery(Exception error)
@@ -159,6 +171,14 @@ internal sealed class PersonalApplicationContext(
         application.MainWindow = next;
         next.Show();
         if (old is not null) { old.Closed -= OnClosed; if (old is PersonalWindow personal) personal.CloseForContextTransition(); else old.Close(); old.DataContext = null; }
+    }
+    public void Reactivate()
+    {
+        if (_window is null) return;
+        application.MainWindow = _window;
+        _window.IsEnabled = true;
+        if (!_window.IsVisible) _window.Show();
+        _window.Activate();
     }
     private void Backup()
     {
@@ -197,11 +217,19 @@ internal sealed class PersonalApplicationContext(
         }
     }
     private void ReportFailure(string message, Exception error) => PersonalConfirmationDialog.Notice(_window!, "Не удалось выполнить действие", message, error.Message);
-    public global::System.Threading.Tasks.Task<bool> PrepareSwitchAsync() => _model is null
-        ? global::System.Threading.Tasks.Task.FromResult(true)
-        : ModeSwitchGuard.PrepareAsync(_model.InspectDrafts(), () => !_model.IsBusy,
+    public async global::System.Threading.Tasks.Task<bool> PrepareSwitchAsync()
+    {
+        if (_model is null) return true;
+        var editors = _window is PersonalWindow window ? window.InspectEditors() : _model.InspectDrafts();
+        return await ModeSwitchGuard.PrepareAsync(editors, () => !_model.IsBusy,
             (names, canSave) => ModeSwitchDialog.Choose(_window!, names, canSave));
-    private void OnClosed(object? sender, EventArgs e) { if (!_disposed) shutdown(); }
+    }
+    private void OnClosed(object? sender, EventArgs e)
+    {
+        if (_disposed) return;
+        if (StartupCancelled is { } cancel) cancel();
+        else shutdown();
+    }
     public void Dispose()
     {
         if (_disposed) return;

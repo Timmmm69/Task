@@ -87,7 +87,8 @@ public sealed class InteractionsViewModel : ViewModelBase, IDisposable
         {
             await Controls.QuickDeleteButton.AnimateConfirmedRemovalAsync();
             Items = Items.Where(value => value.Id != item.Id).ToArray();
-            if (Details?.Id == item.Id) { Details = null; Participants = []; } Message = "Взаимодействие перемещено в корзину.";
+            if (Details?.Id == item.Id) { Details = null; Participants = []; }
+            Message = "Взаимодействие перемещено в корзину.";
             return next;
         }
         if (result is DesktopWorkResult<bool>.ServerUnavailable or DesktopWorkResult<bool>.MalformedResponse)

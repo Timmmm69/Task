@@ -28,6 +28,11 @@ public partial class App : global::System.Windows.Application
                 ApplicationMode.Personal => new PersonalApplicationContext(this, directory, Shutdown, SwitchMode, SwitchToCorporate, Analytics),
                 ApplicationMode.Corporate => new CorporateApplicationContext(this, directory, Shutdown, SwitchMode, Analytics),
                 _ => throw new ArgumentOutOfRangeException(nameof(mode)),
+            }, error =>
+            {
+                Console.Error.WriteLine(error);
+                MessageBox.Show("Не удалось сохранить выбранное пространство. Проверьте доступ к локальным настройкам.",
+                    "Выбор пространства", MessageBoxButton.OK, MessageBoxImage.Warning);
             });
             if (!await _lifecycle.RestoreAsync())
             {
@@ -91,7 +96,7 @@ public partial class App : global::System.Windows.Application
         base.OnExit(e);
     }
 
-    private static string GetDesktopDataDirectory()
+    internal static string GetDesktopDataDirectory()
     {
         const string variable = "TASK_DESKTOP_DATA_DIRECTORY";
         var configured = Environment.GetEnvironmentVariable(variable);

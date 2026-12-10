@@ -206,7 +206,7 @@ public sealed class SettingsWindowsTests
             foreach (var nested in Descendants<T>(child)) yield return nested;
         }
     }
-    private static void Save(FrameworkElement view, string name)
+    internal static void Save(FrameworkElement view, string name)
     {
         Drain();
         var directory = Environment.GetEnvironmentVariable("TASK_FOUR_UI_EVIDENCE_DIRECTORY");

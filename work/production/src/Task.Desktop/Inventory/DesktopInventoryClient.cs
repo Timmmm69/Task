@@ -1,4 +1,5 @@
 using System.Net;
+using System.IO;
 using System.Net.Http;
 using System.Text.Json;
 using Task.Application.Inventory;
@@ -8,6 +9,8 @@ using Async = System.Threading.Tasks;
 namespace Task.Desktop.Inventory;
 
 internal sealed class InventoryAccessException(string message) : Exception(message);
+internal sealed class InventoryWriteUnconfirmedException() : IOException(
+    "Сервер не подтвердил результат записи. Проверьте обновлённые данные склада.");
 
 public interface IDesktopInventoryClient
 {
@@ -42,8 +45,14 @@ internal sealed class CorporateInventoryClient(HttpClient http, Uri endpoint, Se
         switch (result)
         {
             case AuthenticatedGetResult.Response { StatusCode: HttpStatusCode.OK } ok:
-                return JsonSerializer.Deserialize<T>(ok.Body, InventoryJson.Options)
-                    ?? throw new InventoryValidationException("Сервер вернул пустой ответ.");
+                try
+                {
+                    var value = JsonSerializer.Deserialize<T>(ok.Body, InventoryJson.Options);
+                    if (value is not null) return value;
+                    if (command is not null) throw new InventoryWriteUnconfirmedException();
+                    throw new InventoryValidationException("Сервер вернул пустой ответ.");
+                }
+                catch (JsonException) when (command is not null) { throw new InventoryWriteUnconfirmedException(); }
             case AuthenticatedGetResult.Response { StatusCode: HttpStatusCode.Conflict }:
                 throw new InventoryConflictException();
             case AuthenticatedGetResult.Response { StatusCode: HttpStatusCode.Forbidden }:
@@ -60,6 +69,7 @@ internal sealed class CorporateInventoryClient(HttpClient http, Uri endpoint, Se
             case AuthenticatedGetResult.Response { StatusCode: HttpStatusCode.NotFound }:
                 throw new InventoryValidationException("Вкладка требует обновления сервера компании.");
             default:
+                if (command is not null) throw new InventoryWriteUnconfirmedException();
                 throw new InventoryValidationException("Склад недоступен. Обновите данные перед повторной попыткой.");
         }
     }

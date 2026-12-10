@@ -5,8 +5,13 @@
              Loaded="OnLoaded" Unloaded="OnUnloaded" IsVisibleChanged="OnVisibleChanged"
              AutomationProperties.Name="Склад материалов">
     <Grid>
-        <web:WebView2CompositionControl x:Name="Browser"/>
-        <TextBlock x:Name="Unavailable" Visibility="Collapsed" Margin="24" TextWrapping="Wrap"
-                   Style="{StaticResource Task.Workspace.Body}" AutomationProperties.LiveSetting="Polite"/>
+        <Grid x:Name="BrowserHost"/>
+        <StackPanel x:Name="Unavailable" Visibility="Collapsed" Margin="24" VerticalAlignment="Center"
+                    HorizontalAlignment="Center" MaxWidth="440">
+            <TextBlock x:Name="UnavailableText" TextWrapping="Wrap" TextAlignment="Center"
+                       Style="{StaticResource Task.Workspace.Body}" AutomationProperties.LiveSetting="Polite"/>
+            <Button x:Name="Retry" Content="Повторить" Margin="0,16,0,0" HorizontalAlignment="Center"
+                    Style="{StaticResource Task.Workspace.Button}" Click="OnRetry"/>
+        </StackPanel>
     </Grid>
 </UserControl>

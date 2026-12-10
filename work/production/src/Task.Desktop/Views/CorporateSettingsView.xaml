@@ -204,6 +204,14 @@
                         <views:AnalyticsPrivacyView/>
                     </Border>
                     <Border Style="{StaticResource Settings.Card}"
+                            Visibility="{Binding IsProfileSettings, Converter={StaticResource Task.BooleanToVisibilityConverter}}">
+                        <StackPanel>
+                            <TextBlock Text="При закрытии окна" Style="{StaticResource Corporate.Management.Heading}"
+                                       Margin="0,0,0,6" AutomationProperties.HeadingLevel="Level3"/>
+                            <views:WindowCloseSettingsView/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Settings.Card}"
                             DataContext="{Binding DataContext.WorkPreferences, RelativeSource={RelativeSource AncestorType=Window}}"
                             Visibility="{Binding IsReady, Converter={StaticResource Task.BooleanToVisibilityConverter}}">
                         <StackPanel MaxWidth="300" HorizontalAlignment="Left">

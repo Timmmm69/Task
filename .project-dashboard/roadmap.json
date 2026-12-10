@@ -275,10 +275,11 @@
         "work/production/tests/Task.Tests/InventoryAccountingTests.cs",
         "work/production/tests/Task.Tests/PostgresInventoryTests.cs",
         "work/production/tests/Task.ServiceHosts.Tests/InventoryEndpointsTests.cs",
+        "work/production/tests/Task.Desktop.Tests/InventoryRecoveryWindowsTests.cs",
         "work/production/tests/Task.Desktop.Tests/Personal/PersonalShellViewModelTests.cs"
       ],
-      "note": "Проверены переходы из трёх показателей, карточка поставщика, локальное хранение в Personal, права API, PostgreSQL 16 и сохранность партий и FIFO. Проверка Windows и складской копии описана в work/customer-feedback/STATE.md.",
-      "updated_at": "2026-11-26",
+      "note": "Проверены переходы из трёх показателей, карточка поставщика, локальное хранение в Personal, права API, PostgreSQL 16 и сохранность партий и FIFO. Проверка Windows и складской копии описана в work/customer-feedback/STATE.md. В Windows подтверждены восстановление черновиков после сбоя WebView2 и сна, а также сверка записи после тайм-аута без повторного движения.",
+      "updated_at": "2026-12-11",
       "priority": 2,
       "dependencies": [],
       "blocked_by": [],

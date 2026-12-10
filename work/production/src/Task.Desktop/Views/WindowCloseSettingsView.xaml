@@ -1,0 +1,18 @@
+<UserControl x:Class="Task.Desktop.Views.WindowCloseSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             IsVisibleChanged="OnVisibilityChanged">
+    <StackPanel>
+        <ComboBox x:Name="ActionPicker" HorizontalAlignment="Left" MinWidth="235"
+                  AutomationProperties.Name="При закрытии окна" AutomationProperties.AutomationId="WindowCloseAction"
+                  SelectionChanged="OnActionChanged">
+            <ComboBoxItem Content="Сворачивать в системный трей"/>
+            <ComboBoxItem Content="Полностью закрывать приложение"/>
+        </ComboBox>
+        <TextBlock Text="Выбор сразу сохраняется для обоих пространств на этом компьютере. При полном выходе фоновые уведомления перестанут поступать до следующего запуска."
+                   TextWrapping="Wrap" Foreground="{DynamicResource Task.Brush.Text.Secondary}" Margin="0,8,0,0"/>
+        <TextBlock x:Name="SaveError" Text="Не удалось сохранить выбор. Проверьте доступ к локальным настройкам и повторите попытку."
+                   Foreground="{DynamicResource Task.Brush.Semantic.Critical}" TextWrapping="Wrap" Margin="0,6,0,0"
+                   Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
+    </StackPanel>
+</UserControl>

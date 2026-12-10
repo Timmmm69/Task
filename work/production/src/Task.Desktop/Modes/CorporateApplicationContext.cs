@@ -35,6 +35,13 @@ internal sealed class CorporateApplicationContext : IApplicationExecutionContext
     private readonly Action _switchMode;
     private readonly ProductAnalytics? _analytics;
     public ApplicationMode Mode => ApplicationMode.Corporate;
+    public event Action? ReadyToPersistMode;
+    public event Action? StartupCancelled;
+    public void SetModeTransitionPending(bool value)
+    {
+        var window = _mainWindow ?? (Window?)_bootstrapWindow ?? _authWindow;
+        if (window is not null) window.IsEnabled = !value;
+    }
 
     public CorporateApplicationContext(global::System.Windows.Application application, string dataDirectory,
         Action shutdown, Action switchMode, ProductAnalytics? analytics = null)
@@ -49,20 +56,19 @@ internal sealed class CorporateApplicationContext : IApplicationExecutionContext
     public async global::System.Threading.Tasks.Task<bool> PrepareSwitchAsync()
     {
         if (_mainWindow?.DataContext is not MainWindowViewModel shell) return true;
-        if (ModeSwitchGuard.HasPendingOperations(ModeSwitchGuard.Inspect(shell)))
+        var window = _mainWindow;
+        if (ModeSwitchGuard.HasPendingOperations(window.InspectEditors()))
         {
             MessageBox.Show(_mainWindow, "Результат операции ещё не подтверждён. Дождитесь завершения или проверьте исходный запрос, затем повторите переключение.",
                 "Смена режима", MessageBoxButton.OK, MessageBoxImage.Information);
             return false;
         }
-        var window = _mainWindow;
         window.IsEnabled = false;
         try
         {
-            var prepared = await ModeSwitchGuard.PrepareAsync(ModeSwitchGuard.Inspect(shell),
+            return await ModeSwitchGuard.PrepareAsync(window.InspectEditors(),
                 () => shell.IsConnected && _mainSessionService?.CurrentState == SessionAuthState.SignedIn,
                 (names, canSave) => ModeSwitchDialog.Choose(window, names, canSave));
-            return prepared;
         }
         finally { if (window.IsVisible) window.IsEnabled = true; }
     }
@@ -101,7 +107,8 @@ internal sealed class CorporateApplicationContext : IApplicationExecutionContext
                 "Ошибка запуска «Варава Дент»",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
-            BeginShutdown();
+            if (StartupCancelled is { } cancelled) cancelled();
+            else BeginShutdown();
         }
     }
 
@@ -173,6 +180,7 @@ internal sealed class CorporateApplicationContext : IApplicationExecutionContext
 
         if (_workflow.IsReady)
         {
+            ReadyToPersistMode?.Invoke();
             BeginBootstrap();
         }
         else if (_mainWindow is not null)
@@ -400,8 +408,19 @@ internal sealed class CorporateApplicationContext : IApplicationExecutionContext
         _authWindow = null;
         if (_workflow?.IsReady != true)
         {
-            BeginShutdown();
+            if (StartupCancelled is { } cancelled) cancelled();
+            else BeginShutdown();
         }
+    }
+
+    public void Reactivate()
+    {
+        var window = _mainWindow ?? (Window?)_bootstrapWindow ?? _authWindow;
+        if (window is null) return;
+        _application.MainWindow = window;
+        window.IsEnabled = true;
+        if (!window.IsVisible) window.Show();
+        window.Activate();
     }
 
     private void OnMainWindowClosed(object? sender, EventArgs e)

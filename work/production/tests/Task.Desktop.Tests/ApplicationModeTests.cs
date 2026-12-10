@@ -27,6 +27,66 @@ public sealed class ApplicationModeTests : IDisposable
     }
 
     [Fact]
+    public async global::System.Threading.Tasks.Task UnconfiguredCorporateStartup_DoesNotReplacePreviousModeUntilAuthenticationSucceeds()
+    {
+        var personal = new FakeContext(ApplicationMode.Personal);
+        var corporate = new FakeContext(ApplicationMode.Corporate) { DelayModePersistence = true };
+        using var lifecycle = new ApplicationModeLifecycle(Preference, mode => mode == ApplicationMode.Personal ? personal : corporate);
+
+        await lifecycle.SwitchAsync(ApplicationMode.Personal);
+        await lifecycle.SwitchAsync(ApplicationMode.Corporate);
+
+        Assert.Equal(ApplicationMode.Personal, Preference.Load());
+        corporate.ConfirmReady();
+        Assert.Equal(ApplicationMode.Corporate, Preference.Load());
+    }
+
+    [Fact]
+    public async global::System.Threading.Tasks.Task CancelledCorporateSetup_PreservesPreviousStartupMode()
+    {
+        var personal = new FakeContext(ApplicationMode.Personal);
+        var corporate = new FakeContext(ApplicationMode.Corporate) { DelayModePersistence = true };
+        using var lifecycle = new ApplicationModeLifecycle(Preference, mode => mode == ApplicationMode.Personal ? personal : corporate);
+
+        await lifecycle.SwitchAsync(ApplicationMode.Personal);
+        await lifecycle.SwitchAsync(ApplicationMode.Corporate);
+        corporate.CancelStartup(); // Equivalent to closing the unfinished setup window.
+
+        Assert.Equal(ApplicationMode.Personal, Preference.Load());
+        Assert.Same(personal, lifecycle.Current);
+        Assert.False(personal.Disposed);
+        Assert.True(corporate.Disposed);
+    }
+
+    [Fact]
+    public async global::System.Threading.Tasks.Task SelectingCurrentPersonalMode_CancelsPendingCorporateSetup()
+    {
+        var personal = new FakeContext(ApplicationMode.Personal);
+        var corporate = new FakeContext(ApplicationMode.Corporate) { DelayModePersistence = true };
+        using var lifecycle = new ApplicationModeLifecycle(Preference, mode => mode == ApplicationMode.Personal ? personal : corporate);
+
+        await lifecycle.SwitchAsync(ApplicationMode.Personal);
+        await lifecycle.SwitchAsync(ApplicationMode.Corporate);
+        Assert.True(await lifecycle.SwitchAsync(ApplicationMode.Personal));
+
+        Assert.Same(personal, lifecycle.Current);
+        Assert.False(personal.Disposed);
+        Assert.True(corporate.Disposed);
+        Assert.Equal(ApplicationMode.Personal, Preference.Load());
+    }
+
+    [Fact]
+    public async global::System.Threading.Tasks.Task UnavailableConfiguredCorporateServer_DoesNotClearStoredMode()
+    {
+        Preference.Save(ApplicationMode.Corporate);
+        var corporate = new FakeContext(ApplicationMode.Corporate) { DelayModePersistence = true };
+        using var lifecycle = new ApplicationModeLifecycle(Preference, _ => corporate);
+
+        Assert.True(await lifecycle.RestoreAsync());
+        Assert.Equal(ApplicationMode.Corporate, Preference.Load());
+    }
+
+    [Fact]
     public async global::System.Threading.Tasks.Task FactoryFailure_PreservesOldModeAndContext()
     {
         var personal = new FakeContext(ApplicationMode.Personal);
@@ -108,13 +168,16 @@ public sealed class ApplicationModeTests : IDisposable
     }
 
     [Fact]
-    public async global::System.Threading.Tasks.Task CleanSwitch_DisposesOldContextBeforeStartingNewOne()
+    public async global::System.Threading.Tasks.Task ConfirmedCorporateSwitch_DisposesPreviousContextOnlyAfterAuthentication()
     {
         var old = new FakeContext(ApplicationMode.Personal);
-        var next = new FakeContext(ApplicationMode.Corporate) { OnStart = () => Assert.True(old.Disposed) };
+        var next = new FakeContext(ApplicationMode.Corporate) { DelayModePersistence = true };
         using var lifecycle = new ApplicationModeLifecycle(Preference, mode => mode == ApplicationMode.Personal ? old : next);
         await lifecycle.SwitchAsync(ApplicationMode.Personal);
         Assert.True(await lifecycle.SwitchAsync(ApplicationMode.Corporate));
+        Assert.Same(old, lifecycle.Current);
+        Assert.False(old.Disposed);
+        next.ConfirmReady();
         Assert.True(old.Lifetime.IsCancellationRequested);
         Assert.Same(next, lifecycle.Current);
     }
@@ -129,6 +192,21 @@ public sealed class ApplicationModeTests : IDisposable
         Assert.Same(old, lifecycle.Current);
         Assert.False(old.Disposed);
         Assert.Equal(ApplicationMode.Corporate, Preference.Load());
+    }
+
+    [Fact]
+    public async global::System.Threading.Tasks.Task PersonalRecovery_PreservesCorporateUntilLocalStoreOpens()
+    {
+        var personal = new FakeContext(ApplicationMode.Personal) { DelayModePersistence = true };
+        var corporate = new FakeContext(ApplicationMode.Corporate);
+        using var lifecycle = new ApplicationModeLifecycle(Preference, mode => mode == ApplicationMode.Personal ? personal : corporate);
+        await lifecycle.SwitchAsync(ApplicationMode.Corporate);
+        await lifecycle.SwitchAsync(ApplicationMode.Personal);
+        Assert.Same(corporate, lifecycle.Current);
+        Assert.Equal(ApplicationMode.Corporate, Preference.Load());
+        personal.ConfirmReady();
+        Assert.Same(personal, lifecycle.Current);
+        Assert.Equal(ApplicationMode.Personal, Preference.Load());
     }
 
     [Fact]
@@ -212,17 +290,25 @@ public sealed class ApplicationModeTests : IDisposable
         public ApplicationMode Mode => mode;
         public bool Disposed { get; private set; }
         public bool AllowSwitch { get; init; } = true;
+        public bool DelayModePersistence { get; init; }
+        public event Action? ReadyToPersistMode;
+        public event Action? StartupCancelled;
+        public void SetModeTransitionPending(bool value) { }
         public Action? OnStart { get; init; }
         public global::System.Threading.Tasks.Task? Startup { get; init; }
         public async global::System.Threading.Tasks.Task StartAsync()
         {
             OnStart?.Invoke();
+            if (!DelayModePersistence) ReadyToPersistMode?.Invoke();
             if (Startup is not null)
             {
                 try { await Startup.WaitAsync(_lifetime.Token); }
                 catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
             }
         }
+        public void ConfirmReady() => ReadyToPersistMode?.Invoke();
+        public void CancelStartup() => StartupCancelled?.Invoke();
+        public void Reactivate() { }
         public global::System.Threading.Tasks.Task<bool> PrepareSwitchAsync() => global::System.Threading.Tasks.Task.FromResult(AllowSwitch);
         public void Dispose() { Disposed = true; _lifetime.Cancel(); }
     }

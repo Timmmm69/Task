@@ -55,9 +55,8 @@ public static class ViewState
                 window.Close();
             }
             // DisposeAsync may complete synchronously when no preferences changed.
-            // Corporate Close must run after the current WPF Closing event unwinds.
-            if (window is MainWindow) _ = window.Dispatcher.BeginInvoke((Action)CompleteClose);
-            else CompleteClose();
+            // Close only after the current WPF Closing event has unwound.
+            _ = window.Dispatcher.BeginInvoke((Action)CompleteClose);
         }
         void Closed(object? sender, EventArgs args)
         {

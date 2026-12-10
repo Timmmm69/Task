@@ -27,6 +27,8 @@ public partial class PersonalWindow : Window
     private PersonalWindowsNotifications? _windowsNotifications;
     private Notifications.WindowsToastPresenter? _toast;
     private bool _explicitExit;
+    private bool _closeApproved;
+    private bool _closingInProgress;
     private bool? _autostartApplied;
     private readonly bool _enableWindowsIntegrations;
     public PersonalWindow(PersonalApplicationModel model) : this(model, true) { }
@@ -94,7 +96,12 @@ public partial class PersonalWindow : Window
         {
             WindowsUxLayout.FitStartupWindowToPrimaryWorkArea(this);
             if (!_enableWindowsIntegrations) return;
-            _windowsNotifications = new(this, () => { _explicitExit = true; Close(); }, "Варава Дент · Personal · работает в фоне");
+            _windowsNotifications = new(this, () =>
+            {
+                if (_closingInProgress) return;
+                _explicitExit = true;
+                Close();
+            }, "Варава Дент · Personal · работает в фоне");
             _toast = new(Dispatcher, ActivatePersonalNotification);
             _shell.BackgroundAvailable = _windowsNotifications.IsAvailable;
         };
@@ -102,13 +109,63 @@ public partial class PersonalWindow : Window
         if (_enableWindowsIntegrations) SystemEvents.PowerModeChanged += OnPowerModeChanged;
         Closed += (_, _) => { _closed = true; _schedulerTimer.Stop(); SystemEvents.PowerModeChanged -= OnPowerModeChanged; _toast?.Dispose(); _windowsNotifications?.Dispose(); _shell.PropertyChanged -= OnRouteChanged; _shell.Palette.FocusRequested -= OnPaletteFocus; _shell.Palette.Closed -= OnPaletteClosed; _shell.InboxCaptureRequested -= OnInboxCapture; _shell.Dispose(); };
     }
+    internal IReadOnlyList<ModeSwitchEditor> InspectEditors() =>
+        [.. _model.InspectDrafts(), new("Материалы", () => InventorySurface.HasUnsavedDraft,
+            () => InventorySurface.HasPendingOperation, null)];
+
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
-        if (!_explicitExit && !_model.IsDisposed && !Infrastructure.ViewState.IsCompletingClose(this) && _windowsNotifications?.IsAvailable == true)
-        { e.Cancel = true; Hide(); }
-        base.OnClosing(e);
+        _closingInProgress = true;
+        try
+        {
+            if (!_closed && !_model.IsDisposed)
+            {
+                if (!_explicitExit && !_closeApproved && _windowsNotifications?.IsAvailable == true
+                    && !Infrastructure.WindowClosePreference.Current.ExitOnClose())
+                {
+                    Hide();
+                    e.Cancel = true;
+                    base.OnClosing(e);
+                    return;
+                }
+                var canClose = CorporateCloseGuard.CanClose(InspectEditors, _closeApproved,
+                    names => PersonalConfirmationDialog.Confirm(this, "Несохранённые изменения",
+                        $"При выходе будут потеряны изменения:\n• {string.Join("\n• ", names)}", "Выйти без сохранения"),
+                    () => PersonalConfirmationDialog.Notice(this, "Операция ещё выполняется",
+                        "Дождитесь завершения операции, затем повторите выход."),
+                    () => _model.IsBusy);
+                if (!canClose && !_closed)
+                {
+                    e.Cancel = true;
+                    ResetCloseApproval();
+                    return;
+                }
+                _closeApproved = true;
+            }
+            base.OnClosing(e);
+            if (e.Cancel && (!Infrastructure.ViewState.IsClosePending(this) || Infrastructure.ViewState.IsCompletingClose(this)))
+                ResetCloseApproval();
+        }
+        finally { _closingInProgress = false; }
     }
-    internal void CloseForContextTransition() { _closed = true; _schedulerTimer.Stop(); _toast?.Dispose(); _explicitExit = true; Close(); }
+    private void ResetCloseApproval()
+    {
+        _closeApproved = false;
+        _explicitExit = false;
+        if (Infrastructure.ViewState.IsCompletingClose(this)) IsEnabled = true;
+    }
+    protected override void OnClosed(EventArgs e)
+    {
+        InventorySurface.DisposeForApplicationExit();
+        base.OnClosed(e);
+    }
+    internal void CloseForContextTransition()
+    {
+        _closed = true;
+        _schedulerTimer.Stop();
+        _toast?.Dispose();
+        if (!_closingInProgress) Close();
+    }
     private void ActivatePersonalNotification(Guid id, string action)
     {
         if (_closed || _model.IsDisposed) return;

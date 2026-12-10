@@ -82,7 +82,7 @@
             <views:PersonalProjectsView DataContext="{Binding Planning}" Visibility="{Binding DataContext.IsProjects,ElementName=RootWindow,Converter={StaticResource Task.BooleanToVisibilityConverter}}"/>
             <views:CalendarView x:Name="CalendarSurface" DataContext="{Binding Calendar}" Visibility="{Binding DataContext.IsCalendar,ElementName=RootWindow,Converter={StaticResource Task.BooleanToVisibilityConverter}}"/>
             <views:PersonalRemindersView DataContext="{Binding Planning}" Visibility="{Binding DataContext.IsNotifications,ElementName=RootWindow,Converter={StaticResource Task.BooleanToVisibilityConverter}}"/>
-            <inv:InventoryView DataContext="{Binding Inventory}" Visibility="{Binding DataContext.IsInventory,ElementName=RootWindow,Converter={StaticResource Task.BooleanToVisibilityConverter}}"/>
+            <inv:InventoryView x:Name="InventorySurface" DataContext="{Binding Inventory}" Visibility="{Binding DataContext.IsInventory,ElementName=RootWindow,Converter={StaticResource Task.BooleanToVisibilityConverter}}"/>
             <views:PersonalWorkspaceView DataContext="{Binding Workspace}" Visibility="{Binding DataContext.IsWorkspace,ElementName=RootWindow,Converter={StaticResource Task.BooleanToVisibilityConverter}}" BackupRequested="OnBackup" RestoreRequested="OnRestore" BackgroundRequested="OnBackground"/>
         </Grid>
         <views:AnalyticsNoticeView Grid.Row="2" Grid.Column="1"/>

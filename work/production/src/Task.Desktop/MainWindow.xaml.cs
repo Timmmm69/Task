@@ -76,6 +76,10 @@ public partial class MainWindow : Window
     internal Action? OperationPendingOverride { get; set; }
     internal Func<bool>? TrayAvailableOverride { get; set; }
 
+    internal IReadOnlyList<ModeSwitchEditor> InspectEditors() =>
+        [.. ModeSwitchGuard.Inspect(_viewModel), new("Материалы", () => InventorySurface.HasUnsavedDraft,
+            () => InventorySurface.HasPendingOperation, null)];
+
     protected override void OnClosing(CancelEventArgs e)
     {
         _closingInProgress = true;
@@ -92,7 +96,8 @@ public partial class MainWindow : Window
             base.OnClosing(e);
             return;
         }
-        if (!_explicitExit && !_closeApproved && (TrayAvailableOverride?.Invoke() ?? _tray?.IsAvailable == true))
+        if (!_explicitExit && !_closeApproved && (TrayAvailableOverride?.Invoke() ?? _tray?.IsAvailable == true)
+            && !Infrastructure.WindowClosePreference.Current.ExitOnClose())
         {
             e.Cancel = true;
             Hide();
@@ -100,7 +105,7 @@ public partial class MainWindow : Window
             return;
         }
         var canClose = CorporateCloseGuard.CanClose(
-            () => _authenticationTransitionClose || _modeTransitionClose ? [] : ModeSwitchGuard.Inspect(_viewModel), _closeApproved,
+            () => _authenticationTransitionClose || _modeTransitionClose ? [] : InspectEditors(), _closeApproved,
             ConfirmCloseOverride ?? ConfirmDiscardOnClose, OperationPendingOverride ?? ShowPendingOperation);
         // A modal dialog pumps messages. A mandatory transition raised inside it
         // joins this close rather than recursively calling WPF's Close().
@@ -169,6 +174,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        InventorySurface.DisposeForApplicationExit();
         DisposeNotifications();
         if (_viewModel.Tasks is { } tasks)
         {

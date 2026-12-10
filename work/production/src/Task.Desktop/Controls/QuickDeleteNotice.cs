@@ -50,10 +50,15 @@ public static class QuickDeleteNotice
         {
             host = new ScrollViewer
             {
-                Content = new StackPanel(), MaxHeight = 180, MaxWidth = 500,
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                Margin = new Thickness(12, 0, 12, 24), Focusable = false
+                Content = new StackPanel(),
+                MaxHeight = 180,
+                MaxWidth = 500,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Margin = new Thickness(12, 0, 12, 24),
+                Focusable = false
             };
             Grid.SetColumnSpan(host, Math.Max(1, root.ColumnDefinitions.Count));
             Grid.SetRowSpan(host, Math.Max(1, root.RowDefinitions.Count));
@@ -81,8 +86,11 @@ public static class QuickDeleteNotice
         contents.Children.Add(label);
         var notice = new Border
         {
-            Padding = new Thickness(12, 4, 4, 4), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
-            Margin = new Thickness(0, 2, 0, 2), Child = contents
+            Padding = new Thickness(12, 4, 4, 4),
+            CornerRadius = new CornerRadius(8),
+            BorderThickness = new Thickness(1),
+            Margin = new Thickness(0, 2, 0, 2),
+            Child = contents
         };
         notice.SetResourceReference(Border.BackgroundProperty, "Task.Brush.Surface.Base");
         notice.SetResourceReference(Border.BorderBrushProperty, "Task.Brush.Border.Default");

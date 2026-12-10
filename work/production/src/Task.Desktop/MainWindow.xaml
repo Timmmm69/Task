@@ -1410,7 +1410,7 @@
                     </Style>
                 </views:WorkHubView.Style>
             </views:WorkHubView>
-            <inv:InventoryView DataContext="{Binding Inventory}"
+            <inv:InventoryView x:Name="InventorySurface" DataContext="{Binding Inventory}"
                                Visibility="{Binding DataContext.IsInventorySectionSelected, ElementName=RootWindow, Converter={StaticResource Task.BooleanToVisibilityConverter}}" />
             <views:AdministrationView DataContext="{Binding Administration}">
                 <views:AdministrationView.Style>

@@ -249,19 +249,28 @@
     }
 
     const emptyData = () => ({version:1,materials:[],suppliers:[],units:[],movements:[],demo:false});
-    let state=emptyData(),ledger=calculateLedger(state),access=null,corporate=false,writing=false,requestId=0;
+    const requestTimeoutMs=45000;
+    let state=emptyData(),ledger=calculateLedger(state),access=null,corporate=false,writing=false,requestId=0,restoredState=null,outcomeUnknown=false;
     let filter='all', search='',expandedMaterial=null,expandedSupplier=null,expandedMovement=null,showFullHistory=false;
     let mode=null,draft=null,catalogTab='materials',editingItemId=null,miniForm=null,toastTimer=null;
     let supplierCard=null,initialDraft=null;
     const bridge=window.chrome?.webview;
+    const pageId=crypto.randomUUID();
+    let formChanges={},readPromise=null;
     const requests=new Map();
+    const notifyHost=(type,data={})=>bridge?.postMessage({type,pageId,...data});
     bridge?.addEventListener('message',event=>{
       const reply=event.data;
+      if(reply.pageId&&reply.pageId!==pageId)return;
+      if(reply.probe)notifyHost('alive');
+      if(reply.restoreState){window.inventoryRestore(reply.restoreState);return;}
       if(reply.refresh){if(!writing)void load();return;}
+      if(reply.pageId!==pageId)return;
       const pending=requests.get(reply.id);
       if(!pending)return;
       requests.delete(reply.id);
-      if(reply.error)pending.reject(Object.assign(new Error(reply.error),{reload:reply.reload}));
+      clearTimeout(pending.timeout);
+      if(reply.error)pending.reject(Object.assign(new Error(reply.error),{reload:reply.reload,unknown:reply.unknown,denied:reply.denied}));
       else pending.resolve(reply.result);
     });
 
@@ -269,10 +278,59 @@
       return new Promise((resolve,reject)=>{
         if(!bridge){reject(new Error('Откройте вкладку «Материалы» в приложении.'));return;}
         const id=++requestId;
-        requests.set(id,{resolve,reject});
-        bridge.postMessage({id,type,...data});
+        const timeout=setTimeout(()=>{
+          const pending=requests.get(id);
+          if(!pending)return;
+          requests.delete(id);
+          const unknown=type==='apply';
+          pending.reject(Object.assign(new Error(unknown?'Ответ на запись не получен. Проверьте журнал операций.':'Время ожидания ответа истекло.'),{reload:unknown,unknown}));
+        },requestTimeoutMs);
+        requests.set(id,{resolve,reject,timeout});
+        notifyHost(type,{id,...data});
       });
     }
+
+    function captureState(){
+      return {
+        mode,draft,initialDraft,miniForm,catalogTab,editingItemId,supplierCard,formChanges,outcomeUnknown:outcomeUnknown||writing,
+        expandedMaterial,expandedSupplier,expandedMovement,showFullHistory
+      };
+    }
+    function hasDraft(saved){return Boolean(saved?.draft)||Object.keys(saved?.formChanges||{}).length>0;}
+    function reportActivity(){
+      const saved=restoredState||captureState();
+      notifyHost('activity',{dirty:hasDraft(saved),state:saved});
+    }
+    async function restoreClientState(saved){
+      if(!saved||!access?.canManage)return;
+      mode=saved.mode||null;draft=saved.draft||null;initialDraft=saved.initialDraft||null;miniForm=saved.miniForm||null;
+      catalogTab=saved.catalogTab||'materials';editingItemId=saved.editingItemId||null;
+      expandedMaterial=saved.expandedMaterial||null;expandedSupplier=saved.expandedSupplier||null;expandedMovement=saved.expandedMovement||null;showFullHistory=Boolean(saved.showFullHistory);
+      if(draft&&state.movements.some(m=>m.id===draft.movementId)){
+        closeOverlay();toast('Операция уже сохранена. Остатки обновлены.');return;
+      }
+      if(draft)renderOperation();
+      else if(mode==='catalog')renderCatalog();
+      else if(mode==='supplier'&&saved.supplierCard){
+        const card=saved.supplierCard;
+        openSupplierCard(card.id,card.catalogAction,card.editing,card.fromMaterial);
+        if(supplierCard)supplierCard.revision=card.revision;
+      }else if(mode==='manager'&&access.canAdminister)await openManager();
+      formChanges=saved.formChanges||{};
+      for(const [key,value] of Object.entries(formChanges)){
+        const field=document.getElementById(key);
+        if(field&&$('#modal').contains(field))field.value=value;
+      }
+      if(saved.outcomeUnknown)toast('Проверьте обновлённый журнал. Приложение не повторяло предыдущую запись.');
+      refresh();reportActivity();
+    }
+    window.inventoryRestore=saved=>{
+      if(saved?.outcomeUnknown){
+        outcomeUnknown=true;restoredState=saved;
+        if(access)void load();
+      }else if(access?.canManage)void restoreClientState(saved);
+      else restoredState=saved;
+    };
 
     function showSnapshot(reply){
       access=reply.snapshot;corporate=reply.corporate;
@@ -287,23 +345,40 @@
       state=access.details||{...emptyData(),materials:access.stock.map(entry=>entry.material)};
       $('#inventoryHint').textContent=access.canManage?'Нажмите на материал, чтобы увидеть цены и поставщиков':'Количество и минимальный остаток';
       if(!access.canManage){
+        const saved=captureState();
+        if(!restoredState&&hasDraft(saved))restoredState=saved;
         closeOverlay();expandedMaterial=expandedSupplier=expandedMovement=null;
+        $('#modal').replaceChildren();
         $('#supplierList').replaceChildren();$('#journalList').replaceChildren();
       }
       refresh();
     }
 
-    async function load(){
+    function load(){
+      readPromise??=readSnapshot().finally(()=>{readPromise=null;});
+      return readPromise;
+    }
+
+    function revokeAccess(){
+      showSnapshot({snapshot:{stock:[],canManage:false,canAdminister:false,demo:false},corporate});
+    }
+
+    async function readSnapshot(){
       try{
-        showSnapshot(await request('read'));
+        const reply=await request('read');
+        showSnapshot(reply);
+        if(restoredState&&access.canManage){const saved=restoredState;restoredState=null;await restoreClientState(saved);}
+        if(draft&&state.movements.some(m=>m.id===draft.movementId))closeOverlay();
+        outcomeUnknown=false;reportActivity();notifyHost('healthy');
         $('#runtimeNotice').hidden=true;
       }catch(error){
+        if(error.denied)revokeAccess();
         $('#loadingTitle').textContent='Не удалось открыть склад';
         $('#loadingError').textContent=error.message;
         $('#retryButton').hidden=false;
         $('#runtimeNotice').hidden=false;
-        showSnapshot({snapshot:{stock:[],canManage:false,canAdminister:false,demo:false},corporate});
-        $('#saveStatus').textContent='Нет данных';
+        $('#saveStatus').textContent='Не удалось обновить данные';
+        notifyHost('readFailed');
       }finally{document.body.setAttribute('aria-busy','false');}
     }
 
@@ -454,18 +529,23 @@
       const box=$('#toast');box.innerHTML=svg('check','sm')+'<span>'+escapeHTML(message)+'</span>';box.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>box.classList.remove('visible'),3900);
     }
     async function mutate(command,message){
-      if(writing||!access?.canManage)return false;
-      writing=true;document.body.classList.add('saving');
+      if(writing||outcomeUnknown||!access?.canManage)return false;
+      const revision=access.revision;
+      if(readPromise)await readPromise;
+      if(writing||outcomeUnknown||!access?.canManage||!$('#runtimeNotice').hidden)return false;
+      writing=true;reportActivity();document.body.classList.add('saving');
       try{
-        showSnapshot(await request('apply',{command:{revision:access.revision,...command}}));
+        showSnapshot(await request('apply',{command:{revision,...command}}));
         toast(message);
         return true;
       }catch(error){
-        if(error.reload)await load();
+        if(error.denied)revokeAccess();
+        if(error.unknown){outcomeUnknown=true;reportActivity();}
+        if(error.reload||error.unknown)await load();
         toast(error.message);
         return false;
       }finally{
-        writing=false;document.body.classList.remove('saving');
+        writing=false;reportActivity();document.body.classList.remove('saving');
       }
     }
     function openOverlay(initialFocus){
@@ -476,7 +556,7 @@
     }
     function closeOverlay(){
       if(supplierCard)$$('.topbar,main,.mobile-actions').forEach(el=>el.inert=false);
-      supplierCard=null;mode=null;draft=null;initialDraft=null;miniForm=null;editingItemId=null;
+      supplierCard=null;mode=null;draft=null;initialDraft=null;miniForm=null;editingItemId=null;formChanges={};reportActivity();
       $('#overlay').classList.add('hidden');$('#overlay').setAttribute('aria-hidden','true');document.body.style.overflow='';
     }
     function dismissOverlay(){
@@ -493,17 +573,20 @@
       }
     }
     function modalFrame(title,subtitle,body,footer,extraClass='',initialFocus){
+      formChanges={};
       $('#modal').className='modal '+extraClass;
       $('#modal').innerHTML=`<div class="modal-header"><div><div class="modal-heading" id="modalTitle">${title}</div><div class="modal-description">${subtitle}</div></div><button type="button" class="btn btn-icon btn-subtle close-modal" data-action="close-modal" aria-label="Закрыть">${svg('x')}</button></div><div class="modal-body" id="modalBody">${body}</div>${footer}`;
       openOverlay(initialFocus);
+      queueMicrotask(reportActivity);
     }
     function makeSelectOptions(selected,items,placeholder){return `<option value="">${placeholder}</option>`+items.map(item=>`<option value="${escapeHTML(item.id)}" ${item.id===selected?'selected':''}>${escapeHTML(item.name)}</option>`).join('');}
     function lastPrice(materialId,supplierId){const records=state.movements.filter(op=>op.type==='receipt'&&op.supplierId===supplierId).sort((a,b)=>b.date.localeCompare(a.date)||(Number(b.createdAt)||0)-(Number(a.createdAt)||0));for(const op of records){const found=[...op.lines].reverse().find(l=>l.materialId===materialId);if(found)return found.unitPrice;}return null;}
     function freshRow(type,materialId=''){return type==='receipt'?{id:id(),materialId,quantity:1,unitPrice:''}:{id:id(),materialId,quantity:1,supplierId:''};}
     function openOperation(type,materialId=''){
       mode=type;miniForm=null;
-      draft={type,date:today(),supplierId:'',invoice:'',note:'',rows:[freshRow(type,materialId)]};
+      draft={type,movementId:id(),date:today(),supplierId:'',invoice:'',note:'',rows:[freshRow(type,materialId)]};
       initialDraft=JSON.stringify(draft);
+      reportActivity();
       renderOperation();
     }
     function miniFormHTML(){
@@ -598,7 +681,7 @@
         return;
       }
       const receipt=draft.type==='receipt';
-      const op={id:id(),type:draft.type,date:draft.date,createdAt:Date.now(),note:draft.note.trim(),lines:draft.rows.map(r=>receipt?{id:id(),materialId:r.materialId,quantity:Number(r.quantity),unitPrice:Number(r.unitPrice)}:{id:id(),materialId:r.materialId,quantity:Number(r.quantity),supplierId:r.supplierId||''})};
+      const op={id:draft.movementId,type:draft.type,date:draft.date,createdAt:Date.now(),note:draft.note.trim(),lines:draft.rows.map(r=>receipt?{id:r.id,materialId:r.materialId,quantity:Number(r.quantity),unitPrice:Number(r.unitPrice)}:{id:r.id,materialId:r.materialId,quantity:Number(r.quantity),supplierId:r.supplierId||''})};
       if(receipt){op.supplierId=draft.supplierId;op.invoice=draft.invoice.trim();}
       const candidate=[...state.movements,op];const test=calculateLedger(state,candidate);
       if(!test.ok){$('#draftError').textContent=test.error;toast(test.error);return;}
@@ -668,7 +751,7 @@
       const supplier=byId(state.suppliers,supplierId);
       if(!supplier)return;
       mode='supplier';
-      supplierCard={id:supplierId,catalogAction,fromMaterial,revision:access.revision};
+      supplierCard={id:supplierId,catalogAction,fromMaterial,editing,revision:access.revision};
       const fields=supplierFields.map(({key,label,max,type,wide,multiline})=>{
         if(!editing)return `<div class="field ${wide?'wide':''}"><span>${label}</span><div class="supplier-value">${escapeHTML(supplier[key]||'—')}</div></div>`;
         const attrs=`id="supplier-${key}" maxlength="${max}"`;
@@ -754,8 +837,8 @@
         if(action==='edit-supplier-card'||action==='cancel-supplier-edit')return openSupplierCard(supplierCard.id,supplierCard.catalogAction,action==='edit-supplier-card',supplierCard.fromMaterial);
         if(action==='save-supplier-card')return editSupplierSave();
         if(action==='save-operation')return saveOperation();
-        if(action==='add-row'){draft.rows.push(freshRow(mode));return updateRowsOnly();}
-        if(action==='remove-row'){if(draft.rows.length<=1){toast('Нужна хотя бы одна строка.');return;}draft.rows=draft.rows.filter(r=>r.id!==targetId);return updateRowsOnly();}
+        if(action==='add-row'){draft.rows.push(freshRow(mode));reportActivity();return updateRowsOnly();}
+        if(action==='remove-row'){if(draft.rows.length<=1){toast('Нужна хотя бы одна строка.');return;}draft.rows=draft.rows.filter(r=>r.id!==targetId);reportActivity();return updateRowsOnly();}
         if(action==='mini-material'){miniForm=miniForm==='material'?null:'material';return renderOperation();}
         if(action==='mini-supplier'){miniForm=miniForm==='supplier'?null:'supplier';return renderOperation();}
         if(action==='close-mini'){miniForm=null;return renderOperation();}
@@ -779,10 +862,10 @@
       const el=event.target;
       if(el.id==='materialSearch'){search=el.value;renderInventory();return;}
       if(!draft)return;
-      if(el.dataset.draftField){draft[el.dataset.draftField]=el.value;if(el.dataset.draftField==='supplierId'){
+      if(el.dataset.draftField){draft[el.dataset.draftField]=el.value;reportActivity();if(el.dataset.draftField==='supplierId'){
         for(const row of draft.rows){const val=lastPrice(row.materialId,draft.supplierId);row.unitPrice=val??'';}updateRowsOnly();
       }else updateDraftTotals();return;}
-      const f=el.dataset.rowField;if(f){const parent=el.closest('[data-row]');if(!parent)return;const row=byId(draft.rows,parent.dataset.row);if(!row)return;row[f]=el.value;
+      const f=el.dataset.rowField;if(f){const parent=el.closest('[data-row]');if(!parent)return;const row=byId(draft.rows,parent.dataset.row);if(!row)return;row[f]=el.value;reportActivity();
         if(f==='materialId'){
           row.supplierId='';if(mode==='receipt')row.unitPrice=lastPrice(row.materialId,draft.supplierId)??'';
           updateRowsOnly();
@@ -791,8 +874,16 @@
     });
     document.addEventListener('change',event=>{
       const el=event.target;
-      if(draft&&el.dataset.rowField==='supplierId'){const row=byId(draft.rows,el.closest('[data-row]').dataset.row);if(row){row.supplierId=el.value;updateDraftTotals();}}
+      if(draft&&el.dataset.rowField==='supplierId'){const row=byId(draft.rows,el.closest('[data-row]').dataset.row);if(row){row.supplierId=el.value;reportActivity();updateDraftTotals();}}
     });
+    function recordField(event){
+      const field=event.target;
+      if(!field.closest('#modal'))return;
+      if(field.id)formChanges[field.id]=field.value;
+      reportActivity();
+    }
+    document.addEventListener('input',recordField);
+    document.addEventListener('change',recordField);
     document.addEventListener('keydown',event=>{
       if(event.key==='Escape'&&!$('#overlay').classList.contains('hidden'))dismissOverlay();
       if((event.key==='Enter'||event.key===' ')&&!event.target.closest('input,textarea,select,button')&&event.target.matches('[data-material],[data-movement]')){event.preventDefault();event.target.click();}
@@ -815,7 +906,7 @@
       if(!access?.canAdminister||!confirm('Восстановить демонстрационные данные? Ваши текущие изменения будут удалены.'))return;
       if(await mutate({action:'demo'},'Демонстрационные данные восстановлены.'))closeOverlay();
     });
-    $('#managerButton').addEventListener('click',async ()=>{
+    async function openManager(){
       if(!corporate||!access?.canAdminister)return;
       try{
         const managers=await request('managers');
@@ -824,8 +915,10 @@
         modalFrame('Ответственный за склад','',`<div class="field"><label for="warehouseManager">Пользователь компании</label><select id="warehouseManager">${names}</select></div>`,
           '<div class="modal-footer"><button type="button" class="btn" data-action="close-modal">Отмена</button><button type="button" class="btn btn-primary" data-action="save-manager">Сохранить</button></div>');
       }catch(error){toast(error.message);}
-    });
+    }
+    $('#managerButton').addEventListener('click',openManager);
     $('#retryButton').addEventListener('click',load);
+    notifyHost('ready');
     void load();
   })();
   </script>

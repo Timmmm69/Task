@@ -4,9 +4,10 @@ namespace Task.Desktop.Modes;
 internal static class CorporateCloseGuard
 {
     internal static bool CanClose(Func<IReadOnlyList<ModeSwitchEditor>> inspect,
-        bool alreadyApproved, Func<IReadOnlyList<string>, bool> confirm, Action operationPending)
+        bool alreadyApproved, Func<IReadOnlyList<string>, bool> confirm, Action operationPending,
+        Func<bool>? hasPendingOperation = null)
     {
-        bool Pending() => ModeSwitchGuard.HasPendingOperations(inspect());
+        bool Pending() => hasPendingOperation?.Invoke() == true || ModeSwitchGuard.HasPendingOperations(inspect());
         if (Pending()) { operationPending(); return false; }
         var names = inspect().Where(editor => editor.HasState()).Select(editor => editor.Name).ToArray();
         if (!alreadyApproved && names.Length > 0 && !confirm(names)) return false;

@@ -93,8 +93,11 @@ public sealed class SubtaskQuickDeleteTests
             return System.Threading.Tasks.Task.FromResult(new TaskWorkspaceResult(new JsonObject
             {
                 ["subtasks"] = children,
-                ["checklist"] = new JsonArray(), ["comments"] = new JsonArray(), ["dependencies"] = new JsonArray(),
-                ["history"] = new JsonArray(), ["historyVisible"] = true,
+                ["checklist"] = new JsonArray(),
+                ["comments"] = new JsonArray(),
+                ["dependencies"] = new JsonArray(),
+                ["history"] = new JsonArray(),
+                ["historyVisible"] = true,
             }, Parent.Version, null));
         }
         public System.Threading.Tasks.Task<TaskWorkspaceResult> WriteWorkspaceAsync(Guid id, long version, string path, HttpMethod method, JsonObject body, string key, CancellationToken token) =>
@@ -103,7 +106,8 @@ public sealed class SubtaskQuickDeleteTests
         private DesktopTaskDto CurrentCompleted() => Completed with { Version = _childVersion };
         private static JsonObject Json(DesktopTaskDto task) => new()
         {
-            ["id"] = task.Id.ToString("D"), ["name"] = task.Title,
+            ["id"] = task.Id.ToString("D"),
+            ["name"] = task.Title,
             ["status"] = task.Status switch { DesktopTaskStatus.Completed => "completed", DesktopTaskStatus.Cancelled => "cancelled", DesktopTaskStatus.InProgress => "in_progress", _ => "new" },
             ["version"] = task.Version,
         };

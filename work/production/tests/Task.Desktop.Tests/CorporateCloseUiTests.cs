@@ -1,8 +1,11 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Task.Desktop.Infrastructure;
+using Task.Desktop.Converters;
 using Task.Desktop.ViewModels;
 using Task.Desktop.TaskApi;
 using static Task.Desktop.Tests.TaskScreen.InboxViewModelTests;
@@ -44,7 +47,17 @@ public sealed class CorporateCloseUiTests
                 var root = Path.Combine(Path.GetTempPath(), "Task-corporate-close", Guid.NewGuid().ToString("N"));
                 try
                 {
-                    var app = new App(); app.InitializeComponent(); app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                    Environment.SetEnvironmentVariable("TASK_DESKTOP_DATA_DIRECTORY", root);
+                    var app = new System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Task.Desktop;component/Resources/Theme.xaml", UriKind.Relative) });
+                    app.Resources["Task.IconKeyToGeometryConverter"] = new IconKeyToGeometryConverter();
+                    app.Resources["Task.ShellNavigationWidthConverter"] = new ShellNavigationWidthConverter();
+                    app.Resources["Task.WindowWidthAtLeastConverter"] = new WindowWidthAtLeastConverter();
+                    app.Resources["Task.ResponsiveGridLengthConverter"] = new ResponsiveGridLengthConverter();
+                    app.Resources["Task.TimelineLaneMarginConverter"] = new TimelineLaneMarginConverter();
+                    app.Resources["Task.CalendarLaneWidthConverter"] = new CalendarLaneWidthConverter();
+                    app.Resources["Task.CalendarLaneLeftConverter"] = new CalendarLaneLeftConverter();
+                    app.Resources["Task.BooleanToVisibilityConverter"] = new BooleanToVisibilityConverter();
                     var source = CreateTask("Запись");
                     var pending = new TaskCompletionSource<DesktopTaskWriteResult<DesktopTaskDto>>();
                     var client = new FakeInboxClient { PageResult = Page(source), PendingPatch = pending };
@@ -65,7 +78,37 @@ public sealed class CorporateCloseUiTests
                     Assert.False(window.IsVisible); Assert.False(closed); Assert.Equal(0, confirmations);
                     Assert.Same(editor, inbox.Conversion);
                     window.Show();
-                    window.RequestExit(); // Tray exit can be cancelled.
+                    using var personalModel = new Modes.PersonalApplicationModel(root);
+                    var personalSettings = new Views.PersonalSettingsView { DataContext = personalModel.Workspace!.Hub };
+                    personalSettings.SettingsTabs.SelectedIndex = 2;
+                    var settingsHost = new Window
+                    {
+                        Content = personalSettings,
+                        Width = 780,
+                        Height = 650,
+                        ShowInTaskbar = false,
+                        Background = (Brush)window.FindResource("Task.Brush.Surface.Base")
+                    };
+                    PersonalSelect.SetScope(settingsHost, true);
+                    settingsHost.Show(); settingsHost.UpdateLayout();
+                    var picker = FindPicker(personalSettings)!;
+                    Assert.True(picker.IsVisible && picker.IsEnabled);
+                    Assert.True(PersonalSelect.GetScope(picker));
+                    Assert.Equal(0, picker.SelectedIndex);
+                    picker.SelectedIndex = 1;
+                    Assert.True(new WindowClosePreference(root).ExitOnClose());
+                    SettingsWindowsTests.Save(personalSettings, "personal-window-close.png");
+                    var corporateSettings = new Views.CorporateSettingsView { DataContext = personalModel.Workspace.Hub };
+                    settingsHost.Content = corporateSettings; settingsHost.UpdateLayout();
+                    picker = FindPicker(corporateSettings)!;
+                    Assert.True(picker.IsVisible && picker.IsEnabled);
+                    Assert.Equal(1, picker.SelectedIndex);
+                    picker.SelectedIndex = 0;
+                    Assert.False(new WindowClosePreference(root).ExitOnClose());
+                    picker.SelectedIndex = 1;
+                    SettingsWindowsTests.Save(corporateSettings, "corporate-window-close.png");
+                    settingsHost.Close();
+                    window.Close(); // Configured X can be cancelled without losing the editor.
                     Assert.False(closed); Assert.True(window.IsVisible); Assert.Equal(1, confirmations);
                     Assert.Same(section, shell.SelectedSection); Assert.Equal("Не потерять", editor.Card.Description);
                     inbox.UpdateConnectivity(false); inbox.UpdateCapabilities(["Task.Read"]);
@@ -87,7 +130,7 @@ public sealed class CorporateCloseUiTests
                     var store = new ViewStateStore(root, "server/org", Guid.NewGuid(), "device"); await store.Ready;
                     ViewState.Attach(window, store);
                     window.ConfirmCloseOverride = names => { confirmations++; return true; };
-                    var before = confirmations; window.RequestExit();
+                    var before = confirmations; window.Close();
                     await closeCompletion.Task.WaitAsync(TimeSpan.FromSeconds(15));
                     Assert.True(closed); Assert.Equal(before + 1, confirmations); Assert.Equal(writes, client.PatchCalls); Assert.Null(client.LastCreate);
                     window = null;
@@ -154,5 +197,12 @@ public sealed class CorporateCloseUiTests
         thread.SetApartmentState(ApartmentState.STA); thread.Start();
         await done.Task.WaitAsync(TimeSpan.FromSeconds(45));
         Assert.True(await System.Threading.Tasks.Task.Run(() => thread.Join(TimeSpan.FromSeconds(5))));
+    }
+    private static ComboBox? FindPicker(DependencyObject parent)
+    {
+        if (parent is Views.WindowCloseSettingsView settings) return settings.ActionPicker;
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            if (FindPicker(VisualTreeHelper.GetChild(parent, i)) is { } picker) return picker;
+        return null;
     }
 }
