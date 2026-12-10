@@ -265,16 +265,13 @@ internal static class QuickDeleteTestWindow
         TestDispatcher.Value.InvokeAsync(async () =>
         {
             var app = System.Windows.Application.Current ?? new System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-            var previous = app.Resources;
-            try
-            {
-                // Use a private dictionary on the owning dispatcher. Other UI tests initialize their own shell converters.
-                app.Resources = new ResourceDictionary();
-                app.Resources.MergedDictionaries.Add((ResourceDictionary)System.Windows.Application.LoadComponent(
-                    new Uri("/Task.Desktop;component/Resources/Theme.xaml", UriKind.Relative)));
-                app.Resources["Task.BooleanToVisibilityConverter"] = new BooleanToVisibilityConverter();
-                await action();
-            }
-            finally { app.Resources = previous; }
+            // Only add and remove our own resources. Other Windows tests can own styles on another dispatcher.
+            var resources = new ResourceDictionary();
+            resources.MergedDictionaries.Add((ResourceDictionary)System.Windows.Application.LoadComponent(
+                new Uri("/Task.Desktop;component/Resources/Theme.xaml", UriKind.Relative)));
+            resources["Task.BooleanToVisibilityConverter"] = new BooleanToVisibilityConverter();
+            app.Resources.MergedDictionaries.Add(resources);
+            try { await action(); }
+            finally { app.Resources.MergedDictionaries.Remove(resources); }
         }).Task.Unwrap().WaitAsync(timeout ?? TimeSpan.FromSeconds(15));
 }
