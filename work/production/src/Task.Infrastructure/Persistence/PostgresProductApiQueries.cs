@@ -10,6 +10,8 @@ internal sealed partial class PostgresProductApiStore
 {
     private ProductApiResponse List(NpgsqlConnection c, NpgsqlTransaction t, ProductApiRequest r, Resource resource)
     {
+        if (resource.Type == "contact" && r.Query.GetValueOrDefault("directory") == "true")
+            return CounterpartyPage(c, t, r);
         ValidateQuery(r, "limit page cursor q lifecycle status parentId depth includeArchived sort");
         var limit = QueryInt(r, "limit", 50, 1, 200);
         var page = QueryInt(r, "page", 1, 1, 10000);
@@ -64,6 +66,44 @@ internal sealed partial class PostgresProductApiStore
             ["hasMore"] = more,
             ["nextCursor"] = more ? Cursor(r, rows[^1]["id"]!.ToString()) : null
         });
+    }
+
+    private static ProductApiResponse CounterpartyPage(NpgsqlConnection c, NpgsqlTransaction t, ProductApiRequest r)
+    {
+        ValidateQuery(r, "directory limit cursor q");
+        var limit = QueryInt(r, "limit", 50, 1, 200);
+        var (after, _) = ReadCursor(r);
+        var query = r.Query.GetValueOrDefault("q");
+        if (query?.Length is 0 or > 200) throw Invalid("Search text must contain 1-200 characters.");
+
+        // One cursor covers both resource types. Only visible rows can be used as anchors.
+        var collation = One(c, t, "SELECT '{}'::jsonb FROM pg_collation WHERE collname='ru-x-icu' LIMIT 1", r)
+            is null ? "default" : "ru-x-icu";
+        var rows = Many(c, t, $"""
+            WITH parties AS NOT MATERIALIZED (
+                {Branch(Resources["contacts"], "display_name")}
+                UNION ALL
+                {Branch(Resources["companies"], "name")}
+            )
+            SELECT body FROM parties
+            WHERE @after='' OR (title,id) > (SELECT title,id FROM parties WHERE id=nullif(@after,'')::uuid)
+            ORDER BY title,id LIMIT @limit
+            """, r, ("q", query ?? ""), ("after", after), ("limit", limit + 1));
+        var more = rows.Count > limit;
+        if (more) rows.RemoveAt(limit);
+        return new(new JsonObject
+        {
+            ["items"] = new JsonArray(rows.ToArray<JsonNode?>()),
+            ["hasMore"] = more,
+            ["nextCursor"] = more ? Cursor(r, rows[^1]["id"]!.ToString()) : null
+        });
+
+        string Branch(Resource resource, string name) => $"""
+            SELECT o.id, p.{name} COLLATE "{collation}" AS title, to_jsonb(p)||to_jsonb(o) AS body
+            FROM {resource.Table} p JOIN core.objects o ON o.organization_id=p.organization_id AND o.id=p.id
+            WHERE o.organization_id=@org AND o.lifecycle_state='active' AND {Visibility(resource)}
+              AND (@q='' OR strpos(lower({SearchText(resource)} COLLATE "{collation}"),lower(@q COLLATE "{collation}"))>0)
+            """;
     }
 
     private ProductApiResponse Discovery(NpgsqlConnection c, NpgsqlTransaction t, ProductApiRequest r)

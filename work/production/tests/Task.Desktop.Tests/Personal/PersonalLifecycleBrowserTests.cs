@@ -28,7 +28,7 @@ public sealed class PersonalLifecycleBrowserTests : IDisposable
         model.Area = model.Areas.Single(a => a.Title == "Архив");
         await model.Hub.RefreshCommand.ExecuteAsync();
         Assert.Equal(111, model.VisibleLifecycleRows.Count);
-        model.LifecycleQuery = "АННА 00"; model.LifecycleType = "Контакт";
+        model.LifecycleQuery = "АННА 00"; model.LifecycleType = "Контрагент";
         Assert.Equal(10, model.VisibleLifecycleRows.Count);
         model.LifecycleSelection = model.VisibleLifecycleRows[0];
         var id = model.LifecycleSelection.Id;

@@ -66,23 +66,8 @@ internal static class CounterpartyDirectory
 
 public sealed partial class DesktopWorkApiClient
 {
-    internal async Async.Task<DesktopWorkResult<IReadOnlyList<DesktopContact>>> DirectoryAsync(string query, CancellationToken token)
-    {
-        var directory = new List<DesktopContact>();
-        foreach (var resource in new[] { "contacts", "companies" })
-        {
-            string? cursor = null;
-            var seen = new HashSet<string>();
-            do
-            {
-                var page = await GetPageAsync<DesktopContact>(resource + "?limit=200" + CompanyQuery(query),
-                    resource == "contacts" ? MapContact : n => MapCompany(n)?.AsParty(), token, cursor).ConfigureAwait(false);
-                if (page is not DesktopWorkResult<IReadOnlyList<DesktopContact>>.Succeeded ok) return page;
-                directory.AddRange(ok.Value);
-                cursor = ok.NextCursor;
-                if (cursor is not null && !seen.Add(cursor)) return new DesktopWorkResult<IReadOnlyList<DesktopContact>>.MalformedResponse();
-            } while (cursor is not null);
-        }
-        return new DesktopWorkResult<IReadOnlyList<DesktopContact>>.Succeeded(directory.DistinctBy(c => c.Id).ToArray());
-    }
+    internal Async.Task<DesktopWorkResult<IReadOnlyList<DesktopContact>>> DirectoryAsync(
+        string query, string? cursor, CancellationToken token) =>
+        GetPageAsync("contacts?limit=200&directory=true" + CompanyQuery(query),
+            node => Text(node, "objectType") == "company" ? MapCompany(node)?.AsParty() : MapContact(node), token, cursor);
 }

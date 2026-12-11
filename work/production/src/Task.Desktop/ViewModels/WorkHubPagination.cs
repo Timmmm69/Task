@@ -55,7 +55,7 @@ public sealed partial class WorkHubViewModel
             {
                 var cursor = append ? _listCursor : null;
                 var result = _client is DesktopWorkApiClient directory
-                    ? await directory.DirectoryAsync(query, linked.Token)
+                    ? await directory.DirectoryAsync(query, cursor, linked.Token)
                     : query.Length > 0 && _client is IDesktopCompaniesClient crm
                     ? await crm.FindCompanyContactsAsync(query, cursor, linked.Token)
                     : await _client.GetContactsAsync(cursor, linked.Token);

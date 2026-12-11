@@ -113,6 +113,29 @@ public sealed partial class PostgresProductApiTests
     }
 
     [RequiresPostgresFact]
+    public void CounterpartyDirectoryPagesContactsAndCompaniesTogether()
+    {
+        using var db = Database.Create()!;
+        var last = Id(db.Call("contacts", "create", """{"displayName":"Янтарь"}"""));
+        var first = Id(db.Call("companies", "create", """{"name":"Альфа","industry":"Услуги"}"""));
+        var middle = Id(db.Call("contacts", "create", """{"displayName":"Бета"}"""));
+        var page = db.Call("contacts", "list", query: new() { ["directory"] = "true", ["limit"] = "2" }).Body!;
+        var items = page["items"]!.AsArray();
+        Assert.Equal(2, items.Count);
+        Assert.Equal(first.ToString(), items[0]!["id"]!.ToString());
+        Assert.Equal("company", items[0]!["objectType"]!.ToString());
+        Assert.Equal(middle.ToString(), items[1]!["id"]!.ToString());
+        var cursor = page["nextCursor"]!.ToString();
+        var next = db.Call("contacts", "list", query: new() { ["directory"] = "true", ["limit"] = "2", ["cursor"] = cursor }).Body!;
+        Assert.Equal(last.ToString(), Assert.Single(next["items"]!.AsArray())!["id"]!.ToString());
+        Assert.Null(next["nextCursor"]);
+        var match = db.Call("contacts", "list", query: new() { ["directory"] = "true", ["q"] = "Услуги" }).Body!;
+        Assert.Equal(first.ToString(), Assert.Single(match["items"]!.AsArray())!["id"]!.ToString());
+        var hidden = db.Call("contacts", "list", user: db.OtherUser, admin: false, query: new() { ["directory"] = "true" }).Body!;
+        Assert.Empty(hidden["items"]!.AsArray());
+    }
+
+    [RequiresPostgresFact]
     public void CounterpartyProfileUsesParentVersionAndVisibility()
     {
         using var db = Database.Create()!;
