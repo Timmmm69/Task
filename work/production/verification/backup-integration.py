@@ -131,9 +131,12 @@ with tempfile.TemporaryDirectory(dir=runner.RESTORE) as temp:
         assert not (Path(temp) / "unsealed.tar").exists()
 ok("missing/wrong recovery key cannot produce plaintext")
 
-files = list((runner.REPOS[1] / "backup" / "task" / labels[1] / "pg_data" / "base").rglob("*.gz"))
-assert files
-damaged = files[0]
+# Empty relations may be recreated without reading their payload. Corrupt the
+# known non-empty heap that supplied the base row checked in the PITR drill.
+probe_path = sql("SELECT pg_relation_filepath('public.recovery_probe'::regclass)")
+assert probe_path.startswith("base/") and sql("SELECT pg_relation_size('public.recovery_probe') > 0") == "t"
+damaged = runner.REPOS[1] / "backup" / "task" / labels[1] / "pg_data" / (probe_path + ".gz")
+assert damaged.is_file() and damaged.stat().st_size > 0
 original = damaged.read_bytes()
 try:
     damaged.write_bytes(b"corrupted database backup")

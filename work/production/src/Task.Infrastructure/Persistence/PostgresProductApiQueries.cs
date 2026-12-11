@@ -177,12 +177,14 @@ internal sealed partial class PostgresProductApiStore
         });
     }
 
+    // Global search also runs before migration 25. A missing JSON key yields NULL
+    // on legacy rows without requiring the profile column to exist.
     private static string SearchText(Resource resource) => resource.Type switch
     {
-        "company" => "concat_ws(' ',p.name,p.legal_name,p.industry,p.tax_identifier,p.notes,p.profile->>'phones',regexp_replace(p.profile->>'phones','[^0-9]','','g'))",
+        "company" => "concat_ws(' ',p.name,p.legal_name,p.industry,p.tax_identifier,p.notes,to_jsonb(p)->'profile'->>'phones',regexp_replace(to_jsonb(p)->'profile'->>'phones','[^0-9]','','g'))",
         "project" => "concat_ws(' ',p.name,to_jsonb(p)->>'description',to_jsonb(p)->>'notes')",
-        "contact" => "concat_ws(' ',p.first_name,p.last_name,p.middle_name,p.display_name,p.notes,p.profile->>'fullName',p.profile->>'activity',p.profile->>'taxId',p.profile->>'phones'," +
-            "regexp_replace(p.profile->>'phones','[^0-9]','','g'),(SELECT string_agg(ch.value || ' ' || regexp_replace(ch.value,'[^0-9]','','g'),' ') " +
+        "contact" => "concat_ws(' ',p.first_name,p.last_name,p.middle_name,p.display_name,p.notes,to_jsonb(p)->'profile'->>'fullName',to_jsonb(p)->'profile'->>'activity',to_jsonb(p)->'profile'->>'taxId',to_jsonb(p)->'profile'->>'phones'," +
+            "regexp_replace(to_jsonb(p)->'profile'->>'phones','[^0-9]','','g'),(SELECT string_agg(ch.value || ' ' || regexp_replace(ch.value,'[^0-9]','','g'),' ') " +
             "FROM crm.communication_channels ch WHERE ch.organization_id=p.organization_id AND ch.owner_object_id=p.id AND ch.channel_type='phone'))",
         "inbox_item" => "concat_ws(' ',p.title,p.content)",
         "catalog_item" => "concat_ws(' ',p.name,p.description,p.note_content)",

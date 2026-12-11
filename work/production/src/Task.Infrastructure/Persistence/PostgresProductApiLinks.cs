@@ -26,13 +26,25 @@ internal sealed partial class PostgresProductApiStore
             ValidateQuery(r, "type limit page cursor");
             var limit = QueryInt(r, "limit", 50, 1, 200);
             var (after, _) = ReadCursor(r);
+            // RequireAny has already checked the parent. Resolve the other endpoint
+            // once per link, applying only its resource's visibility rule.
             var readable = Resources.Values.Where(resource => r.Permissions.Contains(resource.ReadPermission)).Select(resource =>
-                $"SELECT o.id FROM {resource.Table} p JOIN core.objects o ON o.id=p.id AND o.organization_id=p.organization_id " +
-                $"WHERE o.organization_id=@org AND o.lifecycle_state<>'trashed' AND {Visibility(resource)}");
-            var rows = Many(c, t, "WITH visible AS (" + string.Join(" UNION ALL ", readable) + ") SELECT to_jsonb(l) FROM core.object_links l " +
-                "JOIN visible s ON s.id=l.source_object_id JOIN visible d ON d.id=l.target_object_id " +
-                "WHERE l.organization_id=@org AND (l.source_object_id=@id OR l.target_object_id=@id) AND (@type='' OR l.link_type=@type) " +
-                "AND (@after='' OR l.id>NULLIF(@after,'')::uuid) ORDER BY l.id LIMIT @limit OFFSET @offset;", r,
+                $"WHEN '{resource.Type}' THEN EXISTS (SELECT 1 FROM {resource.Table} p " +
+                $"WHERE p.id=o.id AND p.organization_id=o.organization_id AND {Visibility(resource)})");
+            var rows = Many(c, t, $"""
+                SELECT to_jsonb(o.link) FROM (
+                    SELECT l AS link, other.id, other.organization_id, other.object_type
+                    FROM core.object_links l JOIN core.objects other
+                      ON other.organization_id=l.organization_id
+                     AND other.id=CASE WHEN l.source_object_id=@id THEN l.target_object_id ELSE l.source_object_id END
+                    WHERE l.organization_id=@org AND (l.source_object_id=@id OR l.target_object_id=@id)
+                      AND other.lifecycle_state<>'trashed' AND @parentState<>'trashed'
+                      AND (@type='' OR l.link_type=@type) AND (@after='' OR l.id>NULLIF(@after,'')::uuid)
+                    ORDER BY l.id OFFSET 0
+                ) o
+                WHERE CASE o.object_type {string.Join(" ", readable)} ELSE false END
+                ORDER BY (o.link).id LIMIT @limit OFFSET @offset
+                """, r, ("parentState", Text(parent.Object, "lifecycleState")),
                 ("id", r.Id), ("type", r.Query.GetValueOrDefault("type", "")), ("after", after), ("limit", limit + 1),
                 ("offset", (QueryInt(r, "page", 1, 1, 10000) - 1) * limit));
             var more = rows.Count > limit;
