@@ -1,0 +1,31 @@
+name: Desktop CI 398 focused
+on:
+  push:
+    branches:
+      - codex/desktop-ci-398-windows
+
+permissions:
+  contents: read
+
+jobs:
+  desktop-focused:
+    name: Focused Windows desktop tests
+    runs-on: windows-latest
+    timeout-minutes: 18
+    defaults:
+      run:
+        working-directory: work/production
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 66b05cc98cf80810ab73d05e2925f3c4ff8f86e9
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Run desktop startup, close, monthly plan and workday tests
+        run: |
+          $actual = git rev-parse HEAD
+          if ($actual -ne '66b05cc98cf80810ab73d05e2925f3c4ff8f86e9') { throw "Unexpected checkout: $actual" }
+          dotnet test tests/Task.Desktop.Tests/Task.Desktop.Tests.csproj --configuration Release --filter "FullyQualifiedName~ApplicationModeStartupTests|FullyQualifiedName~CorporateCloseUiTests|FullyQualifiedName~BothShellsOpenCanonicalTaskFromKeyboardAndChooseTwoDayPreset|FullyQualifiedName~Shells_DateFromFreeCellAndWorkdayCardsAtTwoSizes" --logger "console;verbosity=normal"
