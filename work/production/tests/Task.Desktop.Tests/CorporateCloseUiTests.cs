@@ -39,16 +39,15 @@ public sealed class CorporateCloseUiTests
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
         {
-            var dispatcher = Dispatcher.CurrentDispatcher;
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-            dispatcher.BeginInvoke(async () =>
+            var app = new System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(app.Dispatcher));
+            app.Dispatcher.BeginInvoke(async () =>
             {
                 MainWindow? window = null;
                 var root = Path.Combine(Path.GetTempPath(), "Task-corporate-close", Guid.NewGuid().ToString("N"));
                 try
                 {
                     Environment.SetEnvironmentVariable("TASK_DESKTOP_DATA_DIRECTORY", root);
-                    var app = new System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                     app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Task.Desktop;component/Resources/Theme.xaml", UriKind.Relative) });
                     app.Resources["Task.IconKeyToGeometryConverter"] = new IconKeyToGeometryConverter();
                     app.Resources["Task.ShellNavigationWidthConverter"] = new ShellNavigationWidthConverter();
@@ -190,13 +189,17 @@ public sealed class CorporateCloseUiTests
                     done.SetResult();
                 }
                 catch (Exception error) { done.SetException(error); }
-                finally { window?.CloseForAuthenticationTransition(); dispatcher.InvokeShutdown(); }
+                finally
+                {
+                    try { window?.CloseForAuthenticationTransition(); }
+                    finally { app.Shutdown(); }
+                }
             });
-            Dispatcher.Run();
-        });
+            app.Run();
+        }) { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA); thread.Start();
-        await done.Task.WaitAsync(TimeSpan.FromSeconds(45));
-        Assert.True(await System.Threading.Tasks.Task.Run(() => thread.Join(TimeSpan.FromSeconds(5))));
+        try { await done.Task.WaitAsync(TimeSpan.FromSeconds(45)); }
+        finally { Assert.True(await System.Threading.Tasks.Task.Run(() => thread.Join(TimeSpan.FromSeconds(5)))); }
     }
     private static ComboBox? FindPicker(DependencyObject parent)
     {

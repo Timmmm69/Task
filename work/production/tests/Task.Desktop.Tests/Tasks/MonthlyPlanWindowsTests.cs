@@ -123,7 +123,7 @@ public sealed partial class MonthlyPlanWindowsTests
                     Assert.True(await tasks.TransitionCommand.ExecuteAsync(DesktopTaskStatus.Completed));
                     Assert.True(model.Store.Get(taskId)!.Status == DesktopTaskStatus.Completed, tasks.Message);
                 }
-                finally { window.Close(); }
+                finally { window.CloseForContextTransition(); }
             }
             using var reopened = new PersonalApplicationModel(root);
             var completed = reopened.Store.Get(taskId)!;

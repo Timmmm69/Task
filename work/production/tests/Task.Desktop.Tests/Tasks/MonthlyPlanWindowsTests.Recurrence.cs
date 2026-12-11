@@ -86,7 +86,7 @@ public sealed partial class MonthlyPlanWindowsTests
                 Assert.Equal(2, recurrence.Editor.FirstMonth);
                 Assert.True(Find<CheckBox>(window, "RecurrenceMonthOnly").IsChecked);
             }
-            finally { window.Close(); }
+            finally { window.CloseForContextTransition(); }
         }
         finally
         {
