@@ -135,14 +135,14 @@ public sealed partial class WorkHubViewModel
         {
             SetCompanySurface(false);
             SelectedContact = null;
-            if (!Has("Contact.Read")) { SetFeedback("Недостаточно прав для открытия контакта.", WorkHubFeedbackKind.Warning); return; }
+            if (!Has("Contact.Read")) { SetFeedback("Недостаточно прав для открытия контрагента.", WorkHubFeedbackKind.Warning); return; }
             if (IsPersonal)
             {
                 var local = await _client.GetContactsAsync(token);
                 if (!Current()) return;
                 Apply(local, value => Contacts = value);
                 SelectedContact = Contacts.FirstOrDefault(c => c.Id == id && c.LifecycleState == "active");
-                if (SelectedContact is null) SetFeedback("Контакт больше не доступен. Обновите результаты поиска.", WorkHubFeedbackKind.Warning);
+                if (SelectedContact is null) SetFeedback("Контрагент больше не доступен. Обновите результаты поиска.", WorkHubFeedbackKind.Warning);
                 return;
             }
             if (_client is IDesktopContactDetailsClient detailsClient)
@@ -172,8 +172,8 @@ public sealed partial class WorkHubViewModel
                 {
                     if (result is DesktopWorkResult<DesktopContactDetails>.Forbidden or DesktopWorkResult<DesktopContactDetails>.NotFound or DesktopWorkResult<DesktopContactDetails>.AuthenticationFailure)
                         Contacts = Contacts.Where(c => c.Id != id).ToArray();
-                    SetFeedback(result is DesktopWorkResult<DesktopContactDetails>.Forbidden ? "Недостаточно прав для открытия контакта."
-                        : "Контакт больше не доступен. Обновите результаты поиска.", WorkHubFeedbackKind.Warning);
+                    SetFeedback(result is DesktopWorkResult<DesktopContactDetails>.Forbidden ? "Недостаточно прав для открытия контрагента."
+                        : "Контрагент больше не доступен. Обновите результаты поиска.", WorkHubFeedbackKind.Warning);
                 }
             }
 

@@ -8,8 +8,8 @@ namespace Task.Desktop.ViewModels;
 public sealed record ProjectContactTarget(Guid Id, string ObjectType, string Name);
 public sealed record ProjectContactItem(DesktopObjectLink Link, ProjectContactTarget? Target)
 {
-    public string Title => Target?.Name ?? "Контакт или компания недоступны";
-    public string TypeLabel => Target?.ObjectType switch { "contact" => "Контакт", "company" => "Компания", _ => "Объект CRM" };
+    public string Title => Target?.Name ?? "Контрагент или компания недоступны";
+    public string TypeLabel => Target?.ObjectType switch { "contact" => "Контрагент", "company" => "Компания", _ => "Объект CRM" };
     public bool CanNavigate => Target is not null;
 }
 
@@ -183,7 +183,7 @@ public sealed class ProjectContactsViewModel : ViewModelBase, IDisposable, Contr
             Selected = Items.FirstOrDefault();
             Section.SetState(rows.Any(row => row.Target is null) ? ProjectSectionState.PartialAccess
                 : rows.Count == 0 ? ProjectSectionState.Empty : ProjectSectionState.Loaded, true);
-            Message = mutation ? "Связи подтверждены сервером. Контакты и компании сохранены в CRM." : "";
+            Message = mutation ? "Связи подтверждены сервером. Контрагенты и компании сохранены в CRM." : "";
             if (mutation) { Choosing = false; Picker.ClearSelection(); }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
@@ -237,7 +237,7 @@ public sealed class ProjectContactsViewModel : ViewModelBase, IDisposable, Contr
         Picker.ClearSelection();
         Items = Items.Select(row => row with { Target = null }).ToArray(); Selected = null;
         Section.SetState(ProjectSectionState.PartialAccess);
-        Message = "Контакт или компания недоступны. Обновите раздел и повторите выбор.";
+        Message = "Контрагент или компания недоступны. Обновите раздел и повторите выбор.";
     }
 
     private void Fail(DesktopWorkResult<DesktopObjectLinks> result)

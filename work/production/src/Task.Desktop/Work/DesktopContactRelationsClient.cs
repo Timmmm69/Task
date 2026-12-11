@@ -79,7 +79,7 @@ public sealed partial class DesktopWorkApiClient : IDesktopContactRelationsClien
 
     private async System.Threading.Tasks.Task<DesktopWorkResult<DesktopContactDetails>> ChangeRelationAsync(Guid id, long version, string path, HttpMethod method, JsonObject body, CancellationToken ct)
     {
-        if (id == Guid.Empty || version is < 1 or > int.MaxValue) return new DesktopWorkResult<DesktopContactDetails>.ValidationFailure("Обновите карточку контакта.");
+        if (id == Guid.Empty || version is < 1 or > int.MaxValue) return new DesktopWorkResult<DesktopContactDetails>.ValidationFailure("Обновите карточку контрагента.");
         var result = await SendAsync($"contacts/{id:D}/{path}", method, body, version, method == HttpMethod.Delete ? null : Key(), ct).ConfigureAwait(false);
         if (result is not AuthenticatedGetResult.Response { StatusCode: HttpStatusCode.OK or HttpStatusCode.Created or HttpStatusCode.NoContent } response)
         {

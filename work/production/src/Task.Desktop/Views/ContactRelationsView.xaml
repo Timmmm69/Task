@@ -164,7 +164,7 @@
                     <Border Visibility="{Binding IsConfirmingChannelDelete, Converter={StaticResource Task.BooleanToVisibilityConverter}}" Style="{StaticResource Task.Surface.Base}" BorderThickness="2" CornerRadius="6" Padding="12" Margin="0">
                         <StackPanel>
                             <TextBlock Text="Удалить этот способ связи?" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
-                            <TextBlock Text="Канал будет удалён из карточки контакта после подтверждения." Style="{StaticResource Task.Contact.Hint}" />
+                            <TextBlock Text="Канал будет удалён из карточки контрагента после подтверждения." Style="{StaticResource Task.Contact.Hint}" />
                             <Button Content="Подтвердить удаление" Command="{Binding ConfirmChannelDeleteCommand}" HorizontalAlignment="Left" Style="{StaticResource Task.Button.Secondary}" />
                         </StackPanel>
                     </Border>

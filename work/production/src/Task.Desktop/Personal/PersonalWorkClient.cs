@@ -4,8 +4,15 @@ using Task.Desktop.Work;
 namespace Task.Desktop.Personal;
 
 /// <summary>Local use-case adapter. No transport, authentication or server resolution.</summary>
-public sealed class PersonalWorkClient(PersonalTaskStore store) : IDesktopWorkApiClient, IDesktopObjectLinksClient
+public sealed class PersonalWorkClient(PersonalTaskStore store) : IDesktopWorkApiClient, IDesktopObjectLinksClient, IPartyClient
 {
+    public System.Threading.Tasks.Task<DesktopWorkResult<DesktopContactDetails>> GetContactAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Run(() => new DesktopContactDetails(store.Contacts().SingleOrDefault(c => c.Id == id) ?? throw new PersonalTaskNotFoundException(), null), cancellationToken);
+    public System.Threading.Tasks.Task<DesktopWorkResult<DesktopContactDetails>> UpdateContactAsync(DesktopContactDetails details, CancellationToken cancellationToken = default) =>
+        Run(() => details with { Contact = store.SaveParty(details.Contact) }, cancellationToken);
+    public System.Threading.Tasks.Task<DesktopWorkResult<DesktopContact>> CreatePartyAsync(DesktopContact party, CancellationToken token) =>
+        Run(() => store.SaveParty(party with { Id = Guid.Empty }), token);
+
     private static System.Threading.Tasks.Task<DesktopWorkResult<T>> Run<T>(Func<T> action, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();

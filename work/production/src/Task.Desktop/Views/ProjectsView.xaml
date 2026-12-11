@@ -613,7 +613,7 @@
                         </Border>
 
                         <Border Style="{StaticResource Project.Region}">
-                            <Expander Header="Контакты и компании" IsExpanded="False" Expanded="ContactsExpanded" Collapsed="ContactsCollapsed"
+                            <Expander Header="Контрагенты и компании" IsExpanded="False" Expanded="ContactsExpanded" Collapsed="ContactsCollapsed"
                                 AutomationProperties.AutomationId="ProjectContactsSection">
                                 <Expander.Style>
                                     <Style TargetType="Expander" BasedOn="{StaticResource Project.Section}">

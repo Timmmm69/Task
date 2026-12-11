@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Task.Api.Security;
 using Task.Application.Inventory;
+using Task.Application.ProductData;
 using Task.Application.Security;
 
 namespace Task.Api.Inventory;
@@ -26,6 +27,8 @@ internal static class InventoryEndpoints
         if (ResolveStore(context) is not { } store) return Results.StatusCode(503);
         var administrator = await IsAdministratorAsync(context, authorization);
         var current = await store.ReadAsync(actor.OrganizationId, cancellationToken);
+        if (store is IInventoryDirectoryStore directory && (administrator || current.ManagerId == actor.UserAccountId))
+            current = await directory.WithDirectoryAsync(await AccessAsync(context, actor, administrator), current, cancellationToken);
         return Results.Json(current.Project(actor.UserAccountId, administrator), InventoryJson.Options);
     }
 
@@ -52,10 +55,17 @@ internal static class InventoryEndpoints
         {
             var clock = context.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System;
             var now = clock.GetUtcNow();
+            if (store is IInventoryDirectoryStore directory)
+            {
+                var saved = await directory.ApplyAsync(await AccessAsync(context, actor, administrator), current, command,
+                    DateOnly.FromDateTime(clock.GetLocalNow().DateTime), now.ToUnixTimeMilliseconds(), cancellationToken);
+                return Results.Json(saved.Project(actor.UserAccountId, administrator), InventoryJson.Options);
+            }
             var next = InventoryAccounting.Apply(current, command, DateOnly.FromDateTime(clock.GetLocalNow().DateTime), now.ToUnixTimeMilliseconds());
             if (!await store.TrySaveAsync(actor.OrganizationId, next, cancellationToken)) throw new InventoryConflictException();
             return Results.Json(next.Project(actor.UserAccountId, administrator), InventoryJson.Options);
         }
+        catch (ProductApiException error) { return Results.Problem(statusCode: error.Status, detail: error.Message); }
         catch (InventoryValidationException error) { return Results.Problem(statusCode: 422, detail: error.Message); }
         catch (InventoryConflictException error) { return Results.Problem(statusCode: 409, detail: error.Message); }
     }
@@ -77,6 +87,14 @@ internal static class InventoryEndpoints
             cursor = result.NextCursor;
         } while (cursor is not null);
         return Results.Json(managers.OrderBy(user => user.Name).ThenBy(user => user.Id), InventoryJson.Options);
+    }
+
+    private static async Task<InventoryActor> AccessAsync(HttpContext context, AuthenticatedRequestContext actor, bool administrator)
+    {
+        var permissions = context.RequestServices.GetRequiredService<PermissionDecisionService>();
+        var decisions = await permissions.EvaluateManyAsync(actor.OrganizationId, actor.UserAccountId,
+            ["contact.read", "contact.create"], context.RequestAborted);
+        return new(actor.OrganizationId, actor.UserAccountId, administrator, decisions["contact.read"].Allowed, decisions["contact.create"].Allowed);
     }
 
     private static IInventoryStore? ResolveStore(HttpContext context)

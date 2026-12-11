@@ -168,7 +168,11 @@ public sealed class PersonalWorkspaceTests : IDisposable
         var contact = s.CreateContact("Person", null, "Person"); s.AddPersonalLink(task.Id, 2, contact.Id, "task_contact");
         s.ChangeWorkspaceLifecycle(contact.Id, 1, "trash"); Assert.Empty(s.Contacts()); Assert.Empty(s.PersonalLinks(task.Id).Items); Assert.Single(s.List());
         s.ChangeWorkspaceLifecycle(contact.Id, 2, "restore"); Assert.Single(s.PersonalLinks(task.Id).Items);
-        s.ChangeWorkspaceLifecycle(contact.Id, 3, "trash"); s.PurgeWorkspaceObject(contact.Id, 4); Assert.Empty(s.PersonalLinks(task.Id).Items);
+        s.ChangeWorkspaceLifecycle(contact.Id, 3, "trash"); Assert.Throws<ArgumentException>(() => s.PurgeWorkspaceObject(contact.Id, 4));
+        s.ChangeWorkspaceLifecycle(contact.Id, 4, "restore");
+        s.RemovePersonalLink(task.Id, 3, Assert.Single(s.PersonalLinks(task.Id).Items).Id);
+        s.ChangeWorkspaceLifecycle(contact.Id, 5, "trash"); s.PurgeWorkspaceObject(contact.Id, 6);
+        Assert.Empty(s.PersonalLinks(task.Id).Items);
         s.ChangeWorkspaceLifecycle(project.Id, 3, "trash"); Assert.Throws<ArgumentException>(() => s.PurgeWorkspaceObject(project.Id, 4));
         Assert.Equal("trashed", s.WorkspaceObjects().Single(o => o.Id == project.Id).Lifecycle);
     }

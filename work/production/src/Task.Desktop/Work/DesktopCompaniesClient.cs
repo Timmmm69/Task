@@ -11,6 +11,7 @@ public sealed record DesktopCompany(Guid Id, long Version, string Name, string? 
     string? Industry = null, string? Website = null, string? TaxIdentifier = null, string? Notes = null,
     string Status = "active", string LifecycleState = "active")
 {
+    public Task.Application.ProductData.CounterpartyProfile? Profile { get; init; }
     public IReadOnlyList<DesktopCompanyContact> Contacts { get; init; } = [];
 }
 
@@ -18,7 +19,7 @@ public sealed record DesktopCompanyContact(Guid ContactId, string? JobTitle = nu
     bool IsPrimary = false, string? ValidFrom = null, string? ValidTo = null)
 {
     public string? DisplayName { get; init; }
-    public string PrimaryLabel => IsPrimary ? "Основной контакт" : "";
+    public string PrimaryLabel => IsPrimary ? "Основной контрагент" : "";
 }
 
 public interface IDesktopCompaniesClient : IDesktopContactDetailsClient
@@ -63,7 +64,7 @@ public sealed partial class DesktopWorkApiClient : IDesktopCompaniesClient
         return link.ContactId == Guid.Empty || link.JobTitle?.Length > 200 || link.DepartmentName?.Length > 200
             || link.JobTitle?.Contains('\0') == true || link.DepartmentName?.Contains('\0') == true
             || !Date(link.ValidFrom) || !Date(link.ValidTo) || link.ValidFrom is not null && link.ValidTo is not null && string.CompareOrdinal(link.ValidFrom, link.ValidTo) > 0
-            ? "Выберите контакт; должность и подразделение — до 200 символов. Даты: ГГГГ-ММ-ДД, окончание не раньше начала." : null;
+            ? "Выберите контрагент; должность и подразделение — до 200 символов. Даты: ГГГГ-ММ-ДД, окончание не раньше начала." : null;
     }
 
     public async System.Threading.Tasks.Task<DesktopWorkResult<DesktopCompany>> SaveCompanyAsync(DesktopCompany company, string? idempotencyKey, CancellationToken ct = default)
@@ -82,6 +83,7 @@ public sealed partial class DesktopWorkApiClient : IDesktopCompaniesClient
             ["notes"] = company.Notes,
             ["status"] = company.Status
         };
+        if (company.Profile is { } profile) body["profile"] = JsonNode.Parse(profile.Serialize());
         var result = ReadCompany(await SendAsync(create ? "companies" : $"companies/{company.Id:D}",
             create ? HttpMethod.Post : HttpMethod.Patch, body, create ? null : company.Version,
             create ? idempotencyKey : null, ct).ConfigureAwait(false), create ? null : company.Id);
@@ -122,7 +124,7 @@ public sealed partial class DesktopWorkApiClient : IDesktopCompaniesClient
     }
 
     private static DesktopWorkResult<DesktopCompany> CompanyFailure(AuthenticatedGetResult result) => Failure<DesktopCompany>(result) is DesktopWorkResult<DesktopCompany>.ValidationFailure
-        ? new DesktopWorkResult<DesktopCompany>.ValidationFailure("Сервер отклонил данные. Проверьте поля, доступность контакта и возможные дубликаты.") : Failure<DesktopCompany>(result);
+        ? new DesktopWorkResult<DesktopCompany>.ValidationFailure("Сервер отклонил данные. Проверьте поля, доступность контрагента и возможные дубликаты.") : Failure<DesktopCompany>(result);
 
     private static DesktopWorkResult<DesktopCompany> ReadCompany(AuthenticatedGetResult result, Guid? id)
     {
@@ -149,5 +151,6 @@ public sealed partial class DesktopWorkApiClient : IDesktopCompaniesClient
     private static DesktopCompany? MapCompany(JsonNode n) => Guid.TryParse(Text(n, "id"), out var id) && id != Guid.Empty
         && n["version"]?.GetValue<long>() is > 0 and <= int.MaxValue and var version && Text(n, "name") is { Length: > 0 } name
         && Text(n, "status") is "active" or "inactive" && Text(n, "lifecycleState") is { } lifecycle
-        ? new(id, version, name, Text(n, "legalName"), Text(n, "industry"), Text(n, "website"), Text(n, "taxIdentifier"), Text(n, "notes"), Text(n, "status")!, lifecycle) : null;
+        ? new(id, version, name, Text(n, "legalName"), Text(n, "industry"), Text(n, "website"), Text(n, "taxIdentifier"), Text(n, "notes"), Text(n, "status")!, lifecycle)
+        { Profile = n["profile"] is { } profile ? Task.Application.ProductData.CounterpartyProfile.Parse(profile.ToJsonString()) : null } : null;
 }

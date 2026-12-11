@@ -89,6 +89,7 @@ public sealed class TaskWorkspaceViewModel : ViewModelBase
     public string Comment { get => _comment; set { SetProperty(ref _comment, value); Notify(); } }
     public string Search { get => _search; set => SetProperty(ref _search, value); }
     public string? Message { get => _message; private set => SetProperty(ref _message, value); }
+    public Guid? PartyId => _source.Card?.PrimaryCounterpartyObjectId;
     public string ContextText { get; private set; } = "";
     public string HistoryNotice { get; private set; } = "";
     public IReadOnlyList<TaskWorkspaceItem> Checklist { get; private set; } = [];
@@ -180,6 +181,7 @@ public sealed class TaskWorkspaceViewModel : ViewModelBase
         TaskOptions = Options("tasks").Where(p => p.Id != _source.Id).ToArray();
         string Name(string key, Guid? id) => id is null ? "не указано" : Options(key).FirstOrDefault(p => p.Id == id)?.Name ?? "вне результатов поиска или недоступно";
         var card = _source.Card;
+        OnPropertyChanged(nameof(PartyId));
         ContextText = $"Автор: {Name("people", _source.AuthorUserId)}\nПостановщик: {Name("people", card?.RequesterUserId)}\nПроект: {Name("projects", card?.ProjectId)}\nКонтрагент: {Name("counterparties", card?.PrimaryCounterpartyObjectId)}\nРодитель: {Name("tasks", card?.ParentTaskId)}\nИсполнители: {string.Join(", ", _source.AssigneeIds.Select(id => Name("people", id)))}\nНаблюдатели: {string.Join(", ", _source.WatcherIds.Select(id => Name("people", id)))}";
         foreach (var name in new[] { nameof(TaskOptions), nameof(ContextText) }) OnPropertyChanged(name);
         if (b.Any(p => p.Key.EndsWith("HasMore") && p.Value?.GetValue<bool>() == true)) Message = "Показаны первые 200 вариантов. Уточните поиск.";

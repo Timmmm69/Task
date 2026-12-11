@@ -17,8 +17,8 @@ internal sealed partial class PostgresProductApiStore(NpgsqlDataSource dataSourc
     {
         ["projects"] = new("projects.projects", "project", "Project.Read",
             "name description ownerUserId managerUserId status startDate plannedEndDate actualEndAt defaultTimeZone colorCode"),
-        ["contacts"] = new("crm.contacts", "contact", "Contact.Read", "firstName lastName middleName displayName notes status"),
-        ["companies"] = new("crm.companies", "company", "Contact.Read", "name legalName industry website taxIdentifier notes status"),
+        ["contacts"] = new("crm.contacts", "contact", "Contact.Read", "firstName lastName middleName displayName notes status profile"),
+        ["companies"] = new("crm.companies", "company", "Contact.Read", "name legalName industry website taxIdentifier notes status profile"),
         ["catalog-items"] = new("files.catalog_items", "catalog_item", "FileCatalog.Read",
             "parentItemId itemType name description noteContent webUrl mimeType fileExtension observedSizeBytes observedModifiedAt sortOrder"),
         ["network-resources"] = new("files.network_resources", "network_resource", "FileCatalog.Read", "name rootUncPath description status"),
@@ -169,11 +169,33 @@ internal sealed partial class PostgresProductApiStore(NpgsqlDataSource dataSourc
         return Related(c, t, r, resource, current);
     }
 
+    internal Guid CreateSupplier(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        Application.Inventory.InventoryActor actor, Application.Inventory.InventorySupplier supplier)
+    {
+        var route = ProductApiRoutes.All.Single(r => r.Resource == "contacts" && r.Operation == "create");
+        var permissions = new HashSet<string> { "Contact.Create", "Contact.Read" };
+        if (actor.Administrator) permissions.Add("organization.manage");
+        var body = new JsonObject
+        {
+            ["displayName"] = supplier.Name,
+            ["notes"] = supplier.Note,
+            ["profile"] = JsonNode.Parse(Application.Inventory.InventoryDirectory.FromLegacy(supplier).Serialize())
+        };
+        var request = new ProductApiRequest(actor.Organization, actor.User, Guid.Empty, Guid.NewGuid(),
+            route, null, null, body, new Dictionary<string, string>(), null, null, "", permissions);
+        return GuidValue(Create(connection, transaction, request, Resources["contacts"]).Body!.AsObject(), "id");
+    }
+
     private ProductApiResponse Create(NpgsqlConnection c, NpgsqlTransaction t, ProductApiRequest r, Resource resource)
     {
         ValidateFields(r.Body, resource.Fields);
         var id = Guid.NewGuid();
         var body = (JsonObject)r.Body.DeepClone();
+        if (resource.Type == "contact" && Text(body, "displayName") is { } name)
+        {
+            if (!body.ContainsKey("firstName")) body["firstName"] = CounterpartyProfile.ShortName(name);
+            if (!body.ContainsKey("status")) body["status"] = "active";
+        }
         if (r.Route.Resource == "projects")
         {
             if (!body.ContainsKey("ownerUserId")) throw Invalid("ownerUserId is required.");
@@ -230,6 +252,17 @@ internal sealed partial class PostgresProductApiStore(NpgsqlDataSource dataSourc
                 "restore" when state == "trashed" => Text(current, "lifecycleStateBeforeTrash")!,
                 _ => throw Error(409, "INVALID_STATE_TRANSITION", "Lifecycle transition is not permitted."),
             };
+            if (resource.Type is "contact" or "company" && target != "active" && One(c, t, """
+                SELECT jsonb_build_object('used',true) WHERE
+                    EXISTS (SELECT 1 FROM crm.contacts WHERE organization_id=@org AND id=@id AND jsonb_array_length(profile->'agreements')>0)
+                    OR EXISTS (SELECT 1 FROM crm.companies WHERE organization_id=@org AND id=@id AND jsonb_array_length(profile->'agreements')>0)
+                    OR EXISTS (SELECT 1 FROM work.tasks WHERE organization_id=@org AND card_content->>'primaryCounterpartyObjectId'=@id::text)
+                    OR EXISTS (SELECT 1 FROM core.object_links WHERE organization_id=@org AND link_type='task_contact' AND target_object_id=@id)
+                    OR EXISTS (SELECT 1 FROM work.material_inventory i, jsonb_array_elements(i.document->'suppliers') s,
+                        jsonb_array_elements(i.document->'movements') m WHERE i.organization_id=@org AND s->>'contactId'=@id::text
+                        AND (m->>'supplierId'=s->>'id' OR EXISTS (SELECT 1 FROM jsonb_array_elements(m->'lines') l WHERE l->>'supplierId'=s->>'id')))
+                """, r, ("id", r.Id)) is not null)
+                throw Error(409, "COUNTERPARTY_IN_USE", "Контрагент используется в связях, договорах или складских документах.");
             if (resource.Type == "project" && target == "archived" && r.Route.Operation == "archive" && Text(current, "status") != "completed")
                 throw Error(409, "INVALID_STATE_TRANSITION", "Complete the project before archiving.");
             if (resource.Type == "catalog_item" && r.Route.Operation == "restore") ValidateContent(c, t, r, resource, current, current);
@@ -451,6 +484,13 @@ internal sealed partial class PostgresProductApiStore(NpgsqlDataSource dataSourc
                 if (name is "notificationIds" or "participantObjectIds" && array.Any(item => item?.GetValueKind() != JsonValueKind.String || !Guid.TryParse(item.ToString(), out var id) || id == Guid.Empty))
                     throw Invalid("Invalid related identifier.");
                 if (name is "allow" or "deny" && array.Any(item => item?.GetValueKind() != JsonValueKind.String || item.GetValue<string>().Length is < 1 or > 100)) throw Invalid("Invalid permission code.");
+                continue;
+            }
+            if (name == "profile")
+            {
+                try { CounterpartyProfile.Parse(value.ToJsonString()); }
+                catch (Exception ex) when (ex is JsonException or ArgumentException)
+                { throw Invalid("Проверьте реквизиты контрагента и договоры."); }
                 continue;
             }
             if (name == "customPreferences")

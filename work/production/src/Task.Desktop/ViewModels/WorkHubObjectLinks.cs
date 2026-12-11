@@ -33,7 +33,7 @@ public sealed partial class WorkHubViewModel
         if (!_active || !_sessionAvailable || !Has("ObjectLink.Read") || !CanReadCurrentArea)
         { Links?.SetSource(Guid.Empty, 0); return; }
         if (IsContacts && SelectedContact is { } contact)
-            Links?.SetSource(contact.Id, contact.Version, "contact", contact.LifecycleState == "active");
+            Links?.SetSource(contact.Id, contact.Version, contact.Company is null ? "contact" : "company", contact.LifecycleState == "active");
         else if (IsCatalog && SelectedCatalogItem is { } item)
             Links?.SetSource(item.Id, item.Version, "catalog_item", item.Item.LifecycleState == "active");
         else if (IsSearch && SelectedSearchHit is { } hit)

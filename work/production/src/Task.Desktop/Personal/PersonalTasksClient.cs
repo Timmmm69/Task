@@ -8,6 +8,7 @@ namespace Task.Desktop.Personal;
 public sealed class PersonalTasksClient(PersonalTaskStore store) : IDesktopDeadlineSettingsClient, IDesktopTasksApiClient
 {
     public System.Threading.Tasks.Task<Task.Desktop.Work.DesktopUserSettings?> GetDeadlineSettingsAsync(CancellationToken token = default) => System.Threading.Tasks.Task.FromResult<Task.Desktop.Work.DesktopUserSettings?>(store.WorkspaceSettings());
+    internal IReadOnlyList<Work.DesktopContact> Contacts() => store.Contacts();
     internal PersonalWorkClient Work { get; } = new(store);
     internal System.Threading.Tasks.Task<IReadOnlyList<TaskDocument>> ReadDocumentsAsync(Guid id, CancellationToken token) =>
         System.Threading.Tasks.Task.Run(() => store.TaskDocuments(id), token);

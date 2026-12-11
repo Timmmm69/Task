@@ -6,6 +6,11 @@ namespace Task.Desktop.Views;
 
 public partial class TaskWorkspaceView : UserControl
 {
+    private async void OpenParty(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (sender is System.Windows.FrameworkElement { Tag: Guid id }) await PartyWindow.OpenAsync(this, id);
+    }
+
     public TaskWorkspaceView() => InitializeComponent();
 
     private async void OnTrashSubtask(object sender, RoutedEventArgs e)

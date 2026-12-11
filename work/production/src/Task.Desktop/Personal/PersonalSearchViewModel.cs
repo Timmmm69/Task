@@ -86,7 +86,7 @@ public sealed class PersonalSearchViewModel : ViewModelBase, IDisposable
     }
     private void Filter()
     {
-        _visible = _rows.Where(row => Hub.SearchTypeFilter == "Все" || (row.Source.GroupLabel == "CRM" ? "Контакты" : row.Source.GroupLabel) == Hub.SearchTypeFilter).ToArray();
+        _visible = _rows.Where(row => Hub.SearchTypeFilter == "Все" || (row.Source.GroupLabel == "CRM" ? "Контрагенты" : row.Source.GroupLabel) == Hub.SearchTypeFilter).ToArray();
         var id = Selected?.Source.ObjectId;
         _selected = _visible.FirstOrDefault(row => row.Source.ObjectId == id);
         _replacing = true;

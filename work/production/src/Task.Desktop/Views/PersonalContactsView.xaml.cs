@@ -68,13 +68,18 @@ public partial class PersonalContactsView : UserControl
         ContactsList.ScrollIntoView(model.ContactSelection);
         _records.Open();
     }
+    private async void OnEdit(object sender, RoutedEventArgs e)
+    {
+        if (Model is { ContactSelection: { } row } model && await PartyWindow.OpenAsync(this, row.Id))
+            await model.Hub.RefreshCommand.ExecuteAsync();
+    }
     private async void OnTrash(object sender, RoutedEventArgs e)
     {
         if (Model is not { } model || sender is not FrameworkElement { DataContext: PersonalContactRow row }) return;
         model.ContactSelection = row;
         if (model.Selected is not { } item || item.Id != row.Id || !model.CanTrash) return;
         if (await model.QuickTrashSelectedAsync())
-            QuickDeleteNotice.Show((FrameworkElement?)Window.GetWindow(this) ?? this, "Контакт удалён", () => model.UndoTrashAsync(item.Id, item.Version + 1));
+            QuickDeleteNotice.Show((FrameworkElement?)Window.GetWindow(this) ?? this, "Контрагент удалён", () => model.UndoTrashAsync(item.Id, item.Version + 1));
     }
     private void OnKeyDown(object sender, KeyEventArgs e)
     {

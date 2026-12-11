@@ -56,7 +56,7 @@ public sealed partial class WorkHubViewModel
         SearchTypeFilter != "Все" ? SearchTypeFilter : null,
         SearchLifecycleFilter != "Все состояния" ? SearchLifecycleFilter : null,
         SearchProject is { } project ? "Проект: " + project.Name : null,
-        SearchContact is { } contact ? "Контакт: " + contact.Name : null,
+        SearchContact is { } contact ? "Контрагент: " + contact.Name : null,
         SearchEmployeePicker?.SelectedEmployee is { } user ? "Пользователь: " + user.DisplayName : null,
         SearchFromDate is { } from ? $"С {from:d}" : null,
         SearchToDate is { } to ? $"По {to:d}" : null,
@@ -197,17 +197,17 @@ public sealed partial class WorkHubViewModel
                 {
                     SearchContactChoices = SearchContactChoices.Concat(page.Value.Where(p => p.LifecycleState == "active").Select(p => new SearchValueChoice(p.Id, p.DisplayName))).DistinctBy(p => p.Id).ToArray();
                     _contactChoiceCursor = page.NextCursor;
-                    if (_contactChoiceCursor is not null && !_contactChoiceCursors.Add(_contactChoiceCursor)) { _contactChoiceCursor = null; messages.Add("Сервер повторил страницу контактов."); }
-                    if (_contactChoiceCursor is not null) messages.Add("Доступны ещё контакты — нажмите загрузку повторно.");
+                    if (_contactChoiceCursor is not null && !_contactChoiceCursors.Add(_contactChoiceCursor)) { _contactChoiceCursor = null; messages.Add("Сервер повторил страницу контрагентов."); }
+                    if (_contactChoiceCursor is not null) messages.Add("Доступны ещё контрагенты — нажмите загрузку повторно.");
                 }
                 else if (result is DesktopWorkResult<IReadOnlyList<DesktopContact>>.AuthenticationFailure) { UpdateSessionState(false); return; }
                 else
                 {
                     if (result is DesktopWorkResult<IReadOnlyList<DesktopContact>>.Forbidden) { SearchContact = null; SearchContactChoices = []; }
-                    messages.Add(result is DesktopWorkResult<IReadOnlyList<DesktopContact>>.Forbidden ? "Контакты недоступны (Contact.Read)." : "Не удалось загрузить контакты. Повторите загрузку.");
+                    messages.Add(result is DesktopWorkResult<IReadOnlyList<DesktopContact>>.Forbidden ? "Контрагенты недоступны (Contact.Read)." : "Не удалось загрузить контрагентов. Повторите загрузку.");
                 }
             }
-            if (Current()) SearchFilterValuesMessage = messages.Count > 0 ? string.Join(" ", messages) : "Доступные проекты и контакты загружены.";
+            if (Current()) SearchFilterValuesMessage = messages.Count > 0 ? string.Join(" ", messages) : "Доступные проекты и контрагенты загружены.";
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception) { if (Current()) SearchFilterValuesMessage = "Справочники недоступны. Повторите загрузку; остальные фильтры доступны."; }

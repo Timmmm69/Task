@@ -34,7 +34,9 @@ public sealed partial class ContactCardViewModel : ViewModelBase, IDisposable
     }
 
     public event Action<DesktopContact>? Saved;
-    public DesktopContactDetails? Details { get => _details; private set { SetProperty(ref _details, value); OnPropertyChanged(nameof(HasDetails)); OnPropertyChanged(nameof(StatusLabel)); NotifyRelations(); } }
+    public DesktopContactDetails? Details { get => _details; private set { SetProperty(ref _details, value); OnPropertyChanged(nameof(HasDetails)); OnPropertyChanged(nameof(Summary)); OnPropertyChanged(nameof(StatusLabel)); NotifyRelations(); } }
+    public CounterpartyDraft ProfileDraft { get; private set; } = new();
+    public CounterpartyDraft? Summary => Details is null ? null : new(Details.Contact.Profile);
     public bool HasDetails => Details is not null;
     public bool IsLoading { get => _loading; private set { SetProperty(ref _loading, value); NotifyCommands(); } }
     public bool IsEditing { get => _editing; private set { SetProperty(ref _editing, value); OnPropertyChanged(nameof(CanChangeDraft)); NotifyCommands(); } }
@@ -67,7 +69,7 @@ public sealed partial class ContactCardViewModel : ViewModelBase, IDisposable
     public async System.Threading.Tasks.Task LoadAsync(Guid? id, CancellationToken ct = default)
     {
         CancelRequest();
-        Message = id is null ? "Выберите контакт в списке. Если список пуст, создайте новый контакт." : null;
+        Message = id is null ? "Выберите контрагента в списке. Если список пуст, создайте новый контрагента." : null;
         if (id is null || !_canRead() || !_canRequest() || _disposed) return;
         _id = id;
         var generation = _generation;
@@ -76,7 +78,7 @@ public sealed partial class ContactCardViewModel : ViewModelBase, IDisposable
         IsLoading = true;
         try
         {
-            var result = await _client.GetContactAsync(id.Value, request.Token);
+            var result = await _client.GetPartyAsync(id.Value, request.Token);
             if (!Current(generation, request.Token)) return;
             if (result is DesktopWorkResult<DesktopContactDetails>.Succeeded success)
             {
@@ -92,24 +94,27 @@ public sealed partial class ContactCardViewModel : ViewModelBase, IDisposable
     private async System.Threading.Tasks.Task SaveAsync(object? _, CancellationToken ct)
     {
         if (Details is not { } original) return;
+        Task.Application.ProductData.CounterpartyProfile profile;
+        try { profile = ProfileDraft.Build(); }
+        catch (ArgumentException invalid) { Message = invalid.Message; return; }
         var draft = original with
         {
-            Contact = original.Contact with { FirstName = FirstName, LastName = LastName, DisplayName = DisplayName, Notes = Notes, Status = Status },
+            Contact = original.Contact with { Profile = profile, FirstName = FirstName, LastName = LastName, DisplayName = DisplayName, Notes = Notes, Status = Status },
             MiddleName = MiddleName
         };
-        if (DesktopWorkApiClient.ValidateContact(draft) is { } error) { Message = error; return; }
+        if (draft.Contact.Company is null && DesktopWorkApiClient.ValidateContact(draft) is { } error) { Message = error; return; }
         var generation = _generation;
         using var request = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _request = request;
         Message = null;
         try
         {
-            var result = await _closeOperations.TrackAsync(() => _client.UpdateContactAsync(draft, request.Token));
+            var result = await _closeOperations.TrackAsync(() => _client.UpdatePartyAsync(draft, request.Token));
             if (!Current(generation, request.Token) || !_canWrite()) return;
             if (result is DesktopWorkResult<DesktopContactDetails>.Succeeded success)
             {
                 Details = success.Value; FillDraft(); IsEditing = false;
-                Message = "Изменения контакта сохранены.";
+                Message = "Изменения контрагента сохранены.";
                 Saved?.Invoke(success.Value.Contact);
             }
             else ShowFailure(result);
@@ -125,8 +130,8 @@ public sealed partial class ContactCardViewModel : ViewModelBase, IDisposable
         {
             DesktopWorkResult<DesktopContactDetails>.AuthenticationFailure => "Сессия завершена. Выполните вход снова.",
             DesktopWorkResult<DesktopContactDetails>.Forbidden => "Недостаточно прав для этого действия. Изменения формы сохранены.",
-            DesktopWorkResult<DesktopContactDetails>.NotFound => "Контакт больше не доступен. Обновите список.",
-            DesktopWorkResult<DesktopContactDetails>.Conflict => "Контакт изменён другим пользователем. Ввод сохранён. Отмените редактирование и обновите карточку для сравнения.",
+            DesktopWorkResult<DesktopContactDetails>.NotFound => "Контрагент больше не доступен. Обновите список.",
+            DesktopWorkResult<DesktopContactDetails>.Conflict => "Контрагент изменён другим пользователем. Ввод сохранён. Отмените редактирование и обновите карточку для сравнения.",
             DesktopWorkResult<DesktopContactDetails>.ValidationFailure validation => validation.Message,
             DesktopWorkResult<DesktopContactDetails>.ServerUnavailable => "Сервер недоступен. Сохранение не подтверждено; ввод сохранён.",
             _ => "Сервер вернул некорректные данные. Сохранение не подтверждено; ввод сохранён."
@@ -161,10 +166,12 @@ public sealed partial class ContactCardViewModel : ViewModelBase, IDisposable
     private void FillDraft()
     {
         if (Details is not { } d) { ClearDraft(); return; }
+        ProfileDraft = new(d.Contact.Profile);
+        OnPropertyChanged(nameof(ProfileDraft));
         FirstName = d.Contact.FirstName; LastName = d.Contact.LastName ?? ""; MiddleName = d.MiddleName ?? "";
         DisplayName = d.Contact.DisplayName; Notes = d.Contact.Notes ?? ""; Status = d.Contact.Status;
     }
-    private void ClearDraft() { FirstName = LastName = MiddleName = DisplayName = Notes = ""; Status = "active"; }
+    private void ClearDraft() { ProfileDraft = new(); OnPropertyChanged(nameof(ProfileDraft)); FirstName = LastName = MiddleName = DisplayName = Notes = ""; Status = "active"; }
     private void NotifyCommands() { OnPropertyChanged(nameof(CanEdit)); OnPropertyChanged(nameof(CanChangeRelationDraft)); OnPropertyChanged(nameof(RelationAccessMessage)); foreach (var command in Commands) command.RaiseCanExecuteChanged(); }
     public void Dispose() { _disposed = true; CancelRequest(); foreach (var command in Commands) command.Dispose(); }
 }

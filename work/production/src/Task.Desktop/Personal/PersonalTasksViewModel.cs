@@ -470,7 +470,8 @@ public sealed partial class PersonalTasksViewModel : ViewModelBase, IDisposable,
         var choices = _all.Where(t => t.Id != Editor?.SourceId && t.Card?.ParentTaskId is null && !TaskRules.IsTerminal((TaskWorkStatus)t.Status))
             .Select(t => (JsonNode)new JsonObject { ["id"] = t.Id.ToString("D"), ["name"] = t.Title }).ToArray();
         var projects = _projects().Where(p => p.Lifecycle == "active").Select(p => (JsonNode)new JsonObject { ["id"] = p.Id.ToString("D"), ["name"] = p.Name }).ToArray();
-        Editor!.Card.SetOptions(new JsonObject { ["tasks"] = new JsonArray(choices), ["projects"] = new JsonArray(projects) });
+        var parties = _client.Contacts().Select(p => (JsonNode)new JsonObject { ["id"] = p.Id.ToString("D"), ["name"] = p.DisplayName }).ToArray();
+        Editor!.Card.SetOptions(new JsonObject { ["counterparties"] = new JsonArray(parties), ["tasks"] = new JsonArray(choices), ["projects"] = new JsonArray(projects) });
     }
     private async System.Threading.Tasks.Task SaveAsync()
     {

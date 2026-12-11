@@ -5,7 +5,7 @@
              xmlns:converters="clr-namespace:Task.Desktop.Converters"
              x:Name="Workspace" FontFamily="{DynamicResource Task.Font.Family}" FontSize="14"
              Background="{DynamicResource Task.Brush.Surface.Base}" UseLayoutRounding="True"
-             AutomationProperties.Name="Корпоративные контакты" AutomationProperties.AutomationId="CorporateContactsView">
+             AutomationProperties.Name="Корпоративные контрагенты" AutomationProperties.AutomationId="CorporateContactsView">
     <UserControl.Resources>
         <converters:WindowWidthAtLeastConverter x:Key="Contacts.WidthAtLeast"/>
         <SolidColorBrush x:Key="Contacts.Coral" Color="{DynamicResource Task.Color.Brand.Primary}"/>
@@ -203,7 +203,6 @@
             </Style.Triggers>
         </Style>
     </UserControl.Resources>
-
     <Grid Margin="{DynamicResource Task.Padding.Workspace}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -216,8 +215,8 @@
                 <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
                     <Button Content="Обновить" Command="{Binding RefreshCommand}" Style="{StaticResource Contacts.Button}"
                             AutomationProperties.AutomationId="WorkHubRefreshButton"/>
-                    <Button x:Name="NewContactButton" Content="+ Новый контакт" Click="OpenCreate"
-                            AutomationProperties.Name="Новый контакт" AutomationProperties.AutomationId="NewContactButton" Margin="8,0,0,0">
+                    <Button x:Name="NewContactButton" Content="+ Новый контрагент" Click="OpenCreate"
+                            AutomationProperties.Name="Новый контрагент" AutomationProperties.AutomationId="NewContactButton" Margin="8,0,0,0">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource Contacts.Primary}">
                                 <Setter Property="Visibility" Value="Collapsed"/>
@@ -251,15 +250,13 @@
                             </Style.Triggers>
                         </Style>
                     </StackPanel.Style>
-
-                    <Button Content="Люди" Command="{Binding ShowContactsCommand}" Tag="{Binding ShowContactPeople}"
+                    <Button Content="Контрагенты" Command="{Binding ShowContactsCommand}" Tag="{Binding ShowContactPeople}"
                             Style="{StaticResource Contacts.Tab}" TabIndex="0" Margin="0,0,4,0"/>
                     <Button Content="Компании" Command="{Binding ShowCompaniesCommand}" Tag="{Binding ShowCompanies}"
                             Style="{StaticResource Contacts.Tab}" TabIndex="1"/>
                 </StackPanel>
             </DockPanel>
         </Border>
-
         <Border Grid.Row="1" Margin="0,0,0,10" Padding="12,8" CornerRadius="8"
                 AutomationProperties.AutomationId="WorkHubFeedback" AutomationProperties.LiveSetting="Polite"
                 Visibility="{Binding HasFeedback, Converter={StaticResource Task.BooleanToVisibilityConverter}}">
@@ -275,7 +272,6 @@
             </Border.Style>
             <TextBlock Text="{Binding Message}" TextWrapping="Wrap" AutomationProperties.AutomationId="WorkHubFeedbackText"/>
         </Border>
-
         <Grid Grid.Row="2">
             <Grid Visibility="{Binding CanReadCurrentArea, Converter={StaticResource Task.BooleanToVisibilityConverter}}">
                 <Grid.Style>
@@ -292,16 +288,15 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <Grid Margin="0,0,0,14" HorizontalAlignment="Left"
-                          Visibility="{Binding HasCompanies, Converter={StaticResource Task.BooleanToVisibilityConverter}}">
+                    <Grid Margin="0,0,0,14" HorizontalAlignment="Left">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBox x:Name="ContactSearch" Style="{StaticResource Task.Input.Search}" Width="284"
-                                 Tag="Поиск по имени или заметке" Text="{Binding ContactQuery, UpdateSourceTrigger=PropertyChanged}" MaxLength="200"
-                                 AutomationProperties.Name="Поиск контактов по имени или заметке" AutomationProperties.AutomationId="ContactSearch">
+                        <TextBox x:Name="ContactSearch" Style="{StaticResource Task.Input.Search}" Width="350"
+                                 Tag="Название, деятельность, УНП или телефон" Text="{Binding ContactQuery, UpdateSourceTrigger=PropertyChanged}" MaxLength="200"
+                                 AutomationProperties.Name="Поиск по названию, деятельности, УНП или телефону" AutomationProperties.AutomationId="ContactSearch">
                             <TextBox.Resources>
                                 <CornerRadius x:Key="Task.Radius.Search">8</CornerRadius>
                                 <Visibility x:Key="Task.Search.EmptyHintVisibility">Collapsed</Visibility>
@@ -313,7 +308,7 @@
                         <Button Grid.Column="1" Content="Найти" Command="{Binding RefreshCommand}" CommandParameter="{Binding ContactQuery}"
                                 Style="{StaticResource Contacts.Button}" Margin="6,0,0,0" AutomationProperties.AutomationId="FindContactsButton"/>
                         <Button Grid.Column="2" Content="Сбросить" Command="{Binding RefreshCommand}" CommandParameter=""
-                                AutomationProperties.Name="Сбросить поиск контактов" Margin="6,0,0,0">
+                                AutomationProperties.Name="Сбросить поиск контрагентов" Margin="6,0,0,0">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource Contacts.Button}">
                                     <Style.Triggers>
@@ -329,7 +324,6 @@
                             </Button.Style>
                         </Button>
                     </Grid>
-
                     <Grid Grid.Row="1">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Style="{StaticResource Contacts.ColumnList}"/>
@@ -352,8 +346,13 @@
                                             <TextBlock DockPanel.Dock="Right" Text="{Binding Contacts.Count, Mode=OneWay}"
                                                        Style="{StaticResource Contacts.Muted}" VerticalAlignment="Center"
                                                        AutomationProperties.Name="{Binding Contacts.Count, StringFormat='Загружено записей: {0}'}"/>
-                                            <TextBlock Text="Список контактов" Style="{StaticResource Contacts.Heading}" Margin="0,0,6,0"/>
+                                            <TextBlock Text="Список контрагентов" Style="{StaticResource Contacts.Heading}" Margin="0,0,6,0"/>
                                         </DockPanel>
+                                        <Grid Margin="4,10,32,0">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Название" Style="{StaticResource Contacts.Muted}"/>
+                                            <TextBlock Text="Чем занимается" Grid.Column="1" Style="{StaticResource Contacts.Muted}"/>
+                                        </Grid>
                                         <TextBlock Text="{Binding ContactResultsQuery, StringFormat='Поиск: {0}'}" ToolTip="{Binding ContactResultsQuery}"
                                                    Margin="0,3,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
                                             <TextBlock.Style>
@@ -374,20 +373,13 @@
                                         <DataTemplate>
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="40"/>
+                                                    <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
-                                                <quick:QuickDeleteButton Grid.Column="2" ToolTip="Удалить контакт" Subject="{Binding DisplayName}" Confirmation="{Binding DataContext.ContactDeleteConfirmation, RelativeSource={RelativeSource AncestorType=UserControl}}" Command="{Binding DataContext.DeleteContactCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
-                                                <Border Width="34" Height="34" HorizontalAlignment="Left" CornerRadius="8" Background="{DynamicResource Task.Brush.Surface.Subtle}">
-                                                    <Path Data="{StaticResource Task.Icon.Contacts}" Width="15" Height="15" Stretch="Uniform"
-                                                          Fill="{DynamicResource Task.Brush.Text.Secondary}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                </Border>
-                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding DisplayName}" ToolTip="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                                    <TextBlock Text="{Binding Notes, TargetNullValue=''}" ToolTip="{Binding Notes}" Style="{StaticResource Contacts.OptionalText}"
-                                                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" FontSize="12" Margin="0,2,0,0"/>
-                                                </StackPanel>
+                                                <quick:QuickDeleteButton Grid.Column="2" Visibility="{Binding IsPersonRecord, Converter={StaticResource Task.BooleanToVisibilityConverter}}" ToolTip="Удалить контрагента" Subject="{Binding DisplayName}" Confirmation="{Binding DataContext.ContactDeleteConfirmation, RelativeSource={RelativeSource AncestorType=UserControl}}" Command="{Binding DataContext.DeleteContactCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                                <TextBlock Text="{Binding DisplayName}" ToolTip="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Profile.Activity}" ToolTip="{Binding Profile.Activity}" Foreground="{DynamicResource Task.Brush.Text.Secondary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                                             </Grid>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
@@ -407,7 +399,7 @@
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Text" Value="По вашему запросу ничего не найдено"/>
                                                 <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding ContactResultsQuery}" Value=""><Setter Property="Text" Value="Контактов пока нет"/></DataTrigger>
+                                                    <DataTrigger Binding="{Binding ContactResultsQuery}" Value=""><Setter Property="Text" Value="Контрагентов пока нет"/></DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
                                         </TextBlock.Style>
@@ -415,7 +407,7 @@
                                     <TextBlock HorizontalAlignment="Center" TextAlignment="Center" Margin="0,5,0,0">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource Contacts.Muted}">
-                                                <Setter Property="Text" Value="Уточните имя или сбросьте поиск."/>
+                                                <Setter Property="Text" Value="Уточните название или сбросьте поиск."/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding ContactResultsQuery}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                                                 </Style.Triggers>
@@ -428,7 +420,6 @@
                                         Margin="10,4,10,10" AutomationProperties.AutomationId="WorkHubLoadMoreButton"/>
                             </Grid>
                         </Border>
-
                         <Border Style="{StaticResource Contacts.DetailPane}">
                             <Grid>
                                 <StackPanel Margin="18,12" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -448,12 +439,12 @@
                                     </StackPanel.Style>
                                     <Path Data="{StaticResource Task.Icon.Contacts}" Width="25" Height="25" Stretch="Uniform"
                                           Fill="{DynamicResource Task.Brush.Text.Secondary}" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="Выберите контакт" Style="{StaticResource Contacts.Heading}" Margin="0,8,0,0" TextAlignment="Center"/>
+                                    <TextBlock Text="Выберите контрагента" Style="{StaticResource Contacts.Heading}" Margin="0,8,0,0" TextAlignment="Center"/>
                                     <TextBlock Text="Здесь откроются данные и история общения." Style="{StaticResource Contacts.Muted}"
                                                Margin="0,4,0,0" TextAlignment="Center"/>
                                 </StackPanel>
                                 <ScrollViewer x:Name="DetailScroll" Margin="0,2,2,2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                              AutomationProperties.Name="Карточка контакта">
+                                              AutomationProperties.Name="Карточка контрагента">
                                     <ScrollViewer.Style>
                                         <Style TargetType="ScrollViewer">
                                             <Style.Triggers>
@@ -512,7 +503,7 @@
                                                                     </Style.Triggers>
                                                                 </Style>
                                                             </StackPanel.Style>
-                                                            <TextBlock Text="О контакте" Style="{StaticResource Contacts.Heading}" Margin="0,0,0,8"/>
+                                                            <views:CounterpartySummary DataContext="{Binding Summary}"/>
                                                             <TextBlock TextWrapping="Wrap">
                                                                 <Run Text="{Binding Details.Contact.LastName, Mode=OneWay}"/><Run Text=" "/><Run Text="{Binding Details.Contact.FirstName, Mode=OneWay}"/><Run Text=" "/><Run Text="{Binding Details.MiddleName, Mode=OneWay}"/>
                                                             </TextBlock>
@@ -520,14 +511,17 @@
                                                         </StackPanel>
                                                         <StackPanel Visibility="{Binding IsEditing, Converter={StaticResource Task.BooleanToVisibilityConverter}}" Margin="16,12,16,0">
                                                             <StackPanel IsEnabled="{Binding CanChangeDraft}">
+                                                                <TextBlock Text="Название · обязательно" Margin="0,12,0,6"/>
+                                                                <TextBox Text="{Binding DisplayName, UpdateSourceTrigger=PropertyChanged}" MaxLength="500" Style="{StaticResource Contacts.Input}" AutomationProperties.Name="Название контрагента"/>
+                                                                <views:CounterpartyFields DataContext="{Binding ProfileDraft}"/>
+                                                                <Expander Header="Имя и фамилия" Margin="0,10,0,0"><StackPanel>
                                                                 <TextBlock Text="Имя" Margin="0,12,0,6" TextWrapping="Wrap"/>
-                                                                <TextBox Text="{Binding FirstName, UpdateSourceTrigger=PropertyChanged}" MaxLength="100" Style="{StaticResource Contacts.Input}" AutomationProperties.Name="Имя контакта"/>
+                                                                <TextBox Text="{Binding FirstName, UpdateSourceTrigger=PropertyChanged}" MaxLength="100" Style="{StaticResource Contacts.Input}" AutomationProperties.Name="Имя контрагента"/>
                                                                 <TextBlock Text="Фамилия" Margin="0,12,0,6" TextWrapping="Wrap"/>
-                                                                <TextBox Text="{Binding LastName, UpdateSourceTrigger=PropertyChanged}" MaxLength="100" Style="{StaticResource Contacts.Input}" AutomationProperties.Name="Фамилия контакта"/>
+                                                                <TextBox Text="{Binding LastName, UpdateSourceTrigger=PropertyChanged}" MaxLength="100" Style="{StaticResource Contacts.Input}" AutomationProperties.Name="Фамилия контрагента"/>
                                                                 <TextBlock Text="Отчество" Margin="0,12,0,6" TextWrapping="Wrap"/>
-                                                                <TextBox Text="{Binding MiddleName, UpdateSourceTrigger=PropertyChanged}" MaxLength="100" Style="{StaticResource Contacts.Input}" AutomationProperties.Name="Отчество контакта"/>
-                                                                <TextBlock Text="Отображаемое имя" Margin="0,12,0,6" TextWrapping="Wrap"/>
-                                                                <TextBox Text="{Binding DisplayName, UpdateSourceTrigger=PropertyChanged}" MaxLength="300" Style="{StaticResource Contacts.Input}" AutomationProperties.Name="Отображаемое имя"/>
+                                                                <TextBox Text="{Binding MiddleName, UpdateSourceTrigger=PropertyChanged}" MaxLength="100" Style="{StaticResource Contacts.Input}" AutomationProperties.Name="Отчество контрагента"/>
+                                                                </StackPanel></Expander>
                                                                 <TextBlock Text="Бизнес-статус" Margin="0,12,0,6" TextWrapping="Wrap"/>
                                                                 <ComboBox Style="{StaticResource Task.Input.Combo}" ItemsSource="{Binding StatusChoices}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Status}"/>
                                                                 <TextBlock Text="Заметки" Margin="0,12,0,6" TextWrapping="Wrap"/>
@@ -538,7 +532,7 @@
                                                                 <Button Content="Отмена" Command="{Binding CancelCommand}" Style="{StaticResource Contacts.Button}" Margin="8,0,0,0"/>
                                                             </WrapPanel>
                                                         </StackPanel>
-                                                        <views:ContactRelationsView/>
+                                                        <views:ContactRelationsView Visibility="{Binding Details.Contact.IsPersonRecord, Converter={StaticResource Task.BooleanToVisibilityConverter}}"/>
                                                     </StackPanel>
                                                 </DataTemplate>
                                             </ContentControl.ContentTemplate>
@@ -549,17 +543,15 @@
                                 <ScrollViewer x:Name="CreatePanel" Visibility="Collapsed" IsEnabled="{Binding CanCreateContact}" VerticalScrollBarVisibility="Auto"
                                               HorizontalScrollBarVisibility="Disabled" AutomationProperties.AutomationId="WorkHubNewContactPanel">
                                     <StackPanel Margin="16,14">
-                                        <TextBlock Text="Новый контакт" FontSize="{DynamicResource Task.Font.Size.DetailTitle}" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2"/>
-                                        <TextBlock Text="Имя" Style="{StaticResource Contacts.Label}" Margin="0,14,0,5"/>
-                                        <TextBox x:Name="CreateFirstName" Text="{Binding NewContactFirstName, UpdateSourceTrigger=PropertyChanged}"
-                                                 Style="{StaticResource Contacts.Input}" AutomationProperties.Name="Имя нового контакта" AutomationProperties.AutomationId="ContactFirstNameTextBox"/>
-                                        <TextBlock Text="Фамилия (необязательно)" Style="{StaticResource Contacts.Label}" Margin="0,10,0,5"/>
-                                        <TextBox Text="{Binding NewContactLastName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Contacts.Input}" AutomationProperties.Name="Фамилия нового контакта"/>
-                                        <TextBlock Text="Отображаемое имя" Style="{StaticResource Contacts.Label}" Margin="0,10,0,5"/>
-                                        <TextBox Text="{Binding NewContactDisplayName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Contacts.Input}"
-                                                 AutomationProperties.Name="Отображаемое имя нового контакта" AutomationProperties.AutomationId="ContactDisplayNameTextBox"/>
+                                        <TextBlock Text="Новый контрагент" FontSize="{DynamicResource Task.Font.Size.DetailTitle}" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2"/>
+                                        <TextBlock Text="Название · обязательно" Style="{StaticResource Contacts.Label}" Margin="0,14,0,5"/>
+                                        <TextBox x:Name="CreateFirstName" Text="{Binding NewContactDisplayName, UpdateSourceTrigger=PropertyChanged}"
+                                                 MaxLength="300" Style="{StaticResource Contacts.Input}" AutomationProperties.Name="Название контрагента" AutomationProperties.AutomationId="ContactDisplayNameTextBox"/>
+                                        <Expander Header="Реквизиты и договоры" HorizontalContentAlignment="Stretch" Margin="0,12,0,0">
+                                            <views:CounterpartyFields DataContext="{Binding NewProfile}"/>
+                                        </Expander>
                                         <WrapPanel Margin="0,14,0,0">
-                                            <Button Content="Создать контакт" Command="{Binding CreateContactCommand}" Style="{StaticResource Contacts.Primary}"
+                                            <Button Content="Создать контрагента" Command="{Binding CreateContactCommand}" Style="{StaticResource Contacts.Primary}"
                                                     Margin="0,0,6,4" AutomationProperties.AutomationId="CreateContactButton"/>
                                             <Button Content="Закрыть форму" Click="CloseCreate" Style="{StaticResource Contacts.Button}" Margin="0,0,0,4"/>
                                         </WrapPanel>
@@ -584,7 +576,7 @@
                     <Path Data="{StaticResource Task.Icon.Lock}" Width="25" Height="25" Fill="{DynamicResource Task.Brush.Text.Secondary}" Stretch="Uniform"/>
                     <TextBlock Text="Раздел недоступен для текущей роли" Style="{StaticResource Contacts.Heading}"
                                TextAlignment="Center" Margin="0,10,0,0" AutomationProperties.AutomationId="WorkHubLimitedRoleText"/>
-                    <TextBlock Text="Обратитесь к администратору, если для работы нужен доступ к контактам." Style="{StaticResource Contacts.Muted}" TextAlignment="Center" Margin="0,5,0,0"/>
+                    <TextBlock Text="Обратитесь к администратору, если для работы нужен доступ к контрагентам." Style="{StaticResource Contacts.Muted}" TextAlignment="Center" Margin="0,5,0,0"/>
                 </StackPanel>
             </Border>
         </Grid>

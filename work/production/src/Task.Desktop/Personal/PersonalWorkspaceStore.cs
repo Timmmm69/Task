@@ -7,7 +7,7 @@ namespace Task.Desktop.Personal;
 public sealed record PersonalObject(Guid Id, string ObjectType, string Title, long Version, string Lifecycle)
 {
     public string LifecycleText => Lifecycle switch { "active" => "Активный", "archived" => "В архиве", _ => "В корзине" };
-    public override string ToString() => $"{Title} · {ObjectType switch { "task" => "Задача", "project" => "Проект", "contact" => "Контакт", _ => "Каталог" }}";
+    public override string ToString() => $"{Title} · {ObjectType switch { "task" => "Задача", "project" => "Проект", "contact" => "Контрагент", _ => "Каталог" }}";
 }
 
 public sealed partial class PersonalTaskStore
@@ -96,15 +96,16 @@ public sealed partial class PersonalTaskStore
     });
     public IReadOnlyList<DesktopContact> Contacts() => Locked<IReadOnlyList<DesktopContact>>(() =>
     {
-        using var c = Command("SELECT id,version,display_name,first_name,last_name,notes,lifecycle FROM personal_contacts WHERE lifecycle='active' ORDER BY display_name,id;");
+        using var c = Command("SELECT id,version,display_name,first_name,last_name,notes,lifecycle,profile FROM personal_contacts WHERE lifecycle='active' ORDER BY display_name,id;");
         using var r = c.ExecuteReader(); var rows = new List<DesktopContact>();
-        while (r.Read()) rows.Add(new(Guid.Parse(r.GetString(0)), r.GetInt64(1), r.GetString(2), r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4), r.IsDBNull(5) ? null : r.GetString(5), "active", r.GetString(6)));
+        while (r.Read()) rows.Add(new(Guid.Parse(r.GetString(0)), r.GetInt64(1), r.GetString(2), r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4), r.IsDBNull(5) ? null : r.GetString(5), "active", r.GetString(6))
+        { Profile = Task.Application.ProductData.CounterpartyProfile.Parse(r.GetString(7)) });
         return rows;
     });
     public DesktopContact CreateContact(string firstName, string? lastName, string displayName) => Locked(() =>
     {
         firstName = firstName.Trim(); displayName = displayName.Trim(); lastName = lastName?.Trim();
-        if (firstName.Length is < 1 or > 100 || displayName.Length is < 1 or > 300 || lastName?.Length > 100) throw new ArgumentException("Проверьте имя контакта.");
+        if (firstName.Length is < 1 or > 100 || displayName.Length is < 1 or > 300 || lastName?.Length > 100) throw new ArgumentException("Проверьте имя контрагента.");
         var id = Guid.NewGuid();
         using var c = Command("INSERT INTO personal_contacts(id,version,first_name,last_name,display_name,updated_at) VALUES($id,1,$first,$last,$display,$now);", null,
             ("$id", id.ToString("D")), ("$first", firstName), ("$last", lastName), ("$display", displayName), ("$now", Instant(_clock.GetUtcNow())));
@@ -113,7 +114,15 @@ public sealed partial class PersonalTaskStore
     public IReadOnlyList<DesktopSearchResult> SearchPersonal(string query) => Locked<IReadOnlyList<DesktopSearchResult>>(() =>
     {
         query = query.Trim(); if (query.Length is < 2 or > 200) throw new ArgumentException("Введите от 2 до 200 символов.");
-        using var c = Command("SELECT id,object_type,title,version,updated_at FROM personal_objects WHERE lifecycle='active' AND (personal_contains(title,$q) OR personal_contains(search_text,$q)) ORDER BY title,id;", null, ("$q", query));
+        using var c = Command("""
+            SELECT id,object_type,title,version,updated_at FROM personal_objects
+            WHERE lifecycle='active' AND (personal_contains(title,$q) OR personal_contains(search_text,$q)
+                OR (object_type='contact' AND EXISTS (
+                    SELECT 1 FROM personal_contacts c, json_each(c.profile) field
+                    WHERE c.id=personal_objects.id AND field.key IN ('activity','taxId','phones','fullName')
+                    AND personal_contains(field.value,$q))))
+            ORDER BY title,id;
+            """, null, ("$q", query));
         using var r = c.ExecuteReader(); var rows = new List<DesktopSearchResult>();
         while (r.Read()) rows.Add(new(Guid.Parse(r.GetString(0)), r.GetString(1), r.GetString(2), null, r.GetInt64(3), DateTimeOffset.Parse(r.GetString(4))));
         return rows;
@@ -155,6 +164,7 @@ public sealed partial class PersonalTaskStore
             "restore" when item.Lifecycle == "trashed" => previous ?? (item.ObjectType == "project" ? legacyRestoreState ?? throw new ArgumentException("Предыдущее состояние старого проекта неизвестно. Используйте явное восстановление проекта.") : "active"),
             _ => throw new PersonalTransitionException(),
         };
+        if (item.ObjectType == "contact" && action is "trash" or "archive") CheckContactUsage(id, tx);
         if (item.ObjectType == "project" && target == "archived" && action == "archive" && Project(id, tx)!.Status != DesktopProjectStatus.Completed)
             throw new ArgumentException("Завершите проект перед архивированием.");
         if (legacyRestoreState == "archived" && Project(id, tx)!.Status != DesktopProjectStatus.Completed)
@@ -189,6 +199,7 @@ public sealed partial class PersonalTaskStore
     {
         using var tx = _database.Connection.BeginTransaction(); var item = RequireWorkspaceObject(id, version, tx);
         if (item.Lifecycle != "trashed") throw new PersonalTransitionException();
+        if (item.ObjectType == "contact") CheckContactUsage(id, tx, permanent: true);
         var blocked = item.ObjectType switch
         {
             "task" => "SELECT 1 FROM tasks WHERE parent_task_id=$id UNION ALL SELECT 1 FROM personal_occurrences WHERE task_id=$id",

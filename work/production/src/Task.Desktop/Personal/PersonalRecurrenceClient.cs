@@ -59,7 +59,7 @@ public sealed partial class PersonalTaskStore
     {
         definition.Validate(); var t = definition.Template;
         if (t.AuthorUserId != _actor || t.RequesterUserId is not null || t.AssigneeIds.Length != 0 || t.WatcherIds.Length != 0 || t.PrimaryCounterpartyObjectId is not null)
-            throw new ArgumentException("Участники и контакты компании недоступны в Personal.");
+            throw new ArgumentException("Участники и контрагенты компании недоступны в Personal.");
         ValidateProjectLink(t.ProjectId, tx);
     }
     private RecurrenceTemplateData CaptureTaskTemplate(Guid sourceId, RecurrenceTemplateData template, bool monthOnly, SqliteTransaction tx)

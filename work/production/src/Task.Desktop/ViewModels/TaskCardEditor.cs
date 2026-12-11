@@ -74,7 +74,7 @@ public sealed class TaskCardEditor : ViewModelBase
     public void SeedProject(Guid id, string name) { Project = new(id, name); SetOptions(new JsonObject()); }
     public void SeedParent(Guid id, string name) { Parent = new(id, name); SetOptions(new JsonObject()); }
     public TaskChoice? Requester { get => _requester; set { if (SetProperty(ref _requester, value)) Changed?.Invoke(); } }
-    public TaskChoice? Counterparty { get => _counterparty; set { if (SetProperty(ref _counterparty, value)) Changed?.Invoke(); } }
+    public TaskChoice? Counterparty { get => _counterparty; set { if (!_updatingOptions && SetProperty(ref _counterparty, value)) Changed?.Invoke(); } }
     public IReadOnlyList<TaskChoice> Projects => _projects;
     public IReadOnlyList<TaskChoice> Tasks => _tasks;
     public IReadOnlyList<TaskChoice> People => _people;
@@ -99,7 +99,7 @@ public sealed class TaskCardEditor : ViewModelBase
         }
         var project = _project is null ? _source.ProjectId : _project.Id; var parent = _parent is null ? _source.ParentTaskId : _parent.Id;
         var requester = _requester is null ? _source.RequesterUserId : _requester.Id; var counterparty = _counterparty is null ? _source.PrimaryCounterpartyObjectId : _counterparty.Id;
-        _projects = Choices("projects", project, _project); _tasks = Choices("tasks", parent, _parent); _people = Choices("people", requester); _counterparties = Choices("counterparties", counterparty);
+        _projects = Choices("projects", project, _project); _tasks = Choices("tasks", parent, _parent); _people = Choices("people", requester); _counterparties = Choices("counterparties", counterparty, _counterparty);
         _project = _projects.First(v => v.Id == project); _parent = _tasks.First(v => v.Id == parent); _requester = _people.First(v => v.Id == requester); _counterparty = _counterparties.First(v => v.Id == counterparty);
         IReadOnlyList<TaskPersonSelection> SelectPeople(IReadOnlyList<TaskPersonSelection> existing, IReadOnlyList<Guid> original)
         {

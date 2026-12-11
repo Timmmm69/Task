@@ -128,8 +128,8 @@ public sealed partial class WorkHubViewModel : ViewModelBase, IDisposable
                 !HasContactCardDraft && Has("Contact.Delete") && Contacts.Contains(row) && row.LifecycleState == "active",
             () => !_disposed && _sessionAvailable && Has("Contact.Restore"),
             row => Contacts = Contacts.Where(p => p.Id != row.Id).ToArray(), () => RefreshCommand.ExecuteAsync(null),
-            "Контакт удалён", text => SetFeedback(text, WorkHubFeedbackKind.Warning), (text, undo) => Deleted?.Invoke(text, undo));
-        CreateContactCommand = new(CreateContactAsync, _ => CanUseServerWrites && CanCreateContact && !string.IsNullOrWhiteSpace(NewContactFirstName) && !string.IsNullOrWhiteSpace(NewContactDisplayName));
+            "Контрагент удалён", text => SetFeedback(text, WorkHubFeedbackKind.Warning), (text, undo) => Deleted?.Invoke(text, undo));
+        CreateContactCommand = new(CreateContactAsync, _ => CanUseServerWrites && CanCreateContact && !string.IsNullOrWhiteSpace(NewContactDisplayName));
         MarkReadCommand = new(MarkReadAsync, p => CanUseNotificationWrites && (p as DesktopNotification ?? SelectedNotification) is { Status: not "read" and not "dismissed" });
         MarkAllReadCommand = new(MarkAllReadAsync, _ => CanUseNotificationWrites && Notifications.Any(n => n.Status is not ("read" or "dismissed")));
         OpenNotificationSourceCommand = new(OpenNotificationSourceAsync, p => BackgroundNotificationAccess && p is DesktopNotification { SourceObjectId: not null });
@@ -191,7 +191,7 @@ public sealed partial class WorkHubViewModel : ViewModelBase, IDisposable
     public string LifecycleListTitle => IsTrash ? "Удалённые записи" : "Архивные записи";
     public string LifecycleSearchPlaceholder => IsTrash ? "Найти в корзине…" : "Найти в архиве…";
     public string CatalogPathLabel => IsPersonal ? "Путь к файлу или сетевой папке" : "Локальный путь или разрешённый UNC-путь";
-    public string ContactsListName => IsPersonal ? "Личные контакты" : "Контакты компании";
+    public string ContactsListName => IsPersonal ? "Личные контрагенты" : "Контрагенты компании";
     private int _firstDayOfWeek = 1;
     public int FirstDayOfWeek { get => _firstDayOfWeek; set => SetProperty(ref _firstDayOfWeek, value); }
     private string _quietStart = "", _quietEnd = "", _quietZone = "";
@@ -227,7 +227,11 @@ public sealed partial class WorkHubViewModel : ViewModelBase, IDisposable
             var selectedId = SelectedContact?.Id;
             // WPF clears SelectedItem synchronously when ItemsSource changes.
             _updatingContacts = true;
-            try { SetProperty(ref _contacts, value); }
+            try
+            {
+                SetProperty(ref _contacts, value.OrderBy(c => c.DisplayName,
+                    StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("ru-RU"), true)).ThenBy(c => c.Id).ToArray());
+            }
             finally { _updatingContacts = false; }
             SelectedContact = value.FirstOrDefault(contact => contact.Id == selectedId && contact.LifecycleState == "active");
             OnPropertyChanged(nameof(SelectedContact));
@@ -266,11 +270,11 @@ public sealed partial class WorkHubViewModel : ViewModelBase, IDisposable
     }
     public DesktopSearchHit? SelectedSearchHit { get => _selectedSearchHit; set { SetProperty(ref _selectedSearchHit, value); SetCurrentLinkSource(); } }
     public string SearchQuery { get => _searchQuery; set { if (SetProperty(ref _searchQuery, value)) { OnSearchQueryChanged(); SearchCommand.RaiseCanExecuteChanged(); NotifySearchPresentation(); } } }
-    public IReadOnlyList<string> SearchTypeFilters => IsPersonal ? ["Все", "Задачи", "Проекты", "Файлы", "Контакты"] : ["Все", "Задачи", "Проекты", "Файлы", "CRM", "Сотрудники"];
+    public IReadOnlyList<string> SearchTypeFilters => IsPersonal ? ["Все", "Задачи", "Проекты", "Файлы", "Контрагенты"] : ["Все", "Задачи", "Проекты", "Файлы", "CRM", "Сотрудники"];
     public string SearchTypeFilter { get => _searchTypeFilter; set { if (SetProperty(ref _searchTypeFilter, value)) { NotifySearchPresentation(); if (!IsPersonal && !_paletteSearchActive) ApplySearchFilterControls(); } } }
     public IReadOnlyList<DesktopSearchGroup> SearchGroups => FilteredSearchResults
         .GroupBy(result => SearchGroupLabel(result))
-        .OrderBy(group => Array.IndexOf(new[] { "Задачи", "Проекты", "Файлы", IsPersonal ? "Контакты" : "CRM", "Сотрудники", "Прочее" }, group.Key))
+        .OrderBy(group => Array.IndexOf(new[] { "Задачи", "Проекты", "Файлы", IsPersonal ? "Контрагенты" : "CRM", "Сотрудники", "Прочее" }, group.Key))
         .Select(group => new DesktopSearchGroup(group.Key, group.Select(CreateSearchHit).ToArray()))
         .ToArray();
     public IReadOnlyList<DesktopSearchHit> OverlaySearchHits => SearchGroups.SelectMany(group => group.Items).ToArray();
@@ -286,7 +290,7 @@ public sealed partial class WorkHubViewModel : ViewModelBase, IDisposable
     public bool ShowNotificationEmpty => _notificationListConfirmed && !HasVisibleNotifications
         && FeedbackKind is not (WorkHubFeedbackKind.Warning or WorkHubFeedbackKind.Error);
     public bool HasVisibleNotifications => VisibleNotifications.Count > 0;
-    public IReadOnlyList<string> LifecycleTypeFilters => IsPersonal ? ["Все типы", "Задача", "Проект", "Файл", "Контакт"] : ["Все типы", "Задача", "Проект", "Событие", "Файл", "Контакт", "Компания", "Взаимодействие"];
+    public IReadOnlyList<string> LifecycleTypeFilters => IsPersonal ? ["Все типы", "Задача", "Проект", "Файл", "Контрагент"] : ["Все типы", "Задача", "Проект", "Событие", "Файл", "Контрагент", "Компания", "Взаимодействие"];
     public string LifecycleQuery { get => _lifecycleQuery; set { if (SetProperty(ref _lifecycleQuery, value)) NotifyLifecyclePresentation(); } }
     public string LifecycleTypeFilter { get => _lifecycleTypeFilter; set { if (SetProperty(ref _lifecycleTypeFilter, value)) NotifyLifecyclePresentation(); } }
     public IReadOnlyList<DesktopLifecycleItem> VisibleLifecycleItems => LifecycleItems
@@ -361,7 +365,7 @@ public sealed partial class WorkHubViewModel : ViewModelBase, IDisposable
     public bool IsTrash => Area == WorkHubArea.Trash;
     public bool IsLifecycle => IsArchive || IsTrash;
     public bool IsSettings => Area == WorkHubArea.Settings;
-    public string AreaTitle => Area switch { WorkHubArea.Catalog => "Каталог", WorkHubArea.Contacts => "Контакты", WorkHubArea.Search => "Поиск", WorkHubArea.Notifications => "Уведомления", WorkHubArea.Archive => "Архив", WorkHubArea.Trash => "Корзина", WorkHubArea.Settings => "Настройки", _ => "Рабочие данные" };
+    public string AreaTitle => Area switch { WorkHubArea.Catalog => "Каталог", WorkHubArea.Contacts => "Контрагенты", WorkHubArea.Search => "Поиск", WorkHubArea.Notifications => "Уведомления", WorkHubArea.Archive => "Архив", WorkHubArea.Trash => "Корзина", WorkHubArea.Settings => "Настройки", _ => "Рабочие данные" };
     public bool CanReadCurrentArea => Area switch { WorkHubArea.Catalog => Has("FileCatalog.Read"), WorkHubArea.Contacts => Has("Contact.Read"), WorkHubArea.Search => CanSearch, WorkHubArea.Notifications => CanReadNotifications || CanManageCorporateReminders, WorkHubArea.Archive => CanReadArchive, WorkHubArea.Trash => CanReadTrash, WorkHubArea.Settings => CanReadSettings || CanReadOrganization, _ => false };
     public bool CanSearch => Has("Search.Use");
     public bool CanCreateCatalog => Has("FileCatalog.Create");
@@ -385,7 +389,7 @@ public sealed partial class WorkHubViewModel : ViewModelBase, IDisposable
     public AsyncCommand CreateCatalogItemCommand { get; }
     public AsyncCommand AddLocationCommand { get; }
     public AsyncCommand OpenFileCommand { get; }
-    public string? ContactDeleteConfirmation => Has("Contact.Restore") ? null : "У вас нет прав на восстановление контакта. Удалить контакт?";
+    public string? ContactDeleteConfirmation => Has("Contact.Restore") ? null : "У вас нет прав на восстановление контрагента. Удалить контрагента?";
     public AsyncCommand DeleteContactCommand { get; }
     public AsyncCommand CreateContactCommand { get; }
     public AsyncCommand MarkReadCommand { get; }
@@ -624,11 +628,24 @@ public sealed partial class WorkHubViewModel : ViewModelBase, IDisposable
     }
     private async System.Threading.Tasks.Task CreateContactAsync(object? _, CancellationToken ct)
     {
-        Apply(await _closeOperations.TrackAsync(() => _client.CreateContactAsync(NewContactFirstName, NewContactLastName, NewContactDisplayName, ct)), value =>
+        var name = NewContactDisplayName.Trim();
+        var first = string.IsNullOrWhiteSpace(NewContactFirstName) ? Task.Application.ProductData.CounterpartyProfile.ShortName(name) : NewContactFirstName;
+        DesktopContact draft;
+        try { draft = new(Guid.Empty, 0, name, first, NewContactLastName, null, "active", "active") { Profile = NewProfile.Build() }; }
+        catch (ArgumentException error) { SetFeedback(error.Message, WorkHubFeedbackKind.Warning); return; }
+        Apply(await _closeOperations.TrackAsync(() => _client is IPartyClient parties
+            ? parties.CreatePartyAsync(draft, ct)
+            : _client.CreateContactAsync(first, NewContactLastName, name, ct)), value =>
         {
-            if (ContactResultsQuery.Length == 0) Contacts = [value, .. Contacts];
+            if (ContactResultsQuery.Length == 0)
+            {
+                Contacts = [value, .. Contacts];
+                if (!HasContactCardDraft) SelectedContact = value;
+            }
+            NewProfile = new();
+            OnPropertyChanged(nameof(NewProfile));
             NewContactFirstName = NewContactLastName = NewContactDisplayName = string.Empty;
-            SetFeedback("Контакт создан и доступен для связей с работой.", WorkHubFeedbackKind.Success);
+            SetFeedback("Контрагент создан и доступен для связей с работой.", WorkHubFeedbackKind.Success);
         });
     }
     private async System.Threading.Tasks.Task MarkReadAsync(object? parameter, CancellationToken ct)
@@ -784,7 +801,7 @@ public sealed partial class WorkHubViewModel : ViewModelBase, IDisposable
     private IReadOnlyList<DesktopSearchResult> FilteredSearchResults => SearchResults
         .Where(result => _paletteSearchActive || !IsPersonal || SearchTypeFilter == "Все" || SearchGroupLabel(result) == SearchTypeFilter)
         .ToArray();
-    private string SearchGroupLabel(DesktopSearchResult result) => IsPersonal && result.GroupLabel == "CRM" ? "Контакты" : result.GroupLabel;
+    private string SearchGroupLabel(DesktopSearchResult result) => IsPersonal && result.GroupLabel == "CRM" ? "Контрагенты" : result.GroupLabel;
 
     private DesktopSearchHit CreateSearchHit(DesktopSearchResult result)
     {

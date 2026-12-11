@@ -1000,7 +1000,7 @@
                                             <DataTrigger Binding="{Binding CanEditAttendees}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
                                         </Style.Triggers></Style></TextBlock.Style>
                                     </TextBlock>
-                                    <TextBlock Text="Пока нет участников. Добавьте сотрудника или контакт ниже.">
+                                    <TextBlock Text="Пока нет участников. Добавьте сотрудника или контрагента ниже.">
                                         <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Calendar.Form.Hint}">
                                             <Setter Property="Visibility" Value="Collapsed" />
                                             <Style.Triggers><DataTrigger Binding="{Binding Attendees.Count}" Value="0"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
@@ -1069,7 +1069,7 @@
                                                  Visibility="{Binding ShowAttendeeId, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                  Style="{StaticResource Calendar.Form.Text}"
                                                  AutomationProperties.AutomationId="CalendarAttendeeId"
-                                                 AutomationProperties.Name="Идентификатор сотрудника или контакта" />
+                                                 AutomationProperties.Name="Идентификатор сотрудника или контрагента" />
                                         <TextBlock Text="{Binding AttendeeEntryHint}" TextWrapping="Wrap" Margin="0,6,0,8"
                                                    Foreground="{DynamicResource Task.Brush.Text.Secondary}" />
                                         <Button Content="Добавить" Command="{Binding AddAttendeeCommand}"

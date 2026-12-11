@@ -20,6 +20,7 @@ internal static class CorporateTrashCommand
             {
                 feedback(result switch
                 {
+                    DesktopWorkResult<bool>.ValidationFailure invalid => invalid.Message,
                     DesktopWorkResult<bool>.Conflict => "Запись изменилась. Обновите список перед удалением.",
                     DesktopWorkResult<bool>.Forbidden => "Недостаточно прав для удаления.",
                     _ => "Не удалось подтвердить удаление. Проверьте подключение и обновите список."

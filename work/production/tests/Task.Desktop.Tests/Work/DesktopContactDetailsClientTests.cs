@@ -28,7 +28,8 @@ public sealed partial class DesktopWorkApiClientTests
         var patch = fixture.Requests[1]; Assert.Equal(HttpMethod.Patch, patch.Method); Assert.Equal("\"v7\"", patch.IfMatch);
         Assert.Null(patch.IdempotencyKey);
         var body = JsonNode.Parse(patch.Body)!.AsObject();
-        Assert.Equal(["displayName", "firstName", "lastName", "middleName", "notes", "status"], body.Select(p => p.Key).Order().ToArray());
+        Assert.Equal(["displayName", "firstName", "lastName", "middleName", "notes", "profile", "status"], body.Select(p => p.Key).Order().ToArray());
+        Assert.Empty(body["profile"]!["agreements"]!.AsArray());
         Assert.Equal("inactive", body["status"]!.GetValue<string>());
     }
 

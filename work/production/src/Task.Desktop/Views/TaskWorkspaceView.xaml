@@ -13,7 +13,12 @@
   <Expander Header="Файлы и папки" state:ViewState.Section="task/v1/files"><views:TaskDocumentsView DataContext="{Binding Documents}"/></Expander>
   <Border BorderBrush="{DynamicResource Task.Brush.Border.Default}" BorderThickness="0,1,0,0" Padding="0,16,0,0">
    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-    <StackPanel><TextBlock Text="Работа над задачей" Style="{StaticResource Task.Card.Heading}"/><TextBlock Text="{Binding ContextText}" Foreground="{DynamicResource Task.Brush.Text.Secondary}"/></StackPanel>
+    <StackPanel><TextBlock Text="Работа над задачей" Style="{StaticResource Task.Card.Heading}"/><TextBlock Text="{Binding ContextText}" Foreground="{DynamicResource Task.Brush.Text.Secondary}"/>
+ <Button Content="Открыть контрагента" Tag="{Binding PartyId}" Click="OpenParty" HorizontalAlignment="Left" Margin="0,6,0,0">
+  <Button.Style><Style TargetType="Button" BasedOn="{StaticResource Task.Button.Secondary}"><Style.Triggers>
+   <Trigger Property="Tag" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+  </Style.Triggers></Style></Button.Style>
+ </Button></StackPanel>
     <Button Grid.Column="1" Content="Обновить связи" Command="{Binding RefreshCommand}" VerticalAlignment="Top"/>
    </Grid>
   </Border>

@@ -82,7 +82,7 @@ public sealed partial class PersonalShellViewModel : ViewModelBase, IDisposable
         new("projects", "Проекты", "", "Task.Icon.Projects", "Личные проекты"),
         new("inventory", "Материалы", "", "Task.Icon.Inventory", "Личный склад"),
         new("catalog", "Каталог", "", "Task.Icon.Catalog", "Файлы и папки"),
-        new("contacts", "Контакты", "", "Task.Icon.Contacts", "Личные контакты"),
+        new("contacts", "Контрагенты", "", "Task.Icon.Contacts", "Личные контрагенты"),
         new("search", "Поиск", "", "Task.Icon.Search", "Поиск по личному пространству"),
         new("notifications", "Уведомления", "", "Task.Icon.Notifications", "Напоминания и события"),
         new("archive", "Архив", "", "Task.Icon.Archive", "Архивные записи"),

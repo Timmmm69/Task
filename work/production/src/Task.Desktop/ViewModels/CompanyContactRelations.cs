@@ -43,7 +43,7 @@ public sealed partial class CompaniesViewModel
             if (result is DesktopWorkResult<DesktopContactDetails>.Succeeded { Value.Contact.LifecycleState: "active" })
             { if (OpenContactRequested is { } open) await open(link.ContactId); }
             else
-            { RelatedContacts = RelatedContacts.Where(c => c.ContactId != link.ContactId).ToArray(); Message = "Контакт больше не доступен. Обновите карточку компании."; }
+            { RelatedContacts = RelatedContacts.Where(c => c.ContactId != link.ContactId).ToArray(); Message = "Контрагент больше не доступен. Обновите карточку компании."; }
         }, p => CanRequest && !IsBusy && !IsEditing && p is DesktopCompanyContact link && RelatedContacts.Contains(link));
     }
 
@@ -71,7 +71,7 @@ public sealed partial class CompaniesViewModel
 
     private async System.Threading.Tasks.Task SearchContactsAsync(bool append, CancellationToken ct)
     {
-        if (ContactQuery.Trim().Length is < 1 or > 200) { Message = "Введите имя контакта (1–200 символов)."; return; }
+        if (ContactQuery.Trim().Length is < 1 or > 200) { Message = "Введите имя контрагента (1–200 символов)."; return; }
         CancelPicker();
         if (!append) { ContactCandidates = []; SelectedCandidate = null; _contactCursor = null; _contactCursors.Clear(); }
         var generation = _pickerGeneration; var selection = _selectionGeneration;
@@ -85,7 +85,7 @@ public sealed partial class CompaniesViewModel
                 ContactCandidates = (append ? ContactCandidates.Concat(page.Value) : page.Value).Where(c => c.LifecycleState == "active").DistinctBy(c => c.Id).ToArray();
                 _contactCursor = page.NextCursor;
                 if (_contactCursor is not null && !_contactCursors.Add(_contactCursor)) _contactCursor = null;
-                Message = ContactCandidates.Count == 0 ? "Доступных контактов по запросу нет." : null;
+                Message = ContactCandidates.Count == 0 ? "Доступных контрагентов по запросу нет." : null;
             }
             else { ClearPicker(); Message = ListFailure(result); }
         }
@@ -99,7 +99,7 @@ public sealed partial class CompaniesViewModel
         static string? Optional(string s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
         var link = remove ?? new DesktopCompanyContact(SelectedCandidate!.Id, JobTitle, DepartmentName, IsPrimary, Optional(ValidFrom), Optional(ValidTo));
         if (DesktopWorkApiClient.ValidateCompanyContact(link) is { } error) { Message = error; return; }
-        if (remove is null && company.Contacts.Any(c => c.ContactId == link.ContactId)) { Message = "Этот контакт уже связан с компанией."; return; }
+        if (remove is null && company.Contacts.Any(c => c.ContactId == link.ContactId)) { Message = "Этот контрагент уже связан с компанией."; return; }
         var generation = _selectionGeneration;
         using var request = CancellationTokenSource.CreateLinkedTokenSource(ct); _detailRequest = request; IsBusy = true; Message = null;
         try
@@ -110,7 +110,7 @@ public sealed partial class CompaniesViewModel
                 var contact = await _client.GetContactAsync(link.ContactId, request.Token);
                 if (!Current(generation, request.Token) || !_canUpdate()) return;
                 if (contact is not DesktopWorkResult<DesktopContactDetails>.Succeeded { Value.Contact.LifecycleState: "active" })
-                { ClearPicker(); Message = "Контакт больше не доступен. Повторите поиск."; return; }
+                { ClearPicker(); Message = "Контрагент больше не доступен. Повторите поиск."; return; }
             }
             var result = remove is null
                 ? await _client.LinkCompanyContactAsync(company.Id, company.Version, link, Guid.NewGuid().ToString("D"), request.Token)
@@ -122,7 +122,7 @@ public sealed partial class CompaniesViewModel
                 Details = saved.Value; FillDraft(Details); ClearPicker(); JobTitle = DepartmentName = ValidFrom = ValidTo = ""; IsPrimary = false;
                 Items = Items.Select(c => c.Id == saved.Value.Id ? saved.Value : c).ToArray();
                 await LoadRelatedAsync(saved.Value, generation, request.Token);
-                if (Current(generation, request.Token)) Message = remove is null ? "Связь добавлена." : "Связь удалена. Контакт сохранён.";
+                if (Current(generation, request.Token)) Message = remove is null ? "Связь добавлена." : "Связь удалена. Контрагент сохранён.";
             }
             else ShowFailure(result);
         }

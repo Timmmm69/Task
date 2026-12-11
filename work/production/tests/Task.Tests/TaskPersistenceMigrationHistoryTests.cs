@@ -7,8 +7,8 @@ public sealed class TaskPersistenceMigrationHistoryTests
     [Fact]
     public void Catalog_ExpectsRemovedObjectLinksVersionTwentyFour()
     {
-        Assert.Equal(24, TaskPersistenceRuntime.ExpectedMigrationVersion);
-        Assert.Equal("removed_object_links", TaskPersistenceMigrationCatalog.All[^1].Name);
+        Assert.Equal(25, TaskPersistenceRuntime.ExpectedMigrationVersion);
+        Assert.Equal("counterparties", TaskPersistenceMigrationCatalog.All[^1].Name);
     }
 
     [Fact]

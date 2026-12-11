@@ -95,7 +95,7 @@ internal static class ModeSwitchGuard
         if (shell.Projects?.Files is { } files)
             Add("Связь проекта с файлом", () => files.Choosing, () => files.AddCommand.IsExecuting || files.RemoveCommand.IsExecuting, null, unconfirmed: () => files.HasUnconfirmedMutation);
         if (shell.Projects?.Contacts is { } contacts)
-            Add("Связь проекта с контактом", () => contacts.Choosing, () => contacts.AddCommand.IsExecuting || contacts.RemoveCommand.IsExecuting, null, unconfirmed: () => contacts.HasUnconfirmedMutation);
+            Add("Связь проекта с контрагентом", () => contacts.Choosing, () => contacts.AddCommand.IsExecuting || contacts.RemoveCommand.IsExecuting, null, unconfirmed: () => contacts.HasUnconfirmedMutation);
         if (shell.Inbox is { } inbox)
         {
             Add("Преобразование входящей задачи", () => inbox.Conversion is not null, () => inbox.IsBusy, inbox.SaveConversionCommand, unconfirmed: () => inbox.HasUnconfirmedMutation);
@@ -105,13 +105,13 @@ internal static class ModeSwitchGuard
         {
             Add("Запись каталога", () => !string.IsNullOrEmpty(work.NewItemName), () => work.HasRunningMutation, work.CreateCatalogItemCommand, unconfirmed: () => work.HasUnconfirmedMutation);
             Add("Путь файла", () => !string.IsNullOrEmpty(work.NewItemPath), () => work.HasRunningMutation, work.AddLocationCommand);
-            Add("Контакт", () => !string.IsNullOrEmpty(work.NewContactFirstName + work.NewContactLastName + work.NewContactDisplayName),
+            Add("Контрагент", () => !string.IsNullOrEmpty(work.NewContactFirstName + work.NewContactLastName + work.NewContactDisplayName) || work.NewProfile.HasInput,
                 () => work.HasRunningMutation, work.CreateContactCommand);
             if (work.ContactCard is { } contactCard)
             {
-                Add("Карточка контакта", () => contactCard.IsEditing, () => work.HasRunningMutation, contactCard.SaveCommand, unconfirmed: () => contactCard.HasUnconfirmedMutation);
-                Add("Канал или адрес контакта", () => contactCard.HasEditableRelationDraft, () => work.HasRunningMutation, contactCard.SaveRelationCommand);
-                Add("Удаление канала контакта", () => contactCard.IsConfirmingChannelDelete, () => work.HasRunningMutation, null);
+                Add("Карточка контрагента", () => contactCard.IsEditing, () => work.HasRunningMutation, contactCard.SaveCommand, unconfirmed: () => contactCard.HasUnconfirmedMutation);
+                Add("Канал или адрес контрагента", () => contactCard.HasEditableRelationDraft, () => work.HasRunningMutation, contactCard.SaveRelationCommand);
+                Add("Удаление канала контрагента", () => contactCard.IsConfirmingChannelDelete, () => work.HasRunningMutation, null);
             }
             if (work.Companies is { } companies)
                 Add("Карточка компании", () => companies.IsEditing, () => work.HasRunningMutation, companies.SaveCommand, unconfirmed: () => companies.HasUnconfirmedMutation);

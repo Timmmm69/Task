@@ -11,8 +11,8 @@ public sealed class ObjectLinksViewModel : ViewModelBase, IDisposable, Controls.
     private readonly Infrastructure.ClosePendingOperations _closeOperations = new();
     internal bool HasUnconfirmedMutation => _closeOperations.HasPending;
 
-    private static readonly ObjectLinkTypeChoice[] AllTypes = [new("task_file", "Файл задачи"), new("project_file", "Файл проекта"), new("contact_file", "Файл контакта"), new("task_contact", "Контакт задачи")];
-    private static readonly ObjectLinkTypeChoice[] CorporateTypes = [.. AllTypes, new("project_contact", "Контакт проекта"), new("task_project", "Проект задачи"), new("related", "Связанный объект")];
+    private static readonly ObjectLinkTypeChoice[] AllTypes = [new("task_file", "Файл задачи"), new("project_file", "Файл проекта"), new("contact_file", "Файл контрагента"), new("task_contact", "Контрагент задачи")];
+    private static readonly ObjectLinkTypeChoice[] CorporateTypes = [.. AllTypes, new("project_contact", "Контрагент проекта"), new("task_project", "Проект задачи"), new("related", "Связанный объект")];
     private readonly IDesktopObjectLinksClient _client;
     private readonly Func<bool> _canWrite, _canRemove, _canRead;
     private readonly bool _corporate;

@@ -68,7 +68,9 @@ public sealed class ContactCardWindowsTests
                     var list = Find<ListBox>(view, "ContactsList"); list.SelectedItem = contact; await hub.ContactSelectionTask; Pump();
                     Assert.Equal("Петровна", hub.ContactCard!.Details!.MiddleName); Save(view, "contact-view.png");
                     Invoke(Find<Button>(view, "EditContactButton")); Pump(); Assert.True(hub.ContactCard.IsEditing);
-                    var field = Descendants<TextBox>(view).Single(x => x.IsVisible && AutomationProperties.GetName(x) == "Имя контакта");
+                    var legacy = Descendants<Expander>(view).Single(x => Equals(x.Header, "Имя и фамилия"));
+                    legacy.IsExpanded = true; Pump();
+                    var field = Descendants<TextBox>(view).Single(x => x.IsVisible && AutomationProperties.GetName(x) == "Имя контрагента");
                     field.Text = "Мария"; field.GetBindingExpression(TextBox.TextProperty)!.UpdateSource();
                     Save(view, "contact-edit.png");
                     window.Width = 800; window.Height = 600; Pump();

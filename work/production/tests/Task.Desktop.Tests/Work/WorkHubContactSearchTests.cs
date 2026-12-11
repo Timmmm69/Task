@@ -73,7 +73,7 @@ public sealed partial class WorkHubViewModelTests
         await hub.RefreshCommand.ExecuteAsync("");
         Assert.Equal("", hub.ContactQuery);
         Assert.Equal("", hub.ContactResultsQuery);
-        Assert.Equal(new[] { other, anna }, hub.Contacts);
+        Assert.Equal(new[] { anna, other }, hub.Contacts);
 
         hub.UpdateCapabilities([]);
         Assert.False(await hub.RefreshCommand.ExecuteAsync("Иванова"));

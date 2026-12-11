@@ -130,8 +130,11 @@ public sealed partial class PersonalTaskStore : IDisposable
         if (card.RequesterUserId is not null || card.AssigneeIds.Count != 0 || card.WatcherIds.Count != 0)
             throw new ArgumentException("Corporate participants are unavailable in Personal.");
         if (Get(task.Id, tx)?.Card?.ProjectId != card.ProjectId) ValidateProjectLink(card.ProjectId, tx);
-        if (card.PrimaryCounterpartyObjectId is not null)
-            throw new ArgumentException("Personal contacts are not available yet.");
+        if (card.PrimaryCounterpartyObjectId is { } party && Get(task.Id, tx)?.Card?.PrimaryCounterpartyObjectId != party)
+        {
+            using var check = Command("SELECT 1 FROM personal_contacts WHERE id=$id AND lifecycle='active';", tx, ("$id", party.ToString("D")));
+            if (check.ExecuteScalar() is null) throw new ArgumentException("Контрагент недоступен.");
+        }
         if (card.ParentTaskId is { } parentId)
         {
             var parent = Get(parentId, tx);

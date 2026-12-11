@@ -86,6 +86,7 @@ internal static class PersonalDatabaseValidation
         }
         if (version >= 6) columns["tasks"] += ",planning_month";
         if (version >= 7) columns["tasks"] += ",calendar_note_date";
+        if (version >= 9) columns["personal_contacts"] += ",profile";
         foreach (var (table, expected) in columns)
         {
             command.CommandText = $"PRAGMA table_info({table});";

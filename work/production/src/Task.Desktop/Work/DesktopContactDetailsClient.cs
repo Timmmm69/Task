@@ -5,7 +5,6 @@ using Task.Desktop.Security;
 
 namespace Task.Desktop.Work;
 
-// Corporate detail projection only. Personal contacts keep their existing model.
 public sealed record DesktopContactDetails(DesktopContact Contact, string? MiddleName)
 {
     public IReadOnlyList<DesktopContactChannel> Channels { get; init; } = [];
@@ -18,8 +17,23 @@ public interface IDesktopContactDetailsClient
     System.Threading.Tasks.Task<DesktopWorkResult<DesktopContactDetails>> UpdateContactAsync(DesktopContactDetails details, CancellationToken cancellationToken = default);
 }
 
-public sealed partial class DesktopWorkApiClient : IDesktopContactDetailsClient
+internal interface IPartyClient : IDesktopContactDetailsClient
 {
+    System.Threading.Tasks.Task<DesktopWorkResult<DesktopContact>> CreatePartyAsync(DesktopContact party, CancellationToken token);
+}
+
+public sealed partial class DesktopWorkApiClient : IPartyClient
+{
+    public System.Threading.Tasks.Task<DesktopWorkResult<DesktopContact>> CreatePartyAsync(DesktopContact party, CancellationToken token) =>
+        SendEntityAsync("contacts", System.Net.Http.HttpMethod.Post, new JsonObject
+        {
+            ["displayName"] = party.DisplayName.Trim(),
+            ["firstName"] = Task.Application.ProductData.CounterpartyProfile.ShortName(party.DisplayName),
+            ["notes"] = party.Notes,
+            ["status"] = "active",
+            ["profile"] = JsonNode.Parse(party.Profile.Serialize())
+        }, MapContact, null, Key(), token);
+
     public async System.Threading.Tasks.Task<DesktopWorkResult<DesktopContactDetails>> GetContactAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var result = await _executor.GetAsync(Uri($"contacts/{id:D}"), Correlation(), cancellationToken).ConfigureAwait(false);
@@ -37,7 +51,8 @@ public sealed partial class DesktopWorkApiClient : IDesktopContactDetailsClient
             ["middleName"] = NullIfWhiteSpace(details.MiddleName),
             ["displayName"] = contact.DisplayName.Trim(),
             ["notes"] = contact.Notes,
-            ["status"] = contact.Status
+            ["status"] = contact.Status,
+            ["profile"] = JsonNode.Parse(contact.Profile.Serialize())
         };
         var result = await SendAsync($"contacts/{contact.Id:D}", System.Net.Http.HttpMethod.Patch, body,
             contact.Version, null, cancellationToken).ConfigureAwait(false);

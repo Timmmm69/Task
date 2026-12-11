@@ -41,7 +41,7 @@ public sealed partial class PersonalTaskStore
                 "task" => r.GetInt32(3) switch { 0 => "Новая", 1 => "В работе", 2 => "На проверке", 3 => "Завершена", _ => "Отменена" },
                 "project" => r.GetInt32(4) switch { 0 => "Планирование", 1 => "Активен", 2 => "Приостановлен", _ => "Завершён" },
                 "catalog_item" => r.GetString(5) switch { "virtual_folder" => "Виртуальная папка", "folder_reference" => "Папка на диске", _ => "Ссылка на файл" },
-                _ => "Личный контакт"
+                _ => "Личный контрагент"
             };
             rows.Add(Guid.Parse(r.GetString(0)), (r.GetString(1), detail));
         }

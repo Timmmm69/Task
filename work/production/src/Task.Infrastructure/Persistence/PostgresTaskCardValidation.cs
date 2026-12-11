@@ -55,7 +55,7 @@ internal static class PostgresTaskCardValidation
         }
         if (card.PrimaryCounterpartyObjectId is { } counterparty)
         {
-            using var target = new NpgsqlCommand("SELECT 1 FROM core.objects WHERE organization_id=$1 AND id=$2 AND object_type IN ('contact','company') AND lifecycle_state='active' AND iam.object_allowed($1,id,$3,'contact.read');", connection, transaction);
+            using var target = new NpgsqlCommand("SELECT 1 FROM core.objects WHERE organization_id=$1 AND id=$2 AND object_type IN ('contact','company') AND lifecycle_state='active' AND iam.object_allowed($1,id,$3,'contact.read') FOR SHARE;", connection, transaction);
             target.Parameters.AddWithValue(task.Metadata.OrganizationId); target.Parameters.AddWithValue(counterparty);
             target.Parameters.AddWithValue(actor);
             if (target.ExecuteScalar() is null) throw new ArgumentException("Counterparty is unavailable.");

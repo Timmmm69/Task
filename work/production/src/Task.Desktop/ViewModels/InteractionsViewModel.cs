@@ -187,7 +187,7 @@ public sealed class InteractionsViewModel : ViewModelBase, IDisposable
                 }
                 Details = s.Value; Participants = names; _blocked = false; FillDraft(s.Value);
                 Message = s.Value.ParticipantObjectIds.Count == 0 ? "Участники не указаны."
-                    : "Участники: только проверенные контакты и компании из первых 20 связей. Остальные сведения не загружены.";
+                    : "Участники: только проверенные контрагенты и компании из первых 20 связей. Остальные сведения не загружены.";
             }
             else { Items = Items.Where(v => v.Id != id).ToArray(); Failure(result); }
         }

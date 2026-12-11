@@ -46,7 +46,7 @@ public sealed class CommandPaletteWindowsTests
                 field.Focus(); Press(field, Key.Escape); Drain();
                 Assert.False(shell.Palette.IsOpen); Assert.Same(button, Keyboard.FocusedElement);
                 window.HandlePaletteShortcut(Key.K, ModifierKeys.Control); Drain();
-                shell.Palette.Query = "Контакты"; Press(field, Key.Enter); Drain();
+                shell.Palette.Query = "Контрагенты"; Press(field, Key.Enter); Drain();
                 Assert.Equal("contacts", shell.SelectedSection?.Route); Assert.False(shell.Palette.IsOpen);
             }
             finally { window.Close(); }

@@ -196,7 +196,8 @@ public sealed class CorporateCloseUiTests
                 }
             });
             app.Run();
-        }) { IsBackground = true };
+        })
+        { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA); thread.Start();
         try { await done.Task.WaitAsync(TimeSpan.FromSeconds(45)); }
         finally { Assert.True(await System.Threading.Tasks.Task.Run(() => thread.Join(TimeSpan.FromSeconds(5)))); }

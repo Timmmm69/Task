@@ -66,6 +66,11 @@
  <TextBlock Text="{Binding Selected.Title,TargetNullValue=Выберите задачу}" Style="{StaticResource Personal.Airbnb.Heading}" FontSize="18"/>
  <StackPanel Visibility="{Binding HasSelection,Converter={StaticResource Task.BooleanToVisibilityConverter}}">
  <TextBlock Text="{Binding SelectedProject}" Style="{StaticResource Personal.Airbnb.Muted}" Margin="0,8,0,0"/>
+ <Button Content="Открыть контрагента" Tag="{Binding Selected.Source.Card.PrimaryCounterpartyObjectId}" Click="OpenParty" HorizontalAlignment="Left" Margin="0,6,0,0">
+  <Button.Style><Style TargetType="Button" BasedOn="{StaticResource Task.Button.Secondary}"><Style.Triggers>
+   <Trigger Property="Tag" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+  </Style.Triggers></Style></Button.Style>
+ </Button>
  <TextBlock Text="{Binding Selected.ScheduleText, StringFormat=Запланировать на: {0}}" Style="{StaticResource Personal.Airbnb.Muted}" Margin="0,4,0,0" TextWrapping="Wrap"/>
  <TextBlock Text="{Binding Selected.DeadlineText, StringFormat=Выполнить до: {0}}" Style="{StaticResource Personal.Airbnb.Muted}" Margin="0,4,0,0" TextWrapping="Wrap"/>
  <StackPanel Visibility="{Binding Selected.HasDescription,Converter={StaticResource Task.BooleanToVisibilityConverter}}" Margin="0,12,0,0">

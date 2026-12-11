@@ -26,7 +26,12 @@ public sealed record DesktopCatalogItem(Guid Id, long Version, string Name, stri
     public string ItemTypeLabel => ItemType switch { "virtual_folder" => "Виртуальная папка", "folder_reference" => "Папка на диске", _ => "Файл" };
 }
 public sealed record DesktopContact(Guid Id, long Version, string DisplayName, string FirstName,
-    string? LastName, string? Notes, string Status, string LifecycleState);
+    string? LastName, string? Notes, string Status, string LifecycleState)
+{
+    public DesktopCompany? Company { get; init; }
+    public bool IsPersonRecord => Company is null;
+    public Task.Application.ProductData.CounterpartyProfile Profile { get; init; } = new();
+}
 public sealed record DesktopSearchResult(Guid ObjectId, string ObjectType, string Title,
     Guid? ParentObjectId, long Version, DateTimeOffset UpdatedAt, string? Description = null)
 {
@@ -36,7 +41,7 @@ public sealed record DesktopSearchResult(Guid ObjectId, string ObjectType, strin
         "project" => "Проект",
         "calendar_event" => "Событие",
         "catalog_item" or "file_location" => "Файл",
-        "contact" => "Контакт",
+        "contact" => "Контрагент",
         "company" => "Компания",
         "employee_profile" => "Сотрудник",
         "interaction" => "Взаимодействие",
@@ -93,7 +98,7 @@ public sealed record DesktopLifecycleItem(Guid ObjectId, string ObjectType, stri
         "project" => "Проект",
         "calendar_event" => "Событие",
         "catalog_item" => "Файл",
-        "contact" => "Контакт",
+        "contact" => "Контрагент",
         "company" => "Компания",
         "interaction" => "Взаимодействие",
         _ => "Объект",
@@ -249,7 +254,7 @@ public sealed partial class DesktopWorkApiClient : IDesktopWorkApiClient
     {
         firstName = firstName?.Trim() ?? string.Empty; displayName = displayName?.Trim() ?? string.Empty;
         if (firstName.Length is < 1 or > 100 || displayName.Length is < 1 or > 300)
-            return new DesktopWorkResult<DesktopContact>.ValidationFailure("Укажите имя и отображаемое имя контакта.");
+            return new DesktopWorkResult<DesktopContact>.ValidationFailure("Укажите имя и отображаемое имя контрагента.");
         var body = new JsonObject { ["firstName"] = firstName, ["lastName"] = NullIfWhiteSpace(lastName), ["displayName"] = displayName, ["status"] = "active" };
         return await SendEntityAsync("contacts", HttpMethod.Post, body, MapContact, null, Key(), cancellationToken).ConfigureAwait(false);
     }
@@ -324,6 +329,8 @@ public sealed partial class DesktopWorkApiClient : IDesktopWorkApiClient
         var path = $"{resource}/{id:D}" + (restore ? "/restore" : "");
         var result = await SendAsync(path, restore ? HttpMethod.Post : HttpMethod.Delete,
             new JsonObject { ["expectedVersion"] = version }, version, restore ? Key() : null, ct).ConfigureAwait(false);
+        if (result is AuthenticatedGetResult.Response { StatusCode: HttpStatusCode.Conflict } blocked && ErrorCode(blocked.Body) == "COUNTERPARTY_IN_USE")
+            return new DesktopWorkResult<bool>.ValidationFailure("Контрагент используется в связях, договорах или складских документах.");
         if (result is not AuthenticatedGetResult.Response response ||
             response.StatusCode != (restore ? HttpStatusCode.OK : HttpStatusCode.Accepted)) return Failure<bool>(result);
         try
@@ -511,7 +518,8 @@ public sealed partial class DesktopWorkApiClient : IDesktopWorkApiClient
     private static DesktopCatalogItem? MapCatalog(JsonNode n) => Guid.TryParse(Text(n, "id"), out var id) && n["version"]?.GetValue<long>() is > 0 and var version && Text(n, "name") is { Length: > 0 } name && Text(n, "itemType") is { Length: > 0 } type
         ? new(id, version, name, type, Text(n, "description"), Text(n, "fileExtension"), Text(n, "lifecycleState") ?? "active", n["parentItemId"] is null ? null : Guid.Parse(Text(n, "parentItemId")!)) : null;
     private static DesktopContact? MapContact(JsonNode n) => Guid.TryParse(Text(n, "id"), out var id) && n["version"]?.GetValue<long>() is > 0 and var version && Text(n, "displayName") is { Length: > 0 } display && Text(n, "firstName") is { Length: > 0 } first
-        ? new(id, version, display, first, Text(n, "lastName"), Text(n, "notes"), Text(n, "status") ?? "active", Text(n, "lifecycleState") ?? "active") : null;
+        ? new(id, version, display, first, Text(n, "lastName"), Text(n, "notes"), Text(n, "status") ?? "active", Text(n, "lifecycleState") ?? "active")
+        { Profile = n["profile"] is { } profile ? Task.Application.ProductData.CounterpartyProfile.Parse(profile.ToJsonString()) : new() } : null;
     private static DesktopSearchResult? MapSearch(JsonNode n) => Guid.TryParse(Text(n, "objectId"), out var id) && Text(n, "objectType") is { Length: > 0 } type && Text(n, "title") is { Length: > 0 } title && n["version"]?.GetValue<long>() is > 0 and var version && DateTimeOffset.TryParse(Text(n, "updatedAt"), out var updated)
         ? new(id, type, title, Guid.TryParse(Text(n, "parentObjectId"), out var parent) ? parent : null, version, updated, Text(n, "description")) : null;
     private static DesktopNotification? MapNotification(JsonNode n) => Guid.TryParse(Text(n, "id"), out var id) && n["version"]?.GetValue<long>() is > 0 and var version && Text(n, "notificationType") is { Length: > 0 } notificationType && Text(n, "title") is { Length: > 0 } title && Text(n, "body") is { } body && DateTimeOffset.TryParse(Text(n, "notBefore"), out var at)

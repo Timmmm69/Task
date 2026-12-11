@@ -144,9 +144,9 @@ public sealed class PersonalShellViewModelTests : IDisposable
         var hub = model.Workspace!.Hub;
         hub.SearchQuery = "Анна";
         await hub.SearchCommand.ExecuteAsync();
-        hub.SearchTypeFilter = "Контакты";
+        hub.SearchTypeFilter = "Контрагенты";
         Assert.Single(hub.SearchGroups);
-        Assert.Equal("Контакты", hub.SearchGroups[0].Title);
+        Assert.Equal("Контрагенты", hub.SearchGroups[0].Title);
         Assert.Single(hub.OverlaySearchHits);
         Assert.DoesNotContain("CRM", hub.SearchTypeFilters);
     }

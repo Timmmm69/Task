@@ -19,7 +19,7 @@ public sealed partial class WorkHubViewModel
         if (ContactCard is not null) ContactCard.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ContactCard.Details))
-                ContactInteractions.SetCounterparty(ContactCard.Details is { Contact.LifecycleState: "active" } d ? new(d.Contact.Id, "contact", d.Contact.DisplayName) : null);
+                ContactInteractions.SetCounterparty(ContactCard.Details is { Contact.LifecycleState: "active" } d ? new(d.Contact.Id, d.Contact.Company is null ? "contact" : "company", d.Contact.DisplayName) : null);
             ContactInteractions.UpdateAccess();
         };
         if (Companies is not null)

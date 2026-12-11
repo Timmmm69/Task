@@ -14,15 +14,15 @@
         IsEnabled="{Binding CanChooseSearchProject}" AutomationProperties.Name="Проект для поиска" AutomationProperties.AutomationId="SearchProjectFilter"/>
       </StackPanel>
       <StackPanel Width="230" Margin="0,0,12,8">
-       <TextBlock Text="Контакт и связанные объекты"/>
+       <TextBlock Text="Контрагент и связанные объекты"/>
        <ComboBox Style="{StaticResource Task.Input.Combo}" ItemsSource="{Binding SearchContactChoices}" SelectedItem="{Binding SearchContact}" DisplayMemberPath="Name"
-        IsEnabled="{Binding CanChooseSearchContact}" AutomationProperties.Name="Контакт для поиска" AutomationProperties.AutomationId="SearchContactFilter"/>
+        IsEnabled="{Binding CanChooseSearchContact}" AutomationProperties.Name="Контрагент для поиска" AutomationProperties.AutomationId="SearchContactFilter"/>
       </StackPanel>
       <Button Style="{StaticResource Task.Button.Secondary}" Content="Загрузить / ещё варианты" Command="{Binding LoadSearchFilterValuesCommand}" Margin="0,0,0,8" VerticalAlignment="Bottom"
-       AutomationProperties.Name="Загрузить следующую страницу проектов и контактов"/>
+       AutomationProperties.Name="Загрузить следующую страницу проектов и контрагентов"/>
      </WrapPanel>
      <TextBlock Text="{Binding SearchFilterValuesMessage}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-     <TextBlock Text="Для выбора проектов и контактов нужны права просмотра, для пользователей — доступ к каталогу сотрудников." TextWrapping="Wrap" Foreground="{DynamicResource Task.Brush.Text.Secondary}" Margin="0,4,0,8"/>
+     <TextBlock Text="Для выбора проектов и контрагентов нужны права просмотра, для пользователей — доступ к каталогу сотрудников." TextWrapping="Wrap" Foreground="{DynamicResource Task.Brush.Text.Secondary}" Margin="0,4,0,8"/>
      <Expander Header="Пользователь — создатель, владелец или руководитель" IsEnabled="{Binding CanChooseSearchEmployee}"
       AutomationProperties.Name="Выбрать пользователя поиска">
       <StackPanel>

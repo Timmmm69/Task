@@ -4,6 +4,10 @@ namespace Task.Desktop.ViewModels;
 
 public sealed partial class WorkHubViewModel
 {
+    public CounterpartyDraft NewProfile { get; private set; } = new();
+    internal IPartyClient? PartyClient => _sessionAvailable && Has("Contact.Read") ? _client as IPartyClient : null;
+    internal bool CanEditParty => _sessionAvailable && _networkAvailable && Has("Contact.Update");
+
     private string _contactQuery = "", _contactResultsQuery = "";
 
     public string ContactQuery

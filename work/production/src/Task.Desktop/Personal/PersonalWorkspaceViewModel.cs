@@ -15,7 +15,7 @@ public sealed partial class PersonalWorkspaceViewModel : ViewModelBase, IDisposa
     public PersonalWorkspaceViewModel(PersonalTaskStore store, IFileAccessAdapter? files = null)
     {
         _store = store; _area = Areas[0]; var client = new PersonalWorkClient(store);
-        Hub = new(client, ["FileCatalog.Read", "FileCatalog.Create", "FileCatalog.Update", "FileLocation.Update", "FileReference.Open", "Contact.Read", "Contact.Create", "Search.Use", "History.Read", "Archive.Restore", "Trash.Read", "Trash.Restore", "Settings.ReadOwn", "Settings.UpdateOwn"], files, personal: true);
+        Hub = new(client, ["FileCatalog.Read", "FileCatalog.Create", "FileCatalog.Update", "FileLocation.Update", "FileReference.Open", "Contact.Read", "Contact.Create", "Contact.Update", "Search.Use", "History.Read", "Archive.Restore", "Trash.Read", "Trash.Restore", "Settings.ReadOwn", "Settings.UpdateOwn"], files, personal: true);
         Links = new(client, () => Selected?.Lifecycle == "active") { ShowTargetId = false };
         Links.Changed += version => { if (_selected is not null) { _selected = _selected with { Version = version }; OnPropertyChanged(nameof(Selected)); } };
         RefreshCommand = new((_, _) => Run(Refresh), _ => !IsBusy);
@@ -44,7 +44,7 @@ public sealed partial class PersonalWorkspaceViewModel : ViewModelBase, IDisposa
     public PersonalSearchViewModel Search { get; }
     public bool IsSearch => Area.Area == WorkHubArea.Search;
     public ObjectLinksViewModel Links { get; }
-    public IReadOnlyList<PersonalWorkspaceArea> Areas { get; } = [new("Каталог", WorkHubArea.Catalog), new("Контакты", WorkHubArea.Contacts), new("Поиск", WorkHubArea.Search), new("Архив", WorkHubArea.Archive), new("Корзина", WorkHubArea.Trash), new("Настройки", WorkHubArea.Settings)];
+    public IReadOnlyList<PersonalWorkspaceArea> Areas { get; } = [new("Каталог", WorkHubArea.Catalog), new("Контрагенты", WorkHubArea.Contacts), new("Поиск", WorkHubArea.Search), new("Архив", WorkHubArea.Archive), new("Корзина", WorkHubArea.Trash), new("Настройки", WorkHubArea.Settings)];
     public PersonalWorkspaceArea Area { get => _area; set { if (SetProperty(ref _area, value)) { OnPropertyChanged(nameof(ShowObjectActions)); OnPropertyChanged(nameof(IsSearch)); OnPropertyChanged(nameof(IsCatalog)); OnPropertyChanged(nameof(IsContacts)); OnPropertyChanged(nameof(ShowLegacyWorkspace)); OnPropertyChanged(nameof(IsLifecycle)); OnPropertyChanged(nameof(IsTrash)); OnPropertyChanged(nameof(IsSettings)); if (IsCatalog) Selected = null; Hub.Activate(value.Area); if (IsCatalog) SyncCatalogSelection(true); if (IsContacts) ActivateContactsBrowser(); if (IsLifecycle) RefreshLifecycleBrowser(); } } }
     public bool IsCatalog => Area.Area == WorkHubArea.Catalog;
     public bool ShowLegacyWorkspace => !IsCatalog && !IsContacts && !IsSearch;
@@ -85,7 +85,7 @@ public sealed partial class PersonalWorkspaceViewModel : ViewModelBase, IDisposa
         }
         catch (Exception e) when (e is PersonalVersionConflictException or PersonalTaskNotFoundException or PersonalTransitionException or ArgumentException or Microsoft.Data.Sqlite.SqliteException or System.IO.IOException or UnauthorizedAccessException)
         {
-            Message = "Не удалось переместить запись в корзину. Она осталась на месте.";
+            Message = e is ArgumentException ? e.Message : "Не удалось переместить запись в корзину. Она осталась на месте.";
             return false;
         }
     }
@@ -108,7 +108,7 @@ public sealed partial class PersonalWorkspaceViewModel : ViewModelBase, IDisposa
     }
     internal IReadOnlyList<ModeSwitchEditor> InspectDrafts() =>
     [new("Личная запись каталога", () => Hub.NewItemName.Length > 0 || Hub.NewItemPath.Length > 0 || HasCatalogPathDrafts, () => IsBusy, null),
-     new("Личный контакт", () => Hub.NewContactFirstName.Length > 0 || Hub.NewContactLastName.Length > 0 || Hub.NewContactDisplayName.Length > 0, () => IsBusy, null),
+     new("Личный контрагент", () => Hub.NewContactFirstName.Length > 0 || Hub.NewContactLastName.Length > 0 || Hub.NewContactDisplayName.Length > 0 || Hub.NewProfile.HasInput, () => IsBusy, null),
      new("Личные настройки", () => Hub.HasProfileDraft, () => IsBusy, Hub.SaveUserSettingsCommand),
      new("Личные уведомления", () => Hub.HasNotificationDraft, () => IsBusy, Hub.SaveNotificationPreferencesCommand)];
     private void Notify() { OnPropertyChanged(nameof(NeedsProjectRecovery)); OnPropertyChanged(nameof(CanTrash)); OnPropertyChanged(nameof(CanPurge)); foreach (var c in new[] { ArchiveCommand, TrashCommand, RestoreCommand, PurgeCommand, MoveCommand, RecoverProjectCommand }) c.RaiseCanExecuteChanged(); }

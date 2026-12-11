@@ -214,11 +214,11 @@ public sealed class CalendarAttendeeEditorRow : ViewModelBase
         _respondedAtUtc = attendee.RespondedAtUtc; _initialResponseStatus = attendee.ResponseStatus; _initialRespondedAtUtc = attendee.RespondedAtUtc;
     }
     private string? _displayName;
-    public string DisplayName => _displayName ?? (IsUser ? "Сотрудник (имя недоступно)" : "Контакт");
+    public string DisplayName => _displayName ?? (IsUser ? "Сотрудник (имя недоступно)" : "Контрагент");
     internal void SetName(string? name) { _displayName = name; OnPropertyChanged(nameof(DisplayName)); }
     public Guid Id { get; }
     public bool IsUser { get; }
-    public string KindText => IsUser ? "Сотрудник" : "Контакт";
+    public string KindText => IsUser ? "Сотрудник" : "Контрагент";
     public string Role { get => _role; set => SetProperty(ref _role, value); }
     public string ResponseStatus
     {
@@ -328,7 +328,7 @@ public sealed partial class CalendarEventEditorViewModel : ViewModelBase
     public ObservableCollection<CalendarAttendeeEditorRow> Attendees { get; }
     public string AttendeeId { get => _attendeeId; set { if (SetProperty(ref _attendeeId, value)) { ValidationMessage = null; AddAttendeeCommand.RaiseCanExecuteChanged(); } } }
     public bool IsUserAttendee { get => _isUserAttendee; set { if (SetProperty(ref _isUserAttendee, value)) ResetAttendeeEntry(); } }
-    public IReadOnlyList<CalendarAttendeeKind> AttendeeKinds { get; } = [new(true, "Сотрудник"), new(false, "Контакт")];
+    public IReadOnlyList<CalendarAttendeeKind> AttendeeKinds { get; } = [new(true, "Сотрудник"), new(false, "Контрагент")];
     public bool CanAddAttendee => CanEditAttendees && AttendeeAccountId is not null
         && (!ShowEmployeePicker || AttendeePicker?.State == EmployeePickerState.Ready)
         && Attendees.Count(a => a.IsUser == IsUserAttendee) < 500;

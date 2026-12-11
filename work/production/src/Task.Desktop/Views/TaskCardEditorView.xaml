@@ -1,5 +1,5 @@
 <UserControl x:Class="Task.Desktop.Views.TaskCardEditorView"
-             x:Name="TaskCardEditorRoot"
+             x:Name="TaskCardEditorRoot" xmlns:views="clr-namespace:Task.Desktop.Views"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:state="clr-namespace:Task.Desktop.Infrastructure">
     <UserControl.Resources>
@@ -89,9 +89,8 @@
                                   AutomationProperties.Name="Постановщик задачи" />
                     </StackPanel>
                     <StackPanel Grid.Column="2">
-                        <TextBlock Text="Контакт или контрагент (необязательно)" Style="{StaticResource Task.Editor.Label}" />
-                        <ComboBox ItemsSource="{Binding Counterparties}" SelectedItem="{Binding Counterparty}" TabIndex="30"
-                                  AutomationProperties.Name="Контрагент задачи" />
+                        <TextBlock Text="Прикрепить контрагента" Style="{StaticResource Task.Editor.Label}" />
+                        <views:TaskPartyPicker/>
                     </StackPanel>
                 </Grid>
 
@@ -108,7 +107,7 @@
                         <DataTrigger Binding="{Binding CanWatch}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
                     </Style.Triggers></Style></TextBlock.Style>
                 </TextBlock>
-                <TextBlock Text="Поиск сотрудников, проектов, задач и контактов" Style="{StaticResource Task.Editor.Label}" Margin="0,14,0,5" />
+                <TextBlock Text="Поиск сотрудников, проектов, задач и контрагентов" Style="{StaticResource Task.Editor.Label}" Margin="0,14,0,5" />
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="10" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                     <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" TabIndex="31"

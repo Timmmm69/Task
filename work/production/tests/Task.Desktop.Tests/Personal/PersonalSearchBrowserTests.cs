@@ -58,7 +58,7 @@ public sealed class PersonalSearchBrowserTests : IDisposable
         Assert.Equal(163, page.Results.Count);
         Assert.False(page.ShowPrompt); Assert.False(page.ShowEmpty);
         Assert.Contains(page.Results, row => row.Source.ObjectType == "task" && row.Context.Contains("контекст"));
-        hub.SearchTypeFilter = "Контакты";
+        hub.SearchTypeFilter = "Контрагенты";
         Assert.Equal(contact.Id, Assert.Single(page.Results).Source.ObjectId);
         page.Selected = page.Results[0];
         var requested = Guid.Empty; hub.OpenObjectRequested += (_, id) => requested = id;

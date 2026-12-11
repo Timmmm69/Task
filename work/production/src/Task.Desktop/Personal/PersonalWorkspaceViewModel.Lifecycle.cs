@@ -8,7 +8,7 @@ public sealed record PersonalLifecycleRow(DesktopLifecycleItem Source)
 {
     public Guid Id => Source.ObjectId;
     public string Title => Source.Title;
-    public string Type => Source.ObjectType switch { "task" => "Задача", "project" => "Проект", "contact" => "Контакт", _ => "Каталог" };
+    public string Type => Source.ObjectType switch { "task" => "Задача", "project" => "Проект", "contact" => "Контрагент", _ => "Каталог" };
     public DateTimeOffset? Date => Source.LifecycleState == "archived" ? Source.ArchivedAt : Source.DeletedAt;
     public string DateText => Date?.ToLocalTime().ToString("d MMM yyyy, HH:mm", CultureInfo.GetCultureInfo("ru-RU")) ?? "Дата не указана";
     public string UpdatedText => Source.UpdatedAt.ToLocalTime().ToString("d MMM yyyy, HH:mm", CultureInfo.GetCultureInfo("ru-RU"));
@@ -26,7 +26,7 @@ public sealed partial class PersonalWorkspaceViewModel
     public bool IsSettings => Area.Area == WorkHubArea.Settings;
     public string LifecycleDescription => IsTrash ? "Восстановите нужное. Удаляйте навсегда только то, что больше не понадобится." : "Завершённые дела и сохранённые материалы — под рукой, когда понадобятся.";
     public string LifecycleDateLabel => IsTrash ? "Удалено" : "В архиве с";
-    public IReadOnlyList<string> LifecycleTypes { get; } = ["Все типы", "Задача", "Проект", "Контакт", "Каталог"];
+    public IReadOnlyList<string> LifecycleTypes { get; } = ["Все типы", "Задача", "Проект", "Контрагент", "Каталог"];
     public IReadOnlyList<string> LifecycleSortOrders { get; } = ["Сначала новые", "Сначала старые", "Название: А–Я", "Название: Я–А"];
     public IReadOnlyList<PersonalLifecycleRow> VisibleLifecycleRows => _visibleLifecycleRows;
     public string LifecycleQuery { get => _lifecycleQuery; set { if (SetProperty(ref _lifecycleQuery, value)) FilterLifecycle(); } }

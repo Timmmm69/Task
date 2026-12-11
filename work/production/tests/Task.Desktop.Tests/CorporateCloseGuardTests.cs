@@ -36,7 +36,7 @@ public sealed class CorporateCloseGuardTests
             Assert.Equal(confirm, Check(shell, names =>
             {
                 Assert.Contains("Задача", names); Assert.Contains("Преобразование входящей задачи", names);
-                Assert.Contains("Новая входящая задача", names); Assert.Contains("Контакт", names);
+                Assert.Contains("Новая входящая задача", names); Assert.Contains("Контрагент", names);
                 return confirm;
             }));
         Assert.Same(section, shell.SelectedSection); Assert.Same(conversion, inbox.Conversion);

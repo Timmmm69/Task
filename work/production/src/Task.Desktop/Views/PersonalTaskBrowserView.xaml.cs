@@ -8,6 +8,11 @@ namespace Task.Desktop.Views;
 
 public partial class PersonalTaskBrowserView : UserControl
 {
+    private async void OpenParty(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (sender is System.Windows.FrameworkElement { Tag: Guid id }) await PartyWindow.OpenAsync(this, id);
+    }
+
     public PersonalTaskBrowserView()
     {
         InitializeComponent();

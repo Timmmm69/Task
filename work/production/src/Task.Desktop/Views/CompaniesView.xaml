@@ -154,8 +154,8 @@
     <StackPanel Style="{StaticResource Company.ReadMode}">
      <Border Style="{StaticResource Company.Card}"><StackPanel>
       <DockPanel Margin="0,0,0,16"><TextBlock DockPanel.Dock="Right" Text="{Binding RelatedContacts.Count}" Style="{StaticResource Company.Hint}" Margin="12,0,0,0" AutomationProperties.Name="Количество контактных лиц"/><TextBlock Text="Контактные лица" Style="{StaticResource Company.Heading}" Margin="0"/></DockPanel>
-      <TextBlock Text="Контакты, связанные с компанией, и их роли." Style="{StaticResource Company.Hint}"/>
-      <TextBlock Text="Связанных контактов пока нет." Margin="0,12" TextWrapping="Wrap">
+      <TextBlock Text="Контрагенты, связанные с компанией, и их роли." Style="{StaticResource Company.Hint}"/>
+      <TextBlock Text="Связанных контрагентов пока нет." Margin="0,12" TextWrapping="Wrap">
        <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/>
         <Style.Triggers><DataTrigger Binding="{Binding RelatedContacts.Count}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
        </Style></TextBlock.Style>
@@ -171,27 +171,27 @@
          <WrapPanel><TextBlock Text="{Binding ValidFrom, StringFormat=Начало: {0}, TargetNullValue=Начало: не указано}" Style="{StaticResource Company.Hint}" Margin="0,0,16,6"/>
           <TextBlock Text="{Binding ValidTo, StringFormat=Окончание: {0}, TargetNullValue=Окончание: не указано}" Style="{StaticResource Company.Hint}"/></WrapPanel>
          <WrapPanel Margin="0,8,0,0">
-          <Button Content="Открыть контакт" Command="{Binding DataContext.OpenContactCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Style="{StaticResource Task.Button.Secondary}" Margin="0,0,8,8"/>
-          <quick:QuickDeleteButton ToolTip="Удалить связь с компанией" Confirmation="Связь с компанией будет удалена. Сам контакт останется."
+          <Button Content="Открыть контрагента" Command="{Binding DataContext.OpenContactCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Style="{StaticResource Task.Button.Secondary}" Margin="0,0,8,8"/>
+          <quick:QuickDeleteButton ToolTip="Удалить связь с компанией" Confirmation="Связь с компанией будет удалена. Сам контрагент останется."
               Command="{Binding DataContext.UnlinkContactCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
          </WrapPanel>
         </StackPanel></Border>
        </DataTemplate></ItemsControl.ItemTemplate>
       </ItemsControl>
-      <Expander Header="Добавить существующий контакт" Margin="0,16,0,0" IsEnabled="{Binding CanChangeLinks}" AutomationProperties.Name="Добавить существующий контакт">
+      <Expander Header="Добавить существующий контрагент" Margin="0,16,0,0" IsEnabled="{Binding CanChangeLinks}" AutomationProperties.Name="Добавить существующий контрагент">
        <StackPanel Margin="0,16,0,0">
-        <TextBlock Text="Поиск контакта" Style="{StaticResource Company.Label}"/>
-        <TextBox Text="{Binding ContactQuery, UpdateSourceTrigger=PropertyChanged}" MaxLength="200" Style="{StaticResource Task.Input.Search}" Tag="Найти контакт…" AutomationProperties.Name="Имя контактного лица">
+        <TextBlock Text="Поиск контрагента" Style="{StaticResource Company.Label}"/>
+        <TextBox Text="{Binding ContactQuery, UpdateSourceTrigger=PropertyChanged}" MaxLength="200" Style="{StaticResource Task.Input.Search}" Tag="Найти контрагент…" AutomationProperties.Name="Имя контактного лица">
          <TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding SearchContactsCommand}"/></TextBox.InputBindings>
         </TextBox>
-        <WrapPanel Margin="0,8"><Button Content="Найти контакт" Command="{Binding SearchContactsCommand}" Style="{StaticResource Task.Button.Secondary}" Margin="0,0,8,8"/>
-         <Button Content="Ещё контакты" Command="{Binding MoreContactsCommand}" Style="{StaticResource Task.Button.Secondary}" Margin="0,0,0,8"/></WrapPanel>
+        <WrapPanel Margin="0,8"><Button Content="Найти контрагента" Command="{Binding SearchContactsCommand}" Style="{StaticResource Task.Button.Secondary}" Margin="0,0,8,8"/>
+         <Button Content="Ещё контрагенты" Command="{Binding MoreContactsCommand}" Style="{StaticResource Task.Button.Secondary}" Margin="0,0,0,8"/></WrapPanel>
         <ProgressBar IsIndeterminate="True" Height="3" Visibility="{Binding IsSearchingContacts, Converter={StaticResource Task.BooleanToVisibilityConverter}}"/>
-        <ListBox ItemsSource="{Binding ContactCandidates}" SelectedItem="{Binding SelectedCandidate}" DisplayMemberPath="DisplayName" MaxHeight="160" Style="{StaticResource Task.DataList}" ItemContainerStyle="{StaticResource Task.DataList.Item}" AutomationProperties.Name="Доступные контакты" Margin="0,0,0,16"/>
+        <ListBox ItemsSource="{Binding ContactCandidates}" SelectedItem="{Binding SelectedCandidate}" DisplayMemberPath="DisplayName" MaxHeight="160" Style="{StaticResource Task.DataList}" ItemContainerStyle="{StaticResource Task.DataList.Item}" AutomationProperties.Name="Доступные контрагенты" Margin="0,0,0,16"/>
 <StackPanel Margin="0,0,0,16"><TextBlock Text="Должность" Style="{StaticResource Company.Label}"/>
 <TextBox Text="{Binding JobTitle, UpdateSourceTrigger=PropertyChanged}" MaxLength="200" Style="{StaticResource Task.Input.Text}" AutomationProperties.Name="Должность компании"/></StackPanel><StackPanel Margin="0,0,0,16"><TextBlock Text="Подразделение" Style="{StaticResource Company.Label}"/>
 <TextBox Text="{Binding DepartmentName, UpdateSourceTrigger=PropertyChanged}" MaxLength="200" Style="{StaticResource Task.Input.Text}" AutomationProperties.Name="Подразделение компании"/></StackPanel>
-        <CheckBox Content="Основной контакт" IsChecked="{Binding IsPrimary}" MinHeight="32" VerticalContentAlignment="Center" Margin="0,0,0,16"/>
+        <CheckBox Content="Основной контрагент" IsChecked="{Binding IsPrimary}" MinHeight="32" VerticalContentAlignment="Center" Margin="0,0,0,16"/>
         <TextBlock Text="Период связи" Style="{StaticResource Company.Label}"/>
         <TextBlock Text="Необязательно. Формат даты: ГГГГ-ММ-ДД." Style="{StaticResource Company.Hint}"/>
 <StackPanel Margin="0,0,0,16"><TextBlock Text="Начало связи" Style="{StaticResource Company.Label}"/>

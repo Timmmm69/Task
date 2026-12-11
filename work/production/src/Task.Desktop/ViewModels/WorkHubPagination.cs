@@ -54,7 +54,9 @@ public sealed partial class WorkHubViewModel
             if (area == WorkHubArea.Contacts)
             {
                 var cursor = append ? _listCursor : null;
-                var result = query.Length > 0 && _client is IDesktopCompaniesClient crm
+                var result = _client is DesktopWorkApiClient directory
+                    ? await directory.DirectoryAsync(query, linked.Token)
+                    : query.Length > 0 && _client is IDesktopCompaniesClient crm
                     ? await crm.FindCompanyContactsAsync(query, cursor, linked.Token)
                     : await _client.GetContactsAsync(cursor, linked.Token);
                 if (!Current()) return;
@@ -65,7 +67,7 @@ public sealed partial class WorkHubViewModel
                 {
                     // A missing row may be on a later page or may have lost object access.
                     // Preserve drafts only after an independent, current scope check.
-                    var visible = await detailsClient.GetContactAsync(outsidePage.Id, linked.Token);
+                    var visible = await detailsClient.GetPartyAsync(outsidePage.Id, linked.Token);
                     if (!Current() || SelectedContact?.Id != outsidePage.Id) return;
                     if (visible is DesktopWorkResult<DesktopContactDetails>.Succeeded { Value.Contact.LifecycleState: "active" } allowed)
                         selectedBeforeRefresh = allowed.Value.Contact;
@@ -75,7 +77,7 @@ public sealed partial class WorkHubViewModel
                         or DesktopWorkResult<DesktopContactDetails>.Succeeded)
                         selectedBeforeRefresh = null;
                     else
-                    { SetFeedback("Не удалось подтвердить доступ к выбранному контакту. Повторите обновление.", WorkHubFeedbackKind.Warning); return; }
+                    { SetFeedback("Не удалось подтвердить доступ к выбранному контрагенту. Повторите обновление.", WorkHubFeedbackKind.Warning); return; }
                 }
                 if (queryChanged && result is DesktopWorkResult<IReadOnlyList<DesktopContact>>.Succeeded)
                 {

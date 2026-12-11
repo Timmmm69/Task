@@ -48,7 +48,7 @@ public sealed class ProjectContactsTests
             api.Link(project.Id, api.Contact.Id) with { LinkType = "related" }, api.Link(Guid.NewGuid(), project.Id)]);
         using var vm = Create(api, project); await vm.RefreshCommand.ExecuteAsync();
         Assert.Equal(["Анна", "Компания"], vm.Items.Select(row => row.Title));
-        Assert.Equal(["Контакт", "Компания"], vm.Items.Select(row => row.TypeLabel));
+        Assert.Equal(["Контрагент", "Компания"], vm.Items.Select(row => row.TypeLabel));
         Assert.Equal(2, api.ContactReads); Assert.Equal(1, api.CompanyReads);
         Assert.Equal(ProjectSectionState.Loaded, vm.Section.State);
         Assert.All(vm.Items, row => Assert.DoesNotContain("secret", row.ToString()));
@@ -131,7 +131,7 @@ public sealed class ProjectContactsTests
             _ => new CompanyResult.Succeeded(api.Company with { LifecycleState = fault })
         });
         using var vm = Create(api, project); await vm.RefreshCommand.ExecuteAsync();
-        Assert.Equal("Контакт или компания недоступны", Assert.Single(vm.Items).Title);
+        Assert.Equal("Контрагент или компания недоступны", Assert.Single(vm.Items).Title);
         Assert.Equal(ProjectSectionState.PartialAccess, vm.Section.State); Assert.False(vm.NavigateCommand.CanExecute(null));
         Assert.True(vm.RemoveCommand.CanExecute(null));
     }

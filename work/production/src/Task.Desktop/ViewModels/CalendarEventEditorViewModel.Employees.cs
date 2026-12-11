@@ -22,7 +22,7 @@ public sealed partial class CalendarEventEditorViewModel : IDisposable
     public bool CanEditAttendees => !_peopleDisposed && _canEditAttendees && !IsSaving;
     public string AttendeeEntryHint => Attendees.Count(a => a.IsUser == IsUserAttendee) >= 500
         ? "Достигнут лимит: 500 участников этого типа. Удалите участника перед добавлением нового."
-        : !IsUserAttendee ? "Введите идентификатор контакта."
+        : !IsUserAttendee ? "Введите идентификатор контрагента."
         : UsesEmployeePicker ? "Найдите сотрудника, подтвердите выбор и нажмите «Добавить»."
         : "Список сотрудников недоступен. Введите идентификатор учётной записи сотрудника.";
     public AsyncTask PeopleOperation { get; private set; } = AsyncTask.CompletedTask;

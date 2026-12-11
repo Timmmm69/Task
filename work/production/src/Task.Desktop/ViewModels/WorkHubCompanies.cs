@@ -33,7 +33,7 @@ public sealed partial class WorkHubViewModel
             if (Companies.SelectedCompany is { } selected && !Companies.IsEditing)
                 await Companies.OpenAsync(selected.Id);
         }, _ => HasCompanies && _active && IsContacts && _sessionAvailable && Has("Contact.Read") && !HasRunningMutation);
-        ShowContactsCommand = new((_, _) => { SetCompanySurface(false); return System.Threading.Tasks.Task.CompletedTask; },
+        ShowContactsCommand = new(async (_, _) => { SetCompanySurface(false); await RefreshCommand.ExecuteAsync(); },
             _ => _active && IsContacts && !HasRunningMutation);
     }
 

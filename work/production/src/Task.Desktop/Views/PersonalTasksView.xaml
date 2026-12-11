@@ -100,6 +100,8 @@
 
         </Grid>
         <TextBlock Text="ДД.ММ.ГГГГ ЧЧ:ММ · местное время" Style="{StaticResource Task.State.Body}" FontSize="12" Margin="0,6,0,0"/>
+        <TextBlock Text="Прикрепить контрагента" Style="{StaticResource Personal.Label}"/>
+        <views:TaskPartyPicker DataContext="{Binding Card}"/>
         <TextBlock Text="Родительская задача (необязательно)" Style="{StaticResource Personal.Label}"/><ComboBox ItemsSource="{Binding Card.Tasks}" SelectedItem="{Binding Card.Parent}" DisplayMemberPath="Name" TabIndex="28" AutomationProperties.Name="Родительская задача" AutomationProperties.AutomationId="PersonalParentTask"/>
        </StackPanel></Expander>
        <TextBlock Text="{Binding CardError}" Style="{StaticResource Personal.Validation}"/>

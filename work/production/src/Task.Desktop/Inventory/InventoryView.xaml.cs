@@ -218,6 +218,7 @@ public partial class InventoryView : UserControl
             if (request.Type == "read" && _operation is not null) await _operation.Task.WaitAsync(token);
             object result = request switch
             {
+                { Type: "party", ContactId: { } id } => await OpenPartyAsync(client, id, token),
                 { Type: "read" } => State(await client.ReadAsync(token), client),
                 { Type: "apply", Command: { } command } => State(await client.ApplyAsync(command, token), client),
                 { Type: "managers" } when client.IsCorporate => await client.ManagersAsync(token),
@@ -319,6 +320,17 @@ public partial class InventoryView : UserControl
         catch (Exception error) when (error is COMException or InvalidOperationException) { Fail("bridge delivery failed"); }
     }
 
+    private async Async.Task<object> OpenPartyAsync(IDesktopInventoryClient client, Guid id, CancellationToken token)
+    {
+        var current = await client.ReadAsync(token);
+        if (current.Details?.Suppliers.Any(s => s.ContactId == id && !s.Unavailable) != true)
+            throw new InventoryValidationException("Поставщик недоступен.");
+        // Unwind the WebView2 callback before entering a modal WPF message loop.
+        await Dispatcher.Yield(DispatcherPriority.Normal);
+        if (!_closed && ReferenceEquals(DataContext, client)) await Views.PartyWindow.OpenAsync(this, id);
+        return State(await client.ReadAsync(_lifetime.Token), client);
+    }
+
     private static object State(InventorySnapshot snapshot, IDesktopInventoryClient client) => new { snapshot, corporate = client.IsCorporate };
 
     private async Async.Task<bool> SaveAsync(IDesktopInventoryClient client, string filename, string content, CancellationToken token)
@@ -402,5 +414,5 @@ public partial class InventoryView : UserControl
         _lifetime.Dispose();
     }
 
-    private sealed record BrowserRequest(int Id, string Type, string? PageId = null, InventoryCommand? Command = null, string? Filename = null, string? Content = null);
+    private sealed record BrowserRequest(int Id, string Type, string? PageId = null, InventoryCommand? Command = null, string? Filename = null, string? Content = null, Guid? ContactId = null);
 }

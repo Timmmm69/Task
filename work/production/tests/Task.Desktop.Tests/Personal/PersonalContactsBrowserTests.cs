@@ -16,7 +16,7 @@ public sealed class PersonalContactsBrowserTests : IDisposable
         var anna = store.CreateContact("Анна", "Павлова", "Анна Павлова");
         store.CreateContact("Иван", null, "Иван");
         using var model = new PersonalWorkspaceViewModel(store);
-        model.Area = model.Areas.Single(a => a.Title == "Контакты");
+        model.Area = model.Areas.Single(a => a.Title == "Контрагенты");
         await model.Hub.RefreshCommand.ExecuteAsync();
         model.ContactSelection = model.VisibleContacts.Single(c => c.Id == anna.Id);
         model.Hub.NewContactFirstName = "Черновик";
@@ -45,7 +45,7 @@ public sealed class PersonalContactsBrowserTests : IDisposable
         var anna = store.CreateContact("Анна", "Павлова", "Анна Павлова");
         store.CreateContact("Иван", null, "Иван");
         using var model = new PersonalWorkspaceViewModel(store);
-        model.Area = model.Areas.Single(a => a.Title == "Контакты");
+        model.Area = model.Areas.Single(a => a.Title == "Контрагенты");
         await model.Hub.RefreshCommand.ExecuteAsync();
         model.ContactSelection = model.VisibleContacts.Single(c => c.Id == anna.Id);
         await model.ArchiveCommand.ExecuteAsync();
@@ -70,7 +70,7 @@ public sealed class PersonalContactsBrowserTests : IDisposable
             command.Parameters.AddWithValue("$id", anna.Id.ToString("D")); command.ExecuteNonQuery();
         }
         using var model = new PersonalWorkspaceViewModel(store);
-        model.Area = model.Areas.Single(a => a.Title == "Контакты");
+        model.Area = model.Areas.Single(a => a.Title == "Контрагенты");
         await model.Hub.RefreshCommand.ExecuteAsync();
         model.ContactQuery = "  АННА павл СЕВЕР ";
         Assert.Equal(anna.Id, Assert.Single(model.VisibleContacts).Id);
@@ -82,7 +82,7 @@ public sealed class PersonalContactsBrowserTests : IDisposable
         Assert.Equal(anna.Id, Assert.Single(model.VisibleContacts).Id);
         model.ContactFilter = "Без заметок";
         Assert.Equal("Елена", Assert.Single(model.VisibleContacts).Name);
-        model.ResetContactFilters(); model.ContactSort = "Имя: Я–А";
+        model.ResetContactFilters(); model.ContactSort = "Название: Я–А";
         Assert.Equal(new[] { "Елена", "Аня" }, model.VisibleContacts.Select(c => c.Name));
     }
 
