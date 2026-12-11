@@ -3,7 +3,9 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Resources;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
 using System.Windows.Automation;
 using Task.Desktop.Modes;
 using Task.Desktop.Infrastructure;
@@ -170,9 +172,9 @@ public sealed class ApplicationModeStartupTests : IDisposable
             await AssertWindow(process, "Варава Дент — личное пространство");
             var personal = AutomationElement.FromHandle(process.MainWindowHandle);
             await Invoke(personal, "SwitchModeButton");
-            var selector = await WaitForWindow(process, ById("ModeSelectorWindow"));
+            var selector = await WaitForWindow(process, "Варава Дент — выбор режима");
             await Invoke(selector, "SelectCorporateModeButton");
-            var auth = await WaitForWindow(process, ById("AuthWindow"));
+            var auth = await WaitForWindow(process, "Варава Дент — вход в пространство компании");
             var address = await WaitFor(auth, ById("ServerAddressTextBox"));
             using var listener = new TcpListener(IPAddress.Loopback, 0);
             listener.Start();
@@ -198,9 +200,50 @@ public sealed class ApplicationModeStartupTests : IDisposable
         new PropertyCondition(AutomationElement.NameProperty, name),
         new PropertyCondition(AutomationElement.ControlTypeProperty, controlType));
 
-    private static global::System.Threading.Tasks.Task<AutomationElement> WaitForWindow(Process process, Condition condition) =>
-        WaitFor(AutomationElement.RootElement, new AndCondition(condition,
-            new PropertyCondition(AutomationElement.ProcessIdProperty, process.Id)), TreeScope.Children);
+    private static async global::System.Threading.Tasks.Task<AutomationElement> WaitForWindow(Process process, string title)
+    {
+        var elapsed = Stopwatch.StartNew();
+        var processId = (uint)process.Id;
+        var visibleTitles = new List<string>();
+        while (!process.HasExited && elapsed.Elapsed < TimeSpan.FromSeconds(25))
+        {
+            visibleTitles.Clear();
+            var match = IntPtr.Zero;
+            // Owned WPF dialogs need not be direct children of the UI Automation desktop.
+            _ = EnumWindows((handle, _) =>
+            {
+                GetWindowThreadProcessId(handle, out var ownerProcessId);
+                if (ownerProcessId != processId || !IsWindowVisible(handle)) return true;
+
+                var text = new StringBuilder(256);
+                GetWindowText(handle, text, text.Capacity);
+                var currentTitle = text.ToString();
+                visibleTitles.Add(currentTitle);
+                if (currentTitle != title) return true;
+                match = handle;
+                return false;
+            }, IntPtr.Zero);
+            if (match != IntPtr.Zero) return AutomationElement.FromHandle(match);
+            await global::System.Threading.Tasks.Task.Delay(100);
+        }
+        throw new TimeoutException($"Window '{title}' did not appear in PID {processId}. Visible windows: {string.Join(", ", visibleTitles)}.");
+    }
+
+    private delegate bool EnumWindowsCallback(IntPtr handle, IntPtr parameter);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool EnumWindows(EnumWindowsCallback callback, IntPtr parameter);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr handle, out uint processId);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowVisible(IntPtr handle);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowText(IntPtr handle, StringBuilder text, int capacity);
 
     private static async global::System.Threading.Tasks.Task Invoke(AutomationElement owner, string id)
     {
@@ -223,7 +266,7 @@ public sealed class ApplicationModeStartupTests : IDisposable
             var input = (ValuePattern)capture.GetCurrentPattern(ValuePattern.Pattern);
             input.SetValue("Черновик перед выходом");
             Assert.True(process.CloseMainWindow());
-            var dialog = await WaitForWindow(process, ByName("Несохранённые изменения", ControlType.Window));
+            var dialog = await WaitForWindow(process, "Несохранённые изменения");
             var cancel = await WaitFor(dialog, ByName("Отмена", ControlType.Button));
             ((InvokePattern)cancel.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
             var restoredCapture = await WaitFor(window, ById("PersonalCaptureText"));
@@ -258,12 +301,12 @@ public sealed class ApplicationModeStartupTests : IDisposable
     }
 
     private static async global::System.Threading.Tasks.Task<AutomationElement> WaitFor(AutomationElement owner,
-        Condition condition, TreeScope scope = TreeScope.Descendants, bool requireInteractive = true)
+        Condition condition, bool requireInteractive = true)
     {
         var elapsed = Stopwatch.StartNew();
         while (elapsed.Elapsed < TimeSpan.FromSeconds(25))
         {
-            var element = owner.FindFirst(scope, condition);
+            var element = owner.FindFirst(TreeScope.Descendants, condition);
             if (element is not null && (!requireInteractive || element.Current.IsEnabled && !element.Current.IsOffscreen)) return element;
             await global::System.Threading.Tasks.Task.Delay(100);
         }

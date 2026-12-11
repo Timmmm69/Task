@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: 66b05cc98cf80810ab73d05e2925f3c4ff8f86e9
+          ref: 63b2cf284d7deafaf36d3d3c218273719dc2f0f4
           persist-credentials: false
       - uses: actions/setup-dotnet@v5
         with:
@@ -27,5 +27,5 @@ jobs:
       - name: Run desktop startup, close, monthly plan and workday tests
         run: |
           $actual = git rev-parse HEAD
-          if ($actual -ne '66b05cc98cf80810ab73d05e2925f3c4ff8f86e9') { throw "Unexpected checkout: $actual" }
+          if ($actual -ne '63b2cf284d7deafaf36d3d3c218273719dc2f0f4') { throw "Unexpected checkout: $actual" }
           dotnet test tests/Task.Desktop.Tests/Task.Desktop.Tests.csproj --configuration Release --filter "FullyQualifiedName~ApplicationModeStartupTests|FullyQualifiedName~CorporateCloseUiTests|FullyQualifiedName~BothShellsOpenCanonicalTaskFromKeyboardAndChooseTwoDayPreset|FullyQualifiedName~Shells_DateFromFreeCellAndWorkdayCardsAtTwoSizes" --logger "console;verbosity=normal"
