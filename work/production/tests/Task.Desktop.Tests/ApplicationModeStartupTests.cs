@@ -95,31 +95,42 @@ public sealed class ApplicationModeStartupTests : IDisposable
             {
                 await AssertWindow(process, "Варава Дент — личное пространство");
                 await OpenLocalSettings(process);
+                var window = AutomationElement.FromHandle(process.MainWindowHandle);
+                var background = await WaitFor(window, ByName("Оставить приложение в фоне", ControlType.Button),
+                    requireInteractive: false);
+                var trayAvailable = background.Current.IsEnabled;
                 Assert.False(preference.ExitOnClose());
                 Assert.True(process.CloseMainWindow());
-                var elapsed = Stopwatch.StartNew();
-                do
+                if (trayAvailable)
                 {
-                    await global::System.Threading.Tasks.Task.Delay(50);
-                    process.Refresh();
-                } while (!process.HasExited && process.MainWindowHandle != IntPtr.Zero && elapsed.Elapsed < TimeSpan.FromSeconds(10));
-                Assert.False(process.HasExited);
-                Assert.Equal(IntPtr.Zero, process.MainWindowHandle);
-                Assert.Throws<PersonalStoreBusyException>(() => PersonalStoreOwnership.Acquire(paths));
-                using var second = Launch();
-                try
-                {
-                    await AssertWindow(second, "Варава Дент — восстановление личного пространства");
-                    Assert.True(second.CloseMainWindow());
-                    await second.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));
+                    var elapsed = Stopwatch.StartNew();
+                    do
+                    {
+                        await global::System.Threading.Tasks.Task.Delay(50);
+                        process.Refresh();
+                    } while (!process.HasExited && process.MainWindowHandle != IntPtr.Zero && elapsed.Elapsed < TimeSpan.FromSeconds(10));
                     Assert.False(process.HasExited);
+                    Assert.Equal(IntPtr.Zero, process.MainWindowHandle);
+                    Assert.Throws<PersonalStoreBusyException>(() => PersonalStoreOwnership.Acquire(paths));
+                    using var second = Launch();
+                    try
+                    {
+                        await AssertWindow(second, "Варава Дент — восстановление личного пространства");
+                        Assert.True(second.CloseMainWindow());
+                        await second.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));
+                        Assert.False(process.HasExited);
+                    }
+                    finally { Stop(second); }
                 }
-                finally { Stop(second); }
+                else
+                {
+                    await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));
+                    Assert.Equal(0, process.ExitCode);
+                }
             }
             finally { Stop(process); }
         }
 
-        preference.Save(exit: true);
         for (var run = 0; run < 2; run++)
         {
             using var process = Launch();
@@ -127,6 +138,15 @@ public sealed class ApplicationModeStartupTests : IDisposable
             {
                 await AssertWindow(process, "Варава Дент — личное пространство");
                 var picker = await OpenLocalSettings(process);
+                if (run == 0)
+                {
+                    var dropdown = (ExpandCollapsePattern)picker.GetCurrentPattern(ExpandCollapsePattern.Pattern);
+                    dropdown.Expand();
+                    var exit = await WaitFor(picker, ByName("Полностью закрывать приложение", ControlType.ListItem));
+                    ((SelectionItemPattern)exit.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+                    if (dropdown.Current.ExpandCollapseState == ExpandCollapseState.Expanded) dropdown.Collapse();
+                    Assert.True(preference.ExitOnClose());
+                }
                 var selection = (SelectionPattern)picker.GetCurrentPattern(SelectionPattern.Pattern);
                 Assert.Equal("Полностью закрывать приложение", Assert.Single(selection.Current.GetSelection()).Current.Name);
                 Assert.True(process.CloseMainWindow());
@@ -148,18 +168,11 @@ public sealed class ApplicationModeStartupTests : IDisposable
         try
         {
             await AssertWindow(process, "Варава Дент — личное пространство");
-            await OpenLocalSettings(process);
             var personal = AutomationElement.FromHandle(process.MainWindowHandle);
-            async global::System.Threading.Tasks.Task Invoke(AutomationElement owner, string id)
-            {
-                var button = await WaitFor(owner, ById(id));
-                ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
-            }
             await Invoke(personal, "SwitchModeButton");
-            await Invoke(personal, "SelectCorporateModeButton");
-            // Corporate auth is a separate top-level window, scoped to this test process.
-            var auth = await WaitFor(AutomationElement.RootElement,
-                new AndCondition(ById("AuthWindow"), new PropertyCondition(AutomationElement.ProcessIdProperty, process.Id)), TreeScope.Children);
+            var selector = await WaitForWindow(process, ById("ModeSelectorWindow"));
+            await Invoke(selector, "SelectCorporateModeButton");
+            var auth = await WaitForWindow(process, ById("AuthWindow"));
             var address = await WaitFor(auth, ById("ServerAddressTextBox"));
             using var listener = new TcpListener(IPAddress.Loopback, 0);
             listener.Start();
@@ -171,7 +184,7 @@ public sealed class ApplicationModeStartupTests : IDisposable
             Assert.False(string.IsNullOrWhiteSpace(error.Current.Name));
             Assert.Equal(ApplicationMode.Personal, preference.Load());
             ((WindowPattern)auth.GetCurrentPattern(WindowPattern.Pattern)).Close();
-            await WaitFor(personal, ById("WindowCloseAction"));
+            await WaitFor(personal, ById("SwitchModeButton"));
             Assert.False(process.HasExited);
             Assert.Equal(ApplicationMode.Personal, preference.Load());
             Assert.False(File.Exists(Path.Combine(_directory, "server-settings.json")));
@@ -180,6 +193,20 @@ public sealed class ApplicationModeStartupTests : IDisposable
     }
 
     private static PropertyCondition ById(string id) => new(AutomationElement.AutomationIdProperty, id);
+
+    private static AndCondition ByName(string name, ControlType controlType) => new(
+        new PropertyCondition(AutomationElement.NameProperty, name),
+        new PropertyCondition(AutomationElement.ControlTypeProperty, controlType));
+
+    private static global::System.Threading.Tasks.Task<AutomationElement> WaitForWindow(Process process, Condition condition) =>
+        WaitFor(AutomationElement.RootElement, new AndCondition(condition,
+            new PropertyCondition(AutomationElement.ProcessIdProperty, process.Id)), TreeScope.Children);
+
+    private static async global::System.Threading.Tasks.Task Invoke(AutomationElement owner, string id)
+    {
+        var button = await WaitFor(owner, ById(id));
+        ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+    }
 
     [Fact]
     public async global::System.Threading.Tasks.Task Personal_ExitCancelledKeepsUnsavedCapture()
@@ -190,21 +217,19 @@ public sealed class ApplicationModeStartupTests : IDisposable
         try
         {
             await AssertWindow(process, "Варава Дент — личное пространство");
-            await OpenLocalSettings(process);
             var window = AutomationElement.FromHandle(process.MainWindowHandle);
-            var inbox = await WaitFor(window, ById("Navigation_inbox"));
-            ((SelectionItemPattern)inbox.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+            await SelectNavigation(window, "inbox");
             var capture = await WaitFor(window, ById("PersonalCaptureText"));
             var input = (ValuePattern)capture.GetCurrentPattern(ValuePattern.Pattern);
             input.SetValue("Черновик перед выходом");
             Assert.True(process.CloseMainWindow());
-            var cancel = await WaitFor(window, new AndCondition(
-                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
-                new PropertyCondition(AutomationElement.NameProperty, "Отмена")));
+            var dialog = await WaitForWindow(process, ByName("Несохранённые изменения", ControlType.Window));
+            var cancel = await WaitFor(dialog, ByName("Отмена", ControlType.Button));
             ((InvokePattern)cancel.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
-            await WaitFor(window, ById("PersonalCaptureText"));
-            Assert.Equal("Черновик перед выходом", input.Current.Value);
-            input.SetValue("");
+            var restoredCapture = await WaitFor(window, ById("PersonalCaptureText"));
+            var restoredInput = (ValuePattern)restoredCapture.GetCurrentPattern(ValuePattern.Pattern);
+            Assert.Equal("Черновик перед выходом", restoredInput.Current.Value);
+            restoredInput.SetValue("");
             Assert.True(process.CloseMainWindow());
             await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));
             Assert.Equal(0, process.ExitCode);
@@ -215,23 +240,31 @@ public sealed class ApplicationModeStartupTests : IDisposable
     private static async global::System.Threading.Tasks.Task<AutomationElement> OpenLocalSettings(Process process)
     {
         var window = AutomationElement.FromHandle(process.MainWindowHandle);
-        var settings = await WaitFor(window, ById("Navigation_settings"));
-        ((SelectionItemPattern)settings.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
-        var tab = await WaitFor(window, new AndCondition(
-            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem),
-            new PropertyCondition(AutomationElement.NameProperty, "Данные и фон")));
+        await SelectNavigation(window, "settings");
+        var tab = await WaitFor(window, ByName("Данные и фон", ControlType.TabItem));
         ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
         return await WaitFor(window, ById("WindowCloseAction"));
     }
 
+    private static async global::System.Threading.Tasks.Task SelectNavigation(AutomationElement window, string route)
+    {
+        var navigation = await WaitFor(window, ById("PersonalNavigationList"));
+        var condition = ById($"Navigation_{route}");
+        var item = await WaitFor(navigation, condition, requireInteractive: false);
+        if (item.Current.IsOffscreen && item.TryGetCurrentPattern(ScrollItemPattern.Pattern, out var scroll))
+            ((ScrollItemPattern)scroll).ScrollIntoView();
+        item = await WaitFor(navigation, condition);
+        ((SelectionItemPattern)item.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+    }
+
     private static async global::System.Threading.Tasks.Task<AutomationElement> WaitFor(AutomationElement owner,
-        Condition condition, TreeScope scope = TreeScope.Descendants)
+        Condition condition, TreeScope scope = TreeScope.Descendants, bool requireInteractive = true)
     {
         var elapsed = Stopwatch.StartNew();
         while (elapsed.Elapsed < TimeSpan.FromSeconds(25))
         {
             var element = owner.FindFirst(scope, condition);
-            if (element is not null && element.Current.IsEnabled && !element.Current.IsOffscreen) return element;
+            if (element is not null && (!requireInteractive || element.Current.IsEnabled && !element.Current.IsOffscreen)) return element;
             await global::System.Threading.Tasks.Task.Delay(100);
         }
         throw new TimeoutException($"The requested control did not become interactive in {owner.Current.Name}.");

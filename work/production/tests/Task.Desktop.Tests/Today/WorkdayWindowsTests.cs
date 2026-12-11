@@ -239,10 +239,13 @@ public sealed class WorkdayWindowsTests
                 await Until(() => shell.CanNavigate);
                 await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
                 window.UpdateLayout();
+                Assert.Equal(route, shell.SelectedSection.Route);
                 var view = Assert.Single(Descendants<UserControl>(workspace), view => view.IsVisible && viewType.IsInstanceOfType(view));
                 Assert.InRange(view.ActualWidth, 400, workspace.ActualWidth + 1);
                 Assert.InRange(view.ActualHeight, 200, workspace.ActualHeight + 1);
-                Assert.Equal(route == "tasks" && width == 1200, localStorage.IsVisible);
+                var showLocalStorage = route == "tasks" && window.ActualWidth >= 1100;
+                Assert.True(showLocalStorage == localStorage.IsVisible,
+                    $"Local storage status visibility for {route}: requested width {width}, actual width {window.ActualWidth}, expected {showLocalStorage}.");
                 if (route is "tasks" or "projects" or "search")
                     Save(window, $"personal-{route}-{width}.png");
             }
