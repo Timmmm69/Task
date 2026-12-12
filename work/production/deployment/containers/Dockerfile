@@ -39,6 +39,8 @@ USER root
 RUN sed -i 's|http://archive\.ubuntu\.com/ubuntu|https://archive.ubuntu.com/ubuntu|g; s|http://security\.ubuntu\.com/ubuntu|https://security.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources \
     && apt-get -o Acquire::Retries=3 update \
     && apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+        libc-bin=2.39-0ubuntu8.13 \
+        libc6=2.39-0ubuntu8.13 \
         libssl3t64=3.0.13-0ubuntu3.18 \
         openssl=3.0.13-0ubuntu3.18 \
         libgssapi-krb5-2=1.20.1-6ubuntu2.12 \
@@ -68,6 +70,8 @@ USER root
 RUN sed -i 's|http://archive\.ubuntu\.com/ubuntu|https://archive.ubuntu.com/ubuntu|g; s|http://security\.ubuntu\.com/ubuntu|https://security.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources \
     && apt-get -o Acquire::Retries=3 update \
     && apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+        libc-bin=2.39-0ubuntu8.13 \
+        libc6=2.39-0ubuntu8.13 \
         libssl3t64=3.0.13-0ubuntu3.18 \
         openssl=3.0.13-0ubuntu3.18 \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/* /var/log/apt/* /var/log/dpkg.log \
