@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1.7@sha256:b5f3b260a9678e1d83d2fce86eeddf79420b79147eaba2a25986f47133d73720
 
 ARG SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:10.0.404-noble-amd64@sha256:a82c44c2efe00953d66a37e90d307c4cfbd1e974b16e3b2a2fc665331946c9af
-ARG ASPNET_IMAGE=mcr.microsoft.com/dotnet/aspnet:10.0.15-noble-amd64@sha256:3a31a3c8c41f487ecab474cf6dcf152489fedca9fd145b0b49a4b9e616cd6dde
-ARG RUNTIME_IMAGE=mcr.microsoft.com/dotnet/runtime:10.0.15-noble-amd64@sha256:785257773ab481e31d7f42401b03917433978ef53724a1162e3c60616b8b7de8
+ARG ASPNET_IMAGE=mcr.microsoft.com/dotnet/aspnet:10.0.16-noble-amd64@sha256:f0dc895284a838b8b097657afb60a5daa7432b988f9e9aa173d01b4a672e18b5
+ARG RUNTIME_IMAGE=mcr.microsoft.com/dotnet/runtime:10.0.16-noble-amd64@sha256:0817b6ced594978465a65811f5ccabc884f277c0c82ea2dad600491660bf37c6
 
 FROM ${SDK_IMAGE} AS build
 ARG VERSION=0.0.0-local

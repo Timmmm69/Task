@@ -1,4 +1,4 @@
-ARG RUNTIME_IMAGE=mcr.microsoft.com/dotnet/runtime:10.0.15-noble-amd64@sha256:785257773ab481e31d7f42401b03917433978ef53724a1162e3c60616b8b7de8
+ARG RUNTIME_IMAGE=mcr.microsoft.com/dotnet/runtime:10.0.16-noble-amd64@sha256:0817b6ced594978465a65811f5ccabc884f277c0c82ea2dad600491660bf37c6
 ARG SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:10.0.404-noble-amd64@sha256:a82c44c2efe00953d66a37e90d307c4cfbd1e974b16e3b2a2fc665331946c9af
 FROM ${SDK_IMAGE} AS build
 WORKDIR /src
