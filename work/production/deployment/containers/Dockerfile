@@ -39,8 +39,8 @@ USER root
 RUN sed -i 's|http://archive\.ubuntu\.com/ubuntu|https://archive.ubuntu.com/ubuntu|g; s|http://security\.ubuntu\.com/ubuntu|https://security.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources \
     && apt-get -o Acquire::Retries=3 update \
     && apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
-        libssl3t64=3.0.13-0ubuntu3.16 \
-        openssl=3.0.13-0ubuntu3.16 \
+        libssl3t64=3.0.13-0ubuntu3.18 \
+        openssl=3.0.13-0ubuntu3.18 \
         libgssapi-krb5-2=1.20.1-6ubuntu2.12 \
         libkrb5-3=1.20.1-6ubuntu2.12 \
         libk5crypto3=1.20.1-6ubuntu2.12 \
@@ -68,8 +68,8 @@ USER root
 RUN sed -i 's|http://archive\.ubuntu\.com/ubuntu|https://archive.ubuntu.com/ubuntu|g; s|http://security\.ubuntu\.com/ubuntu|https://security.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources \
     && apt-get -o Acquire::Retries=3 update \
     && apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
-        libssl3t64=3.0.13-0ubuntu3.16 \
-        openssl=3.0.13-0ubuntu3.16 \
+        libssl3t64=3.0.13-0ubuntu3.18 \
+        openssl=3.0.13-0ubuntu3.18 \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/* /var/log/apt/* /var/log/dpkg.log \
         /var/lib/apt/extended_states /var/cache/ldconfig/aux-cache \
         /var/lib/dpkg/status-old /var/lib/dpkg/lock /var/lib/dpkg/triggers/Lock
