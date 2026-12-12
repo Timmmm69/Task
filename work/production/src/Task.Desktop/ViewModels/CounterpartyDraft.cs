@@ -86,9 +86,14 @@ public sealed class AgreementDraft(CounterpartyAgreement contract) : ViewModelBa
     public string Title => string.Join(" · ", new[] { string.IsNullOrWhiteSpace(Number) ? "Без номера" : "№ " + Number,
         Subject, Term > 0 ? Terms[Term] : null, string.IsNullOrWhiteSpace(Expires) ? null : "до " + Expires }
         .Where(x => !string.IsNullOrWhiteSpace(x)));
-    public string Details => string.Join(Environment.NewLine, new[] { Signed is null ? null : "Заключён " + Signed,
-        Duration, Renewal > 0 ? "Пролонгация · " + Renewals[Renewal] : null, Person, Phone }
-        .Where(x => !string.IsNullOrWhiteSpace(x)));
+    public IEnumerable<KeyValuePair<string, string?>> Details => new Dictionary<string, string?>
+    {
+        ["Заключён"] = Signed,
+        ["Срок договора"] = Duration,
+        ["Пролонгация"] = Renewal > 0 ? Renewals[Renewal] : null,
+        ["Контактное лицо"] = Person,
+        ["Телефон"] = Phone
+    }.Where(x => !string.IsNullOrWhiteSpace(x.Value));
     public CounterpartyAgreement Build() => new(contract.Id, Number, Parse(Signed), Parse(Expires),
         (AgreementTerm)Term, Duration, (Renewal)Renewal, Subject, Person, Phone);
     private static string? Format(DateOnly? value) => value?.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);

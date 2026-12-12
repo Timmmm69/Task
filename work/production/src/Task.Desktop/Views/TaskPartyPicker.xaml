@@ -2,16 +2,16 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel>
-        <ComboBox x:Name="Picker" ItemsSource="{Binding Counterparties}" SelectedItem="{Binding Counterparty}"
+        <ComboBox x:Name="Picker" Style="{StaticResource Task.Card.Combo}" TextSearch.TextPath="Name" ItemsSource="{Binding Counterparties}" SelectedItem="{Binding Counterparty}"
             DisplayMemberPath="Name" IsEditable="True" IsTextSearchEnabled="True" TabIndex="30"
             AutomationProperties.Name="Контрагент задачи" ToolTip="Начните вводить название"/>
-        <WrapPanel Margin="0,6,0,0">
+        <WrapPanel Margin="0,8,0,0">
             <WrapPanel.Style>
                 <Style TargetType="WrapPanel"><Style.Triggers>
-                    <DataTrigger Binding="{Binding Counterparty.Id}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                    <DataTrigger Binding="{Binding Counterparty.Id, FallbackValue={x:Null}}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                 </Style.Triggers></Style>
             </WrapPanel.Style>
-            <Button Content="Открыть" Click="Open" Style="{StaticResource Task.Button.Secondary}" Margin="0,0,6,4"/>
+            <Button Content="Открыть" Click="Open" Style="{StaticResource Task.Button.Secondary}" Margin="0,0,8,4"/>
             <Button Content="Открепить" Click="Detach" Style="{StaticResource Task.Button.Secondary}" Margin="0,0,0,4"/>
         </WrapPanel>
     </StackPanel>

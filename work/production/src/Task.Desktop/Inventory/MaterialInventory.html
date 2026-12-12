@@ -84,10 +84,30 @@
     button.supplier-name,button.warning-name{text-decoration:underline;text-underline-offset:.16em}
     button.warning-name{border:0;padding:0;background:none;color:inherit;text-align:left}
     [data-material]{scroll-margin-top:96px}
-    #supplierSearch{margin-bottom:6px}
+    /* Keep supplier forms aligned with Task.Input.Text, Task.Button and Task.Card.Heading. */
+    .party-form{--field-line:#94a8b1;--control-radius:8px;font:14px/1.45 "Segoe UI Variable Text","Segoe UI",sans-serif}
+    .party-form .modal-heading{font-size:21px;font-weight:600;letter-spacing:normal}
+    .party-form .modal-description,.party-form .catalog-line-meta,.party-form .modal-total-label,.party-form .entry-table th{color:var(--muted)}
+    .party-form .form-section-head strong,.party-form .mini-title{font-size:16px;font-weight:600}
+    .party-form .field label{font-size:14px;font-weight:600;color:var(--ink);margin-bottom:5px}
+    .party-form :is(.field,.entry-table) :is(input,select,textarea){
+      font:inherit;color:var(--ink);border:1px solid var(--field-line);border-radius:var(--control-radius);padding:7px 10px;min-height:40px
+    }
+    .party-form .field textarea{min-height:64px}
+    .party-form .field input::placeholder,.party-form textarea::placeholder{color:var(--muted)}
+    .party-form :is(.field,.entry-table) :is(input,select,textarea):focus{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+    .party-form .btn:not(.btn-icon){min-height:40px;padding:8px 14px;border-radius:var(--control-radius);font:inherit;font-weight:600;box-shadow:none}
+    .party-form .btn:not(.btn-primary,.btn-icon){border-color:var(--field-line)}
+    .party-form .mini-add{font-size:14px;font-weight:600}
+    .party-form .mini-add:disabled{color:var(--muted);text-decoration:none}
+    .party-form .catalog-list{margin-top:12px;border-color:var(--line);border-radius:var(--control-radius)}
+    .party-form .catalog-line{border-color:var(--line)}
+    .party-form .catalog-tab:not(.active),.party-form .notice{color:var(--muted)}
+    .party-form .catalog-add,.party-form .mini-form{background:var(--canvas);border-radius:var(--control-radius)}
+    #supplierSearch{margin-bottom:8px}
     .form-grid .field{min-width:0}
     .form-grid select{max-width:100%}
-    .supplier-actions{display:flex;gap:6px 12px;flex-wrap:wrap}
+    .supplier-actions{display:flex;gap:4px 12px;flex-wrap:wrap}
     .entry-table [aria-invalid="true"],.field [aria-invalid="true"]{outline:2px solid var(--red)}
     .supplier-toggle{border:0;background:none;border-radius:8px;padding:8px;color:#666}
     .supplier-toggle:hover{background:var(--soft)}
@@ -600,14 +620,14 @@
         return `<tr data-row="${escapeHTML(row.id)}"><td><select aria-label="Материал" data-row-field="materialId">${makeSelectOptions(row.materialId,state.materials,'Выбрать...')}</select></td><td><input type="number" min="0.001" step="any" aria-label="Количество" data-row-field="quantity" value="${escapeHTML(row.quantity)}"/><div class="entry-row-sub" data-unit-for="${escapeHTML(row.id)}">${mat?`Есть ${amount(stock)} ${escapeHTML(mat.unit)}`:'Укажите материал'}</div></td><td><select aria-label="Из поставок" data-row-field="supplierId"><option value="">Автоматически (FIFO)</option>${mat?supplierOptionsFor(mat.id).map(s=>`<option value="${escapeHTML(s.id)}" ${row.supplierId===s.id?'selected':''}>${escapeHTML(s.name)}</option>`).join(''):''}</select></td><td><div class="entry-amount" data-total-for="${escapeHTML(row.id)}">—</div></td><td><button type="button" class="entry-remove" data-action="remove-row" data-id="${escapeHTML(row.id)}" aria-label="Убрать строку">${svg('x','sm')}</button></td></tr>`;
       }).join('')}</tbody></table></div>`;
     }
-    function renderOperation(){
+    function renderOperation(initialFocus){
       const receipt=mode==='receipt';
       const title=receipt?'Оформить приход':'Списать материалы';
       const desc=receipt?'Добавьте позиции из одной накладной. Итог рассчитается сам.':'Укажите, что израсходовали. Остатки и стоимость уменьшатся автоматически.';
-      const top=receipt?`<div class="form-grid"><div class="field"><label>Поставщик *</label><input type="search" id="supplierSearch" placeholder="Название или деятельность" aria-label="Поиск поставщика"/><select data-draft-field="supplierId" aria-label="Поставщик">${makeSelectOptions(draft.supplierId,supplierChoices(),'Выбрать поставщика')}</select><div class="supplier-actions"><button type="button" class="mini-add" data-action="view-selected">Карточка</button><button type="button" class="mini-add" data-action="mini-supplier">+ Новый поставщик</button></div></div><div class="field"><label>Дата прихода *</label><input type="date" data-draft-field="date" value="${escapeHTML(draft.date)}"/></div><div class="field"><label>Номер накладной</label><input type="text" data-draft-field="invoice" value="${escapeHTML(draft.invoice)}" maxlength="80" placeholder="Например, НК-128" /></div></div>`:`<div class="form-grid issue-top"><div class="field"><label>Дата расхода *</label><input type="date" data-draft-field="date" value="${escapeHTML(draft.date)}" /></div><div class="field"><label>Комментарий (необязательно)</label><input type="text" data-draft-field="note" value="${escapeHTML(draft.note)}" maxlength="250" placeholder="Например, расход кабинетов" /></div></div>`;
+      const top=receipt?`<div class="form-grid"><div class="field"><label for="supplierSearch">Поставщик *</label><input type="search" id="supplierSearch" placeholder="Название или деятельность" aria-label="Поиск поставщика"/><select data-draft-field="supplierId" aria-label="Поставщик">${makeSelectOptions(draft.supplierId,supplierChoices(),'Выбрать поставщика')}</select><div class="supplier-actions"><button type="button" class="mini-add" data-action="view-selected" ${draft.supplierId?'':'disabled'}>Карточка</button><button type="button" class="mini-add" data-action="mini-supplier">+ Новый поставщик</button></div></div><div class="field"><label>Дата прихода *</label><input type="date" data-draft-field="date" value="${escapeHTML(draft.date)}"/></div><div class="field"><label>Номер накладной</label><input type="text" data-draft-field="invoice" value="${escapeHTML(draft.invoice)}" maxlength="80" placeholder="Например, НК-128" /></div></div>`:`<div class="form-grid issue-top"><div class="field"><label>Дата расхода *</label><input type="date" data-draft-field="date" value="${escapeHTML(draft.date)}" /></div><div class="field"><label>Комментарий (необязательно)</label><input type="text" data-draft-field="note" value="${escapeHTML(draft.note)}" maxlength="250" placeholder="Например, расход кабинетов" /></div></div>`;
       const body=`${miniFormHTML()}${top}<div class="form-section-head"><strong>${receipt?'Позиции накладной':'Списываемые материалы'}</strong><button type="button" class="mini-add" data-action="mini-material">+ Новый материал</button></div><div id="entryRows">${receipt?receiptRowsHTML():issueRowsHTML()}</div><button type="button" class="entry-add-row" data-action="add-row">${svg('plus','sm')} Добавить строку</button><div id="draftError" class="entry-error" role="alert"></div>${receipt?`<div class="field note-field"><label>Комментарий (необязательно)</label><input type="text" data-draft-field="note" value="${escapeHTML(draft.note)}" maxlength="250" placeholder="Примечание к поставке" /></div>`:`<div class="notice">${svg('info','sm')}<span>По умолчанию списываются самые ранние партии (FIFO). Если требуется списать материал конкретного поставщика, выберите его в строке.</span></div>`}`;
       const footer=`<div class="modal-footer"><div><div class="modal-total-label">${receipt?'Итого по накладной':'Стоимость списания'}</div><div class="modal-total" id="draftTotal">—</div></div><div style="display:flex;gap:9px"><button type="button" class="btn" data-action="close-modal">Отмена</button><button type="button" class="btn btn-primary" data-action="save-operation">${receipt?'Сохранить приход':'Списать'}</button></div></div>`;
-      modalFrame(title,desc,body,footer);
+      modalFrame(title,desc,body,footer,'party-form',initialFocus);
       updateDraftTotals();
     }
     function validateDraft(){
@@ -720,7 +740,7 @@
         content=`<div class="catalog-add"><div class="field"><label>Новая единица измерения</label><input id="catUnitName" maxlength="30" placeholder="Например, набор" /></div><button class="btn btn-primary btn-small" type="button" data-action="catalog-add-unit">${svg('plus','sm')} Добавить</button></div><div class="unit-chip-list">${state.units.map(u=>`<span class="unit-chip">${escapeHTML(u)}</span>`).join('')}</div><div class="notice">${svg('info','sm')}<span>Единицы выбираются при создании материала. Для материала с историей операций единицу менять нельзя, чтобы не исказить остатки.</span></div>`;
       }
       const footer=`<div class="modal-footer"><div class="modal-total-label">Настройки действуют для всех операций</div><button type="button" class="btn btn-primary" data-action="close-modal">Готово</button></div>`;
-      modalFrame('Справочники','Материалы, поставщики и единицы. Добавьте один раз, используйте в каждой накладной.',tabs+content,footer,'catalog-modal',initialFocus);
+      modalFrame('Справочники','Материалы, поставщики и единицы. Добавьте один раз, используйте в каждой накладной.',tabs+content,footer,'catalog-modal party-form',initialFocus);
     }
     async function editMaterialSave(matId){
       const mat=byId(state.materials,matId);if(!mat)return;
@@ -740,9 +760,15 @@
       const supplier=byId(state.suppliers,key);
       if(!supplier?.contactId||supplier.unavailable){toast('Карточка поставщика недоступна.');return;}
       try{
+        const query=$('#catalogPartySearch')?.value||$('#supplierSearch')?.value;
         showSnapshot(await request('party',{contactId:supplier.contactId}));
-        if(mode==='catalog')renderCatalog();
-        else if(draft)renderOperation();
+        if(mode==='catalog')renderCatalog('#catalogPartySearch');
+        else if(draft)renderOperation('[data-draft-field="supplierId"]');
+        const search=$('#catalogPartySearch')||$('#supplierSearch');
+        if(query&&search&&(mode==='catalog'||supplierChoices(query).some(s=>s.id===draft?.supplierId))){
+          search.value=query;
+          search.dispatchEvent(new Event('input',{bubbles:true}));
+        }
       }catch(error){toast(error.message);}
     }
 
@@ -840,6 +866,7 @@
       }
       if(!draft)return;
       if(el.dataset.draftField){draft[el.dataset.draftField]=el.value;reportActivity();if(el.dataset.draftField==='supplierId'){
+        $('[data-action="view-selected"]').disabled=!draft.supplierId;
         for(const row of draft.rows){const val=lastPrice(row.materialId,draft.supplierId);row.unitPrice=val??'';}updateRowsOnly();
       }else updateDraftTotals();return;}
       const f=el.dataset.rowField;if(f){const parent=el.closest('[data-row]');if(!parent)return;const row=byId(draft.rows,parent.dataset.row);if(!row)return;row[f]=el.value;reportActivity();

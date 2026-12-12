@@ -130,8 +130,12 @@ public sealed class CounterpartyWindowsTests
         var picker = new TaskPartyPicker { DataContext = card, Width = 350, VerticalAlignment = VerticalAlignment.Center };
         owner.Content = picker;
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-        picker.Picker.SelectedIndex = 1;
+        var input = Assert.IsType<TextBox>(picker.Picker.Template.FindName("PART_EditableTextBox", picker.Picker));
+        Assert.True(input.IsVisible);
+        input.Text = "А1";
         Assert.Equal(party.Id, card.Counterparty?.Id);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Save(owner, "picker.png");
         var inspect = Dispatcher.CurrentDispatcher.InvokeAsync(() =>
         {
             var dialog = Assert.Single(owner.OwnedWindows.OfType<PartyWindow>());
@@ -141,9 +145,23 @@ public sealed class CounterpartyWindowsTests
                 Assert.True(dialog.Save.IsEnabled);
                 var draft = Assert.IsType<CounterpartyDraft>(dialog.Fields.DataContext);
                 Assert.Equal(2, draft.Agreements.Count);
-                draft.Agreements[0].Expanded = true;
+                var add = Descendants<Button>(dialog.Fields).Single(b => Equals(b.Content, "+ Добавить договор"));
+                add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                dialog.UpdateLayout();
+                Assert.Equal(3, draft.Agreements.Count);
+                var added = Descendants<Expander>(dialog.Fields).Single(x => x.DataContext == draft.Agreements[2]);
+                Assert.True(added.IsExpanded);
+                Descendants<Button>(added).Single(b => Equals(b.Content, "Удалить договор"))
+                    .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.Equal(2, draft.Agreements.Count);
+                var first = Descendants<Expander>(dialog.Fields).First(x => x.DataContext == draft.Agreements[0]);
+                first.IsExpanded = true;
                 dialog.UpdateLayout();
                 Save(dialog, "edit.png");
+                var scroll = Descendants<ScrollViewer>(dialog).First();
+                scroll.ScrollToVerticalOffset(first.TranslatePoint(new Point(), dialog.Form).Y);
+                dialog.UpdateLayout();
+                Save(dialog, "edit-agreement.png");
                 draft.License = "Л-01";
                 dialog.Save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             }
@@ -167,24 +185,31 @@ public sealed class CounterpartyWindowsTests
             await Tasks.Task.Delay(100);
         }
         var browser = Assert.IsType<WebView2CompositionControl>(Browser());
+        async Tasks.Task Capture(string name)
+        {
+            if (Environment.GetEnvironmentVariable("TASK_CONTACT_CARD_EVIDENCE") is not { Length: > 0 } directory) return;
+            await Tasks.Task.Delay(350);
+            await using var output = File.Create(Path.Combine(directory, name));
+            await browser.CoreWebView2.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png, output);
+        }
+
         var selected = await browser.CoreWebView2.ExecuteScriptAsync("""
             (() => {
               document.querySelector('[data-action=open-receipt]').click();
               const search=document.querySelector('#supplierSearch');
+              const open=document.querySelector('[data-action=view-selected]');
+              if(!open.disabled) return false;
               search.value='связи';search.dispatchEvent(new Event('input',{bubbles:true}));
               const picker=document.querySelector('[data-draft-field=supplierId]');
               if(picker.options.length!==2) return false;
               picker.selectedIndex=1;picker.dispatchEvent(new Event('input',{bubbles:true}));
-              return picker.selectedOptions[0].textContent.includes('А1');
+              const invoice=document.querySelector('[data-draft-field=invoice]');
+              invoice.value='НК-12';invoice.dispatchEvent(new Event('input',{bubbles:true}));
+              return !open.disabled && picker.selectedOptions[0].textContent.includes('А1');
             })()
             """);
         Assert.Equal("true", selected);
-        if (Environment.GetEnvironmentVariable("TASK_CONTACT_CARD_EVIDENCE") is { Length: > 0 } directory)
-        {
-            await Tasks.Task.Delay(350);
-            await using var output = File.Create(Path.Combine(directory, "supplier.png"));
-            await browser.CoreWebView2.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png, output);
-        }
+        await Capture("supplier.png");
 
         var owner = Window.GetWindow(view)!;
         await browser.CoreWebView2.ExecuteScriptAsync("document.querySelector('[data-action=view-selected]').click()");
@@ -196,6 +221,29 @@ public sealed class CounterpartyWindowsTests
             Assert.Equal("Л-01", Assert.IsType<CounterpartyDraft>(dialog.Fields.DataContext).License);
         }
         finally { dialog.Close(); }
+        for (var i = 0; i < 100; i++)
+        {
+            var restored = await browser.CoreWebView2.ExecuteScriptAsync("""
+                document.activeElement.matches('[data-draft-field=supplierId]') &&
+                document.activeElement.selectedOptions[0].textContent.includes('А1') &&
+                document.querySelector('#supplierSearch').value==='связи' &&
+                document.querySelector('[data-draft-field=invoice]').value==='НК-12'
+                """);
+            if (restored == "true") break;
+            Assert.True(i < 99, "При возврате из карточки потеряны фокус, поставщик, поиск или номер накладной.");
+            await Tasks.Task.Delay(50);
+        }
+        Assert.Equal("true", await browser.CoreWebView2.ExecuteScriptAsync("""
+            (() => {
+              document.querySelector('#modal [data-action=close-modal]').click();
+              document.querySelector('[data-action=catalog-suppliers]').click();
+              const search=document.querySelector('#catalogPartySearch');
+              search.value='связи';search.dispatchEvent(new Event('input',{bubbles:true}));
+              const rows=[...document.querySelectorAll('[data-party]')].filter(row=>row.style.display!=='none');
+              return rows.length===1 && rows[0].textContent.includes('А1');
+            })()
+            """));
+        await Capture("catalog.png");
     }
 
     private static IEnumerable<T> Descendants<T>(DependencyObject root)

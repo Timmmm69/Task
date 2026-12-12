@@ -83,9 +83,12 @@
                         </ControlTemplate.Triggers>
                     </ControlTemplate></ToggleButton.Template>
                 </ToggleButton>
-                <ContentPresenter Margin="12,8,36,8" VerticalAlignment="Center" IsHitTestVisible="False"
+                <ContentPresenter x:Name="Selection" Margin="12,8,36,8" VerticalAlignment="Center" IsHitTestVisible="False"
                                   Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                                   ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" />
+                <TextBox x:Name="PART_EditableTextBox" Visibility="Collapsed" Style="{StaticResource Task.Input.Text}"
+                         Background="Transparent" BorderThickness="0" Padding="0" Margin="12,0,36,0"
+                         IsReadOnly="{TemplateBinding IsReadOnly}" Focusable="True" />
                 <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" Focusable="False"
                        IsOpen="{TemplateBinding IsDropDownOpen}" PopupAnimation="Fade">
                     <Border Style="{StaticResource Task.Card.Surface}" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
@@ -97,6 +100,13 @@
                     </Border>
                 </Popup>
             </Grid>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsEditable" Value="True">
+                    <Setter TargetName="Selection" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible" />
+                    <Setter Property="IsTabStop" Value="False" />
+                </Trigger>
+            </ControlTemplate.Triggers>
         </ControlTemplate></Setter.Value></Setter>
         <Style.Triggers>
             <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Task.Brush.Brand.Primary}" /></Trigger>
