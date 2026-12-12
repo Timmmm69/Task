@@ -53,13 +53,22 @@ public partial class PersonalTaskBrowserView : UserControl
     {
         if (DataContext is not PersonalTasksViewModel model || model.Selected is not { } item || !model.TrashTaskCommand.CanExecute(null)) return;
         if (await model.QuickTrashSelectedTaskAsync())
-            QuickDeleteNotice.Show((FrameworkElement?)Window.GetWindow(this) ?? this, "Задача удалена", () => model.UndoTrashAsync(item.Source.Id, item.Source.Version + 1));
+            OfferUndo(model, item);
     }
     private async void OnTaskRowTrash(object sender, RoutedEventArgs e)
     {
         if (DataContext is not PersonalTasksViewModel model || sender is not FrameworkElement { DataContext: PersonalTaskItem item }) return;
         if (await model.QuickTrashTaskAsync(item))
-            QuickDeleteNotice.Show((FrameworkElement?)Window.GetWindow(this) ?? this, "Задача удалена", () => model.UndoTrashAsync(item.Source.Id, item.Source.Version + 1));
+            OfferUndo(model, item);
+    }
+
+    private void OfferUndo(PersonalTasksViewModel model, PersonalTaskItem item)
+    {
+        QuickDeleteNotice.Show(this, "Задача удалена", async () =>
+        {
+            await model.UndoTrashAsync(item.Source.Id, item.Source.Version + 1);
+            UiMotion.Restored(BrowserList, model.Items.FirstOrDefault(row => row.Source.Id == item.Source.Id));
+        });
     }
 
     private void OnReset(object sender, RoutedEventArgs e) { if (DataContext is PersonalTasksViewModel model && model.CanSelectTask) model.ResetViewFilters(); }

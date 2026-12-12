@@ -190,7 +190,7 @@ public sealed class QuickDeleteButton : Button
         double start = (double)target.GetValue(property);
         animation.BeginAnimation(property, null);
         target.SetCurrentValue(property, value);
-        if (milliseconds == 0 || !SystemParameters.ClientAreaAnimation || start == value) return;
+        if (milliseconds == 0 || !UiMotion.Enabled || start == value) return;
         animation.BeginAnimation(property, new DoubleAnimation(start, value, TimeSpan.FromMilliseconds(milliseconds))
         {
             EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
@@ -207,17 +207,24 @@ public sealed class QuickDeleteButton : Button
 
     private static async AsyncTask AnimateRemovalAsync(FrameworkElement row)
     {
-        if (!row.IsLoaded || !row.IsVisible || !SystemParameters.ClientAreaAnimation) return;
-        var duration = TimeSpan.FromMilliseconds(130);
-        var fade = new DoubleAnimation(row.Opacity, 0, duration);
-        var close = new DoubleAnimation(row.ActualHeight, 0, duration)
-        { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseInOut } };
+        if (!row.IsLoaded || !row.IsVisible || !UiMotion.Enabled) return;
+        var duration = TimeSpan.FromMilliseconds(160);
+        var fade = new DoubleAnimation(row.Opacity, 0, TimeSpan.FromMilliseconds(100));
+        var close = new DoubleAnimation(row.ActualHeight, 0, TimeSpan.FromMilliseconds(110))
+        {
+            BeginTime = TimeSpan.FromMilliseconds(50),
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseInOut }
+        };
+        var recycled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnRecycled(object sender, DependencyPropertyChangedEventArgs args) => recycled.TrySetResult();
+        row.DataContextChanged += OnRecycled;
         row.BeginAnimation(OpacityProperty, fade);
         row.BeginAnimation(MinHeightProperty, new DoubleAnimation(0, 0, duration));
         row.BeginAnimation(MaxHeightProperty, close);
-        try { await AsyncTask.Delay(duration); }
+        try { await AsyncTask.WhenAny(AsyncTask.Delay(duration), recycled.Task); }
         finally
         {
+            row.DataContextChanged -= OnRecycled;
             row.BeginAnimation(OpacityProperty, null);
             row.BeginAnimation(MinHeightProperty, null);
             row.BeginAnimation(MaxHeightProperty, null);

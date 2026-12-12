@@ -13,7 +13,10 @@ public partial class PersonalWindow : Window
     private void OnNavigationSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (ReferenceEquals(sender, e.OriginalSource) && sender is System.Windows.Controls.ListBox { SelectedItem: { } section } list)
+        {
             list.ScrollIntoView(section);
+            Controls.UiMotion.Selection(list, e, "TodayNav", 180);
+        }
     }
 
     public event Action? SwitchModeRequested;
@@ -235,6 +238,7 @@ public partial class PersonalWindow : Window
         {
             _paletteReturnFocus = Keyboard.FocusedElement as FrameworkElement;
             PaletteOverlay.Visibility = Visibility.Visible;
+            Controls.UiMotion.Enter(PaletteSurface, 180, y: -8, fromOpacity: 0.3);
         }
         _shell.Palette.Open();
     }

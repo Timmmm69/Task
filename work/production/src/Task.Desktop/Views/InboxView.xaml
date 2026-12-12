@@ -327,7 +327,7 @@
                                 </Style.Triggers>
                             </Style>
                         </Border.Style>
-                        <TextBlock Text="{Binding ScreenMessage}" Foreground="{DynamicResource Task.Brush.Text.Secondary}"
+                        <TextBlock x:Name="InboxFeedback" Text="{Binding ScreenMessage}" Foreground="{DynamicResource Task.Brush.Text.Secondary}"
                                    FontSize="{DynamicResource Task.Font.Size.Label}" TextWrapping="Wrap" />
                     </Border>
 

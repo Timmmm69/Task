@@ -55,6 +55,28 @@ public sealed partial class TodayViewModelTests
                     var view = new TodayView { DataContext = vm };
                     window = new Window { Content = view, Width = 1120, Height = 900, Title = "Варава Дент · Сегодня · планирование" };
                     window.Show(); window.Activate(); PumpToday();
+                    var inspector = (Expander)view.FindName("TodayInspectorRegionExpansion");
+                    var header = (System.Windows.Controls.Primitives.ToggleButton)inspector.Template.FindName("HeaderToggle", inspector);
+                    var body = (Grid)view.FindName("TodayInspectorBody");
+                    var initialHeight = body.ActualHeight;
+                    var toggle = (IToggleProvider)new ToggleButtonAutomationPeer(header).GetPattern(PatternInterface.Toggle);
+                    void ToggleInspector()
+                    {
+                        // UIA changes IsChecked. Also raise the header click used by mouse and Space.
+                        toggle.Toggle();
+                        header.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, header));
+                        PumpToday();
+                    }
+                    ToggleInspector();
+                    Assert.Equal(Controls.UiMotion.Enabled, DependencyPropertyHelper.GetValueSource(body, UIElement.VisibilityProperty).IsAnimated);
+                    Assert.False(inspector.IsExpanded);
+                    await AsyncTask.Delay(280); PumpToday();
+                    Assert.Equal(Visibility.Collapsed, body.Visibility);
+                    ToggleInspector();
+                    await AsyncTask.Delay(280); PumpToday();
+                    Assert.True(inspector.IsExpanded);
+                    Assert.Equal(Visibility.Visible, body.Visibility);
+                    Assert.Equal(initialHeight, body.ActualHeight);
                     T Find<T>(string id) where T : DependencyObject => TodayDescendants<T>(view).Single(c => AutomationProperties.GetAutomationId(c) == id);
                     void Invoke(string id)
                     {
@@ -68,7 +90,13 @@ public sealed partial class TodayViewModelTests
                     date.SelectedDate = Today.ToDateTime(TimeOnly.MinValue); PumpToday();
                     time.BringIntoView(); PumpToday(); Assert.True(time.Focus());
                     var peer = new TextBoxAutomationPeer(time); Assert.Contains("ЧЧ:ММ", peer.GetName());
+                    ((IValueProvider)peer.GetPattern(PatternInterface.Value)).SetValue("25:60"); PumpToday();
+                    var invalid = (TextBlock)view.FindName("TodayPlanningError");
+                    Assert.NotEmpty(invalid.Text);
+                    Assert.False(Find<Button>("TodaySavePlanning").IsEnabled);
+                    Assert.Equal(Controls.UiMotion.Enabled, invalid.RenderTransform is System.Windows.Media.TranslateTransform);
                     ((IValueProvider)peer.GetPattern(PatternInterface.Value)).SetValue("09:30"); PumpToday();
+                    Assert.Empty(invalid.Text);
                     Assert.Equal("09:30", vm.Planning!.Time); Assert.Empty(client.Patches);
                     var escape = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, Key.Escape)
                     { RoutedEvent = Keyboard.PreviewKeyDownEvent };
@@ -76,6 +104,9 @@ public sealed partial class TodayViewModelTests
                     Assert.Null(date.SelectedDate); Assert.Empty(time.Text); Assert.Empty(client.Patches);
                     date.SelectedDate = Today.ToDateTime(TimeOnly.MinValue); time.Text = "09:30"; duration.Text = "90"; PumpToday();
                     Invoke("TodaySavePlanning"); Assert.Single(client.Patches); Assert.Single(vm.TimelineItems);
+                    var feedback = Find<TextBlock>("TodayPlanningMessage");
+                    Assert.Equal(Controls.UiMotion.Enabled, feedback.RenderTransform is System.Windows.Media.TranslateTransform);
+                    Assert.Equal(Controls.UiMotion.Enabled, Find<TextBlock>("TodayActionMessage").RenderTransform is System.Windows.Media.TranslateTransform);
                     Assert.Equal("09:30–11:00", vm.SelectedItem!.TimeText); Assert.Equal("90", duration.Text);
                     SaveTodayFrame(view, "today-planning-saved.png");
                     date.Text = "31.02.2026"; date.Focus();

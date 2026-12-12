@@ -79,6 +79,31 @@ public sealed partial class CalendarEmployeePickerTests
                     Assert.True(searchSlot.Height >= periodSearch.ActualHeight);
                     Assert.Equal(TextAlignment.Left, periodSearch.TextAlignment);
                     SaveFrame(view, "calendar-week-1366-workspace.png");
+                    var indicator = Assert.IsType<Border>(view.FindName("ModeIndicator"));
+                    Assert.Equal(1, Grid.GetColumn(indicator));
+                    ProgressBar WeekProgress()
+                    {
+                        // Filtering replaces the items. Materialize the new template even between render ticks.
+                        view.UpdateLayout();
+                        Pump();
+                        return Descendants<ProgressBar>(view).Single(bar =>
+                            bar.IsVisible && ReferenceEquals(bar.DataContext, vm.AgendaTotals));
+                    }
+                    Assert.Equal(33d, WeekProgress().Value);
+                    vm.AgendaQuery = "Совещание"; Pump();
+                    var filteredProgress = WeekProgress();
+                    Assert.Equal(33d, filteredProgress.Value);
+                    Assert.False(filteredProgress.HasAnimatedProperties);
+                    vm.AgendaQuery = ""; Pump();
+                    await vm.NextWeekCommand.ExecuteAsync(); Pump();
+                    var nextProgress = WeekProgress();
+                    Assert.Equal(0d, (double)nextProgress.GetAnimationBaseValue(ProgressBar.ValueProperty));
+                    Assert.Equal(Controls.UiMotion.Enabled, nextProgress.HasAnimatedProperties);
+                    Assert.Equal(Controls.UiMotion.Enabled, ((FrameworkElement)view.FindName("WeekCards")).RenderTransform is TranslateTransform);
+                    await vm.PreviousWeekCommand.ExecuteAsync(); Pump();
+                    var returnedProgress = WeekProgress();
+                    Assert.Equal(33d, (double)returnedProgress.GetAnimationBaseValue(ProgressBar.ValueProperty));
+                    Assert.NotNull(returnedProgress.GetBindingExpression(ProgressBar.ValueProperty));
                     var position = vm.AgendaDays.First(d => d.Day.Date != day).Position;
                     Button DayPlus() => Descendants<Button>(view).Single(button => button.IsVisible &&
                         Equals(button.Content, "+") && Equals(button.CommandParameter, position));
@@ -114,9 +139,11 @@ public sealed partial class CalendarEmployeePickerTests
                     Assert.Null(vm.AgendaDayList);
 
                     await vm.DayModeCommand.ExecuteAsync(); Pump();
+                    Assert.Equal(0, Grid.GetColumn(indicator));
                     Assert.Equal(2, vm.AgendaHours.Single(hour => hour.Label == "09:00").Items.Count);
                     SaveFrame(view, "calendar-day-1366-workspace.png");
                     await vm.MonthModeCommand.ExecuteAsync(); Pump();
+                    Assert.Equal(2, Grid.GetColumn(indicator));
                     Assert.Equal(42, vm.AgendaDays.Count);
                     SaveFrame(view, "calendar-month-1366-workspace.png");
                     window.Width = 804; window.Height = 610; view.LayoutTransform = new ScaleTransform(1.5, 1.5); Pump();

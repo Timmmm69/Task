@@ -93,6 +93,9 @@ public sealed class QuickDeleteWindowTests
                 Assert.NotNull(store.Get(second.Id));
                 Assert.Equal(initialOrder, model.Items.Select(item => item.Source.Id));
                 window.UpdateLayout(); await System.Threading.Tasks.Task.Delay(160); await DrainAsync();
+                var restored = FindDescendants<ListBoxItem>(window).Single(row => row.DataContext is PersonalTaskItem task && task.Source.Id == second.Id);
+                var surface = (Border)restored.Template.FindName("Row", restored);
+                Assert.Equal(UiMotion.Enabled, surface.RenderTransform is TranslateTransform);
                 Capture(window, "personal-row-after.png");
                 Capture(window, "personal-row-scale-150.png", 144);
                 window.Width = 390; window.Height = 720; window.UpdateLayout();

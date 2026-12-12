@@ -96,6 +96,7 @@ public static class QuickDeleteNotice
         notice.SetResourceReference(Border.BorderBrushProperty, "Task.Brush.Border.Default");
         AutomationProperties.SetLiveSetting(label, AutomationLiveSetting.Polite);
         stack.Children.Add(notice);
+        UiMotion.Enter(notice, 160, y: 6);
         host.ScrollToBottom();
         if (AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged))
             UIElementAutomationPeer.CreatePeerForElement(label)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);

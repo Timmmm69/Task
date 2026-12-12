@@ -106,6 +106,8 @@ public sealed class InboxZeroUiTests
                     client.PatchResult = new DesktopTaskWriteResult<DesktopTaskDto>.Succeeded(source with { DeadlineAtUtc = DateTimeOffset.UtcNow.AddDays(1) }, 2, false);
                     await model.SaveConversionCommand.ExecuteAsync();
                     await Dispatcher.Yield(DispatcherPriority.Background);
+                    var feedback = (TextBlock)view.FindName("InboxFeedback");
+                    Assert.Equal(Controls.UiMotion.Enabled, feedback.RenderTransform is System.Windows.Media.TranslateTransform);
                     Assert.True(model.ShowInboxZero);
                     Assert.True(create.IsKeyboardFocused);
 
@@ -115,6 +117,14 @@ public sealed class InboxZeroUiTests
                     // A recovery response is authoritative; an old cached zero cannot recover it.
                     await view.RefreshVisibleInboxAsync(); window.UpdateLayout();
                     Assert.True(model.ShowInboxZero);
+                    var captured = CreateTask("Новая запись");
+                    client.CreateResult = new DesktopTaskWriteResult<DesktopTaskDto>.Succeeded(captured, captured.Version, false);
+                    model.CaptureText = captured.Title;
+                    await model.CaptureCommand.ExecuteAsync();
+                    await Dispatcher.Yield(DispatcherPriority.Background);
+                    var newRow = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(0));
+                    Assert.Equal(captured.Id, Assert.Single(model.Items).Id);
+                    Assert.Equal(Controls.UiMotion.Enabled, newRow.RenderTransform is System.Windows.Media.TranslateTransform);
                     completed.SetResult();
                 }
                 catch (Exception error) { completed.SetException(error); }

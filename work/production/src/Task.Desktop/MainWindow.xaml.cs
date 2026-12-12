@@ -26,13 +26,36 @@ public partial class MainWindow : Window
         {
             if (!await tasks.RestoreTrashedTaskAsync(item.Id, version.Value))
                 throw new InvalidOperationException("Task restore failed.");
+            UiMotion.Restored(TasksList, tasks.Items.FirstOrDefault(row => row.Id == item.Id));
         });
     }
 
     private void OnNavigationSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (ReferenceEquals(sender, e.OriginalSource) && sender is ListBox { SelectedItem: { } section } list)
+        {
             list.ScrollIntoView(section);
+            UiMotion.Selection(list, e, "Chrome", 180);
+        }
+    }
+
+    private void OnTaskSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is not ListBox list || !ReferenceEquals(e.OriginalSource, list)
+            || e.AddedItems.Count != 1 || e.AddedItems[0] is not TaskItemViewModel next
+            || e.RemovedItems.Count != 1 || e.RemovedItems[0] is not TaskItemViewModel previous
+            || previous.Id == next.Id || !list.IsVisible) return;
+        UiMotion.Selection(list, e, "SelectionMark", 160);
+        if (TaskDetailsArea.IsVisible) UiMotion.Fade(TaskDetailsArea, 160);
+    }
+
+    private int _unreadCount;
+    private void OnUnreadCountUpdated(object sender, System.Windows.Data.DataTransferEventArgs e)
+    {
+        var count = _viewModel.WorkHub?.UnreadCount ?? 0;
+        if (IsLoaded && count > _unreadCount)
+            UiMotion.Enter(UnreadBadge, 200, y: 3, fromOpacity: 0.2);
+        _unreadCount = count;
     }
 
     private bool _authenticationTransitionClose;
@@ -368,6 +391,7 @@ public partial class MainWindow : Window
             _overlayReturnFocus = Keyboard.FocusedElement as FrameworkElement ?? GlobalSearchButton;
             NotificationOverlay.Visibility = Visibility.Collapsed;
             GlobalSearchOverlay.Visibility = Visibility.Visible;
+            UiMotion.Enter(PaletteSurface, 180, y: -8, fromOpacity: 0.3);
         }
         model.Palette.Open();
     }

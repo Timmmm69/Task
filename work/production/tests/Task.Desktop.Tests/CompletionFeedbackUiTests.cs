@@ -67,9 +67,12 @@ public sealed class CompletionFeedbackUiTests
                 var nextPulse = new TaskCompletionFeedback(next.Id, next.Version, true);
                 glyph.DataContext = new TaskItemViewModel(next, completionFeedback: nextPulse);
                 CompletionFeedbackBehavior.SetFeedback(glyph, nextPulse);
+                if (SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast)
+                    Assert.True(Assert.IsType<ScaleTransform>(glyph.RenderTransform).HasAnimatedProperties);
                 // Simulate recycling while an animation is running.
                 glyph.DataContext = new TaskItemViewModel(dto);
                 CompletionFeedbackBehavior.SetFeedback(glyph, null);
+                Assert.True(glyph.RenderTransform.Value.IsIdentity);
                 Assert.Equal(1, glyph.Opacity);
                 Assert.Equal(size, glyph.RenderSize);
                 window.Content = null;

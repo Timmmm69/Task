@@ -22,6 +22,8 @@ public partial class CalendarView : UserControl
     private CalendarViewModel? _subscribed;
     private DateOnly? _revealedMonthDate;
     private bool _openingDatePicker;
+    private DateOnly? _periodStart;
+    private int? _weekPercent;
 
     public CalendarView()
     {
@@ -60,8 +62,11 @@ public partial class CalendarView : UserControl
         }
         _revealedMonthDate = null;
         _subscribed = calendar;
+        _periodStart = calendar?.Days.FirstOrDefault()?.Date;
+        _weekPercent = null;
         if (calendar is not null)
         {
+            SelectMode(calendar.ViewMode, animate: false);
             calendar.FreeTimeChosen += OnFreeTimeChosen;
             calendar.PropertyChanged += OnCalendarChanged;
         }
@@ -69,11 +74,59 @@ public partial class CalendarView : UserControl
 
     private void OnCalendarChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(CalendarViewModel.Days))
+        if (sender is not CalendarViewModel calendar) return;
+        if (e.PropertyName == nameof(CalendarViewModel.ViewMode))
+        {
+            _periodStart = null;
+            _weekPercent = null;
+            SelectMode(calendar.ViewMode, animate: true);
+        }
+        else if (e.PropertyName == nameof(CalendarViewModel.Days))
         {
             _revealedMonthDate = null;
             CalendarTimelineScroll.ScrollToTop();
+            // Navigation clears Days before the new period arrives.
+            if (calendar.Days.Count == 0) return;
+            var previous = _periodStart;
+            var start = calendar.Days[0].Date;
+            _periodStart = start;
+            if (!IsVisible || previous is not { } from || start == from) return;
+            FrameworkElement content = calendar.ViewMode switch
+            {
+                CalendarViewMode.Day => DayAgenda,
+                CalendarViewMode.Month => MonthAgenda,
+                _ => WeekCards,
+            };
+            UiMotion.Enter(content, 210, x: start > from ? 14 : -14);
         }
+    }
+
+    private void SelectMode(CalendarViewMode mode, bool animate)
+    {
+        var column = mode switch { CalendarViewMode.Day => 0, CalendarViewMode.Month => 2, _ => 1 };
+        var target = CalendarModes.ColumnDefinitions[column];
+        if (animate && IsVisible && UiMotion.Enabled && target.ActualWidth > 0)
+        {
+            var origin = ModeIndicator.TranslatePoint(new Point(), CalendarModes);
+            var width = ModeIndicator.RenderTransform.TransformBounds(new Rect(ModeIndicator.RenderSize)).Width;
+            var scale = new ScaleTransform();
+            var shift = new TranslateTransform();
+            ModeIndicator.RenderTransform = new TransformGroup { Children = { scale, shift } };
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty, UiMotion.From(width / target.ActualWidth, 180));
+            shift.BeginAnimation(TranslateTransform.XProperty, UiMotion.From(origin.X - target.Offset, 180));
+        }
+        else ModeIndicator.ClearValue(RenderTransformProperty);
+        Grid.SetColumn(ModeIndicator, column);
+    }
+
+    private void OnWeekProgressLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ProgressBar { IsVisible: true, DataContext: CalendarTotals totals } bar
+            || _subscribed is not { ShowWeekCards: true } calendar || calendar.AgendaTotals != totals) return;
+        var previous = _weekPercent;
+        _weekPercent = totals.Percent;
+        if (previous is { } from && from != totals.Percent && UiMotion.Enabled)
+            bar.BeginAnimation(RangeBase.ValueProperty, UiMotion.From(from, 260));
     }
 
     private async void OnDeleteEvent(object sender, RoutedEventArgs e)

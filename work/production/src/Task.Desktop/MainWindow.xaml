@@ -265,7 +265,7 @@
                         <Grid>
                             <Path Data="{StaticResource Task.Icon.Notifications}" Width="18" Height="18" Stretch="Uniform"
                                   Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                            <Border Background="{DynamicResource Task.Brush.Semantic.Critical}" CornerRadius="8"
+                            <Border x:Name="UnreadBadge" Background="{DynamicResource Task.Brush.Semantic.Critical}" CornerRadius="8"
                                     MinWidth="16" Height="16" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12,-8,-8,0">
                                 <Border.Style>
                                     <Style TargetType="Border">
@@ -274,7 +274,7 @@
                                         </Style.Triggers>
                                     </Style>
                                 </Border.Style>
-                                <TextBlock Text="{Binding WorkHub.UnreadCount}" Foreground="White" FontSize="10"
+                                <TextBlock Text="{Binding WorkHub.UnreadCount, NotifyOnTargetUpdated=True}" TargetUpdated="OnUnreadCountUpdated" Foreground="White" FontSize="10"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" Margin="3,0" />
                             </Border>
                         </Grid>
@@ -456,6 +456,11 @@
                     <Style x:Key="TasksRowTitle" TargetType="TextBlock" BasedOn="{StaticResource Task.Table.CellText}">
                         <Setter Property="FontSize" Value="15" />
                         <Setter Property="FontWeight" Value="SemiBold" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Source.Status}" Value="Completed">
+                                <Setter Property="TextDecorations" Value="Strikethrough" />
+                            </DataTrigger>
+                        </Style.Triggers>
                     </Style>
                     <Style x:Key="TasksRowMetadata" TargetType="TextBlock" BasedOn="{StaticResource Task.Table.CellText}">
                         <Setter Property="FontSize" Value="12" />
@@ -692,7 +697,7 @@
                                  VirtualizingPanel.IsVirtualizing="True"
                                  VirtualizingPanel.VirtualizationMode="Recycling"
                                  IsEnabled="{Binding CanSelectTaskRows}" state:TaskRowAction.Command="{Binding OpenRowCommand}"
-                                 KeyDown="OnTasksListKeyDown"
+                                 KeyDown="OnTasksListKeyDown" SelectionChanged="OnTaskSelectionChanged"
                                  AutomationProperties.Name="Список задач"
                                  AutomationProperties.AutomationId="TasksList"
                                  AutomationProperties.HelpText="Стрелки выбирают задачу, Enter открывает сведения; двойной щелчок — изменить или просмотреть">
@@ -758,7 +763,7 @@
                                         <Border Grid.Column="1" Tag="{Binding StatusTone}" Style="{StaticResource TasksStatusPill}"
                                                 AutomationProperties.Name="{Binding StatusText}">
                                             <StackPanel Orientation="Horizontal">
-                                                <Path views:CompletionFeedbackBehavior.Feedback="{Binding CompletionFeedback}"
+                                                <Path views:CompletionFeedbackBehavior.Feedback="{Binding CompletionFeedback}" RenderTransformOrigin="0.5,0.5"
                                                       Data="{Binding StatusIconKey, Converter={StaticResource Task.IconKeyToGeometryConverter}}"
                                                       Tag="{Binding StatusTone}" Style="{StaticResource Task.Semantic.Icon}" />
                                                 <TextBlock Text="{Binding StatusText}" Margin="5,0,0,0" FontSize="12"
@@ -805,7 +810,7 @@
                                                     <Border x:Name="Row" Background="{TemplateBinding Background}" CornerRadius="9"
                                                             BorderBrush="Transparent" BorderThickness="1" Margin="0,2">
                                                         <Grid>
-                                                            <Border x:Name="SelectionMark" Width="3" Margin="0,8"
+                                                            <Border x:Name="SelectionMark" Width="3" Margin="0,8" IsHitTestVisible="False"
                                                                     Background="{StaticResource TasksAccent}" CornerRadius="1.5"
                                                                     HorizontalAlignment="Left" Visibility="Collapsed" />
                                                             <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />

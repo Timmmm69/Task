@@ -19,7 +19,7 @@ public sealed class CommandPaletteWindowsTests
         await OnSta(() =>
         {
             EnsureResources();
-            using var hub = new WorkHubViewModel(new FakeClient(), ["Task.Read", "Contact.Read"]);
+            using var hub = new WorkHubViewModel(new FakeClient(), ["Task.Read", "Contact.Read", "Notification.ReadOwn"]);
             using var shell = new MainWindowViewModel(new Uri("https://task.test"), null, workHub: hub);
             var window = new MainWindow(shell);
             try
@@ -30,6 +30,7 @@ public sealed class CommandPaletteWindowsTests
                 Assert.False(window.HandlePaletteShortcut(Key.K, ModifierKeys.Alt));
                 Assert.True(window.HandlePaletteShortcut(Key.K, ModifierKeys.Control)); Drain();
                 var view = (CommandPaletteView)window.FindName("PaletteSurface");
+                Assert.Equal(Controls.UiMotion.Enabled, view.RenderTransform is TranslateTransform);
                 var field = (TextBox)view.FindName("QueryField");
                 Assert.Same(field, Keyboard.FocusedElement);
                 Press(field, Key.Down); Assert.Equal("tasks", shell.Palette.Selected?.Id);
@@ -48,6 +49,16 @@ public sealed class CommandPaletteWindowsTests
                 window.HandlePaletteShortcut(Key.K, ModifierKeys.Control); Drain();
                 shell.Palette.Query = "Контрагенты"; Press(field, Key.Enter); Drain();
                 Assert.Equal("contacts", shell.SelectedSection?.Route); Assert.False(shell.Palette.IsOpen);
+                var nav = (ListBox)window.FindName("NavigationListBox");
+                var selected = Assert.IsType<ListBoxItem>(nav.ItemContainerGenerator.ContainerFromItem(nav.SelectedItem));
+                if (Controls.UiMotion.Enabled)
+                    Assert.IsType<TranslateTransform>(((Border)selected.Template.FindName("Chrome", selected)).RenderTransform);
+                var refresh = hub.EnsureNotificationsAsync();
+                Drain();
+                Assert.True(refresh.IsCompletedSuccessfully);
+                var badge = (Border)window.FindName("UnreadBadge");
+                Assert.Equal(2, hub.UnreadCount);
+                Assert.Equal(Controls.UiMotion.Enabled, badge.RenderTransform is TranslateTransform);
             }
             finally { window.Close(); }
         });

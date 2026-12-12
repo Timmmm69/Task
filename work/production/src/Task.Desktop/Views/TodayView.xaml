@@ -284,7 +284,7 @@
             </Grid>
         </Border>
 
-        <TextBlock Grid.Row="1" Text="{Binding ActionMessage}" TextWrapping="Wrap" Margin="24,8,24,0"
+        <TextBlock Grid.Row="1" x:Name="TodayActionFeedback" Text="{Binding ActionMessage}" TextWrapping="Wrap" Margin="24,8,24,0"
                    AutomationProperties.Name="{Binding ActionMessage}"
                    AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="TodayActionMessage">
             <TextBlock.Style>
@@ -496,12 +496,12 @@
 
             <Grid Grid.Column="1">
                 <Grid.RowDefinitions>
-                    <RowDefinition>
+                    <RowDefinition x:Name="TodayInspectorRow">
                         <RowDefinition.Style>
                             <Style TargetType="RowDefinition">
                                 <Setter Property="Height" Value="3*" />
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsExpanded, ElementName=TodayInspectorRegionExpansion}" Value="False">
+                                    <DataTrigger Binding="{Binding Visibility, ElementName=TodayInspectorBody}" Value="Collapsed">
                                         <Setter Property="Height" Value="Auto" />
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding DataContext.HasSelectedItem, ElementName=TodayRoot}" Value="False">
@@ -529,7 +529,7 @@
                 </Grid.RowDefinitions>
 
                 <Border Style="{StaticResource Today.CardSurface}">
-                    <Grid x:Name="TodayInspectorRegion"
+                    <Grid x:Name="TodayInspectorRegion" ClipToBounds="True"
                           AutomationProperties.Name="Детали задачи"
                           AutomationProperties.AutomationId="TodayInspectorRegion">
                         <Grid.RowDefinitions>
@@ -544,7 +544,7 @@
                                            AutomationProperties.AutomationId="TodayInspectorRegion" />
                             </Expander.Header>
                         </Expander>
-                        <Grid Grid.Row="1" Visibility="{Binding IsExpanded, ElementName=TodayInspectorRegionExpansion, Converter={StaticResource Task.BooleanToVisibilityConverter}}">
+                        <Grid x:Name="TodayInspectorBody" Grid.Row="1" Visibility="{Binding IsExpanded, ElementName=TodayInspectorRegionExpansion, Converter={StaticResource Task.BooleanToVisibilityConverter}}">
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                           Visibility="{Binding HasSelectedItem, Converter={StaticResource Task.BooleanToVisibilityConverter}}">
                                 <StackPanel Margin="16,0,16,16" DataContext="{Binding SelectedItem}">
@@ -682,9 +682,9 @@
                                                      Style="{StaticResource Personal.Airbnb.Input}" MaxLength="5"
                                                      AutomationProperties.Name="Плановая длительность, от 1 до 10080 минут" AutomationProperties.AutomationId="TodayPlanningDuration" />
                                         </StackPanel>
-                                        <TextBlock Text="{Binding Planning.Error}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                        <TextBlock x:Name="TodayPlanningError" Text="{Binding Planning.Error, NotifyOnTargetUpdated=True}" TargetUpdated="PlanningErrorUpdated" Margin="0,6,0,0" TextWrapping="Wrap"
                                                    Foreground="{DynamicResource Task.Brush.Semantic.Critical}" AutomationProperties.LiveSetting="Polite" />
-                                        <TextBlock Text="{Binding PlanningMessage}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                        <TextBlock x:Name="TodayPlanningFeedback" Text="{Binding PlanningMessage}" Margin="0,6,0,0" TextWrapping="Wrap"
                                                    AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="TodayPlanningMessage" />
                                         <WrapPanel Margin="0,8,0,0">
                                             <Button Content="Сохранить" Command="{Binding SavePlanningCommand}" Style="{StaticResource Today.Action}"

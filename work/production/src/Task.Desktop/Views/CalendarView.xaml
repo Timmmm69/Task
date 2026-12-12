@@ -188,8 +188,6 @@
         <Style x:Key="Agenda.DayMode" TargetType="Button" BasedOn="{StaticResource Calendar.ModeButton}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding ViewMode}" Value="{x:Static vm:CalendarViewMode.Day}">
-                    <Setter Property="Background" Value="White" />
-                    <Setter Property="BorderBrush" Value="{DynamicResource Task.Brush.Border.Default}" />
                     <Setter Property="Foreground" Value="{DynamicResource Task.Brush.Brand.Primary}" />
                     <Setter Property="AutomationProperties.ItemStatus" Value="Выбрано" />
                 </DataTrigger>
@@ -198,8 +196,6 @@
         <Style x:Key="Agenda.WeekMode" TargetType="Button" BasedOn="{StaticResource Calendar.ModeButton}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding ViewMode}" Value="{x:Static vm:CalendarViewMode.Week}">
-                    <Setter Property="Background" Value="White" />
-                    <Setter Property="BorderBrush" Value="{DynamicResource Task.Brush.Border.Default}" />
                     <Setter Property="Foreground" Value="{DynamicResource Task.Brush.Brand.Primary}" />
                     <Setter Property="AutomationProperties.ItemStatus" Value="Выбрано" />
                 </DataTrigger>
@@ -208,8 +204,6 @@
         <Style x:Key="Agenda.MonthMode" TargetType="Button" BasedOn="{StaticResource Calendar.ModeButton}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding ViewMode}" Value="{x:Static vm:CalendarViewMode.Month}">
-                    <Setter Property="Background" Value="White" />
-                    <Setter Property="BorderBrush" Value="{DynamicResource Task.Brush.Border.Default}" />
                     <Setter Property="Foreground" Value="{DynamicResource Task.Brush.Brand.Primary}" />
                     <Setter Property="AutomationProperties.ItemStatus" Value="Выбрано" />
                 </DataTrigger>
@@ -498,11 +492,16 @@
                     </Popup>
                     <DockPanel LastChildFill="True" Margin="0,0,0,8" AutomationProperties.AutomationId="CalendarCommandBar">
                         <Border DockPanel.Dock="Left" VerticalAlignment="Top" Background="#EDF2F5" CornerRadius="10" Padding="3" Margin="0,0,9,4">
-                            <StackPanel Orientation="Horizontal">
+                            <Grid x:Name="CalendarModes">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Border x:Name="ModeIndicator" Grid.Column="1" Background="White" CornerRadius="8" IsHitTestVisible="False"
+                                        BorderBrush="{DynamicResource Task.Brush.Border.Default}" BorderThickness="1" />
                                 <Button Content="День" Command="{Binding DayModeCommand}" Style="{StaticResource Agenda.DayMode}" AutomationProperties.Name="Режим дня" />
-                                <Button Content="Неделя" Command="{Binding WeekModeCommand}" Style="{StaticResource Agenda.WeekMode}" AutomationProperties.Name="Режим недели" />
-                                <Button Content="Месяц" Command="{Binding MonthModeCommand}" Style="{StaticResource Agenda.MonthMode}" AutomationProperties.Name="Режим месяца" />
-                            </StackPanel>
+                                <Button Grid.Column="1" Content="Неделя" Command="{Binding WeekModeCommand}" Style="{StaticResource Agenda.WeekMode}" AutomationProperties.Name="Режим недели" />
+                                <Button Grid.Column="2" Content="Месяц" Command="{Binding MonthModeCommand}" Style="{StaticResource Agenda.MonthMode}" AutomationProperties.Name="Режим месяца" />
+                            </Grid>
                         </Border>
                         <WrapPanel HorizontalAlignment="Right">
                         <Button Content="Найти время" Command="{Binding FindTimeCommand}" Style="{StaticResource Calendar.Button}"
@@ -632,7 +631,7 @@
                     <Border Style="{StaticResource Calendar.Panel}" Padding="20" Visibility="{Binding ShowInitialLoading, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <TextBlock Text="Загрузка расписания…" AutomationProperties.AutomationId="CalendarLoadingState" AutomationProperties.LiveSetting="Polite" />
                     </Border>
-                    <ItemsControl ItemsSource="{Binding AgendaWeekCards}" Visibility="{Binding ShowWeekCards, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    <ItemsControl x:Name="WeekCards" ItemsSource="{Binding AgendaWeekCards}" Visibility="{Binding ShowWeekCards, Converter={StaticResource BooleanToVisibilityConverter}}"
                                   SizeChanged="OnWeekSizeChanged" AutomationProperties.Name="Карточки недели">
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.Resources>
@@ -646,7 +645,7 @@
                                         <TextBlock Text="Итоги недели" FontWeight="SemiBold" />
                                         <TextBlock Text="{Binding ProgressText}" FontSize="26" FontWeight="SemiBold" Margin="0,8,0,0" />
                                         <TextBlock Text="задач выполнено" Style="{StaticResource Calendar.Meta}" />
-                                        <ProgressBar Height="5" Margin="0,10,0,11" Value="{Binding Percent, Mode=OneWay}"
+                                        <ProgressBar Height="5" Margin="0,10,0,11" Value="{Binding Percent, Mode=OneWay}" Loaded="OnWeekProgressLoaded"
                                                      Style="{StaticResource Agenda.Progress}" AutomationProperties.Name="Выполнение задач недели" />
                                         <TextBlock Text="{Binding Remaining, StringFormat='Осталось сделать: {0}'}" Margin="0,0,0,4" />
                                         <TextBlock Text="{Binding Events, StringFormat='Событий: {0}'}" />
@@ -655,7 +654,7 @@
                             </DataTemplate>
                         </ItemsControl.Resources>
                     </ItemsControl>
-                    <StackPanel Visibility="{Binding ShowDayAgenda, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel x:Name="DayAgenda" Visibility="{Binding ShowDayAgenda, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <Border Style="{StaticResource Calendar.Panel}" ClipToBounds="True">
                             <StackPanel>
                                 <DockPanel Margin="12,9">
@@ -674,7 +673,7 @@
                         </Border>
                         <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Agenda.Summary}" Margin="0,10,0,0" />
                     </StackPanel>
-                    <StackPanel Visibility="{Binding ShowMonthAgenda, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel x:Name="MonthAgenda" Visibility="{Binding ShowMonthAgenda, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <Border Style="{StaticResource Calendar.Panel}" ClipToBounds="True">
                             <ItemsControl x:Name="CalendarMonthItems" ItemsSource="{Binding AgendaDays}" ItemTemplate="{StaticResource Agenda.MonthCell}">
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>

@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using System.Windows.Media.Animation;
+using Task.Desktop.Controls;
 using Task.Desktop.ViewModels;
 
 namespace Task.Desktop.Views;
@@ -15,7 +16,8 @@ public partial class InboxView : UserControl
     private bool _hadItems;
     private bool _restoreFocus;
     private bool _zeroVisible;
-    internal Func<bool> MotionEnabled { get; set; } = () => SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast;
+    private Guid? _convertingId;
+    internal Func<bool> MotionEnabled { get; set; } = () => UiMotion.Enabled;
     private ExplorerDropOverlay? _fileOverlay;
     private int _fileDragRevision;
     public const string FileDropBlocker = "Файлы во входящие пока не поддерживаются: используйте каталог. Серверный Inbox file_link/rawPath не реализован.";
@@ -63,6 +65,7 @@ public partial class InboxView : UserControl
         if (e.OldValue is InboxViewModel oldViewModel) oldViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _restoreFocus = false;
         _zeroVisible = false;
+        _convertingId = null;
         _hadItems = e.NewValue is InboxViewModel { HasItems: true };
         if (e.NewValue is InboxViewModel newViewModel) newViewModel.PropertyChanged += OnViewModelPropertyChanged;
     }
@@ -91,6 +94,7 @@ public partial class InboxView : UserControl
     {
         ClearFileDrag();
         _refreshTimer.Stop();
+        _convertingId = null;
         if (DataContext is InboxViewModel viewModel) viewModel.PropertyChanged -= OnViewModelPropertyChanged;
     }
 
@@ -104,8 +108,32 @@ public partial class InboxView : UserControl
             _restoreFocus = false;
             Dispatcher.BeginInvoke(() => { if (IsLoaded && model.HasItems) InboxList.Focus(); }, DispatcherPriority.Input);
         }
+        if (e.PropertyName == nameof(InboxViewModel.IsBusy) && model.SaveConversionCommand.IsExecuting)
+        {
+            if (model.IsBusy) _convertingId = model.SelectedItem?.Id;
+            else
+            {
+                if (IsVisible && MotionEnabled() && _convertingId is { } id && !model.HasConversion
+                    && model.State is InboxScreenState.Loaded or InboxScreenState.Empty
+                    && !model.Items.Any(item => item.Id == id))
+                    UiMotion.Enter(InboxFeedback, 220, y: 4);
+                _convertingId = null;
+            }
+        }
         if (e.PropertyName == nameof(InboxViewModel.Items))
         {
+            if (IsVisible && MotionEnabled() && model.CaptureCommand.IsExecuting && !model.IsRefreshing
+                && model.Items.FirstOrDefault() is { } captured)
+            {
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+                {
+                    if (!IsVisible || !ReferenceEquals(DataContext, model) || !MotionEnabled()
+                        || !ReferenceEquals(model.Items.FirstOrDefault(), captured)) return;
+                    if (InboxList.ItemContainerGenerator.ContainerFromItem(captured) is ListBoxItem row)
+                        UiMotion.EnterRow(row, 180);
+                    else UiMotion.Fade(InboxFeedback, 180);
+                });
+            }
             if (_hadItems && !model.HasItems)
                 _restoreFocus = IsKeyboardFocusWithin && !InboxCaptureTextBox.IsKeyboardFocusWithin;
             _hadItems = model.HasItems;
