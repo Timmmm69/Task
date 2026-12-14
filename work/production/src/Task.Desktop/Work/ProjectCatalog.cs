@@ -23,7 +23,10 @@ public sealed partial class DesktopWorkApiClient : IProjectCatalog
     System.Threading.Tasks.Task<DesktopWorkResult<DesktopCatalogItem>> IProjectCatalog.CreateWebsiteAsync(Uri address, CancellationToken token) =>
         SendEntityAsync("catalog-items", HttpMethod.Post, new JsonObject
         {
-            ["itemType"] = "web_link", ["name"] = address.Host, ["webUrl"] = address.AbsoluteUri, ["sortOrder"] = 0
+            ["itemType"] = "web_link",
+            ["name"] = address.Host,
+            ["webUrl"] = address.AbsoluteUri,
+            ["sortOrder"] = 0
         }, MapCatalog, null, Key(), token, catalog: true);
 
     System.Threading.Tasks.Task<DesktopWorkResult<DesktopCatalogItem>> IProjectCatalog.RenameAsync(Guid id, long version, string name, CancellationToken token) =>

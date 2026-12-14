@@ -14,9 +14,14 @@ public sealed partial class DesktopWorkApiClientTests
     {
         var location = new JsonObject
         {
-            ["id"] = Guid.NewGuid(), ["version"] = 2, ["locationType"] = "local_path",
-            ["rawPath"] = @"C:\Docs\file.pdf", ["canOpenOnDevice"] = true,
-            ["isPrimary"] = true, ["isEnabled"] = true, ["priority"] = 12
+            ["id"] = Guid.NewGuid(),
+            ["version"] = 2,
+            ["locationType"] = "local_path",
+            ["rawPath"] = @"C:\Docs\file.pdf",
+            ["canOpenOnDevice"] = true,
+            ["isPrimary"] = true,
+            ["isEnabled"] = true,
+            ["priority"] = 12
         };
         await using var fixture = await Fixture.CreateAsync((_, _) =>
             AsyncTask.FromResult(Json(HttpStatusCode.OK, new JsonObject { ["location"] = location }.ToJsonString())));
@@ -36,8 +41,12 @@ public sealed partial class DesktopWorkApiClientTests
         var linked = false;
         var website = new JsonObject
         {
-            ["id"] = target, ["name"] = "example.org", ["itemType"] = "web_link",
-            ["webUrl"] = address, ["version"] = 1, ["lifecycleState"] = "active"
+            ["id"] = target,
+            ["name"] = "example.org",
+            ["itemType"] = "web_link",
+            ["webUrl"] = address,
+            ["version"] = 1,
+            ["lifecycleState"] = "active"
         };
         await using var fixture = await Fixture.CreateAsync(async (request, token) =>
         {
@@ -57,7 +66,10 @@ public sealed partial class DesktopWorkApiClientTests
                 var rows = new JsonArray();
                 if (linked) rows.Add(new JsonObject
                 {
-                    ["id"] = link, ["sourceObjectId"] = project.Id, ["targetObjectId"] = target, ["linkType"] = "project_file"
+                    ["id"] = link,
+                    ["sourceObjectId"] = project.Id,
+                    ["targetObjectId"] = target,
+                    ["linkType"] = "project_file"
                 });
                 var response = Json(HttpStatusCode.OK, new JsonObject { ["items"] = rows, ["hasMore"] = false }.ToJsonString());
                 response.Headers.ETag = new(linked ? "\"v6\"" : "\"v5\"");
