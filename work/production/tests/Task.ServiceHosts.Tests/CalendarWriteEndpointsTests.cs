@@ -27,6 +27,46 @@ public sealed class CalendarWriteEndpointsTests
     }
 
     [Fact]
+    public async global::System.Threading.Tasks.Task Repeat_RoundTripsAttendeesAndChecksBothVersionsForScopedDelete()
+    {
+        using var server = CalendarEndpointFixture.CreateServer(new([]));
+        using var client = await CalendarEndpointFixture.CreateClientAsync(server);
+        const string path = "/api/v1/calendar-events";
+        using var request = JsonRequest(HttpMethod.Post, path, """
+            {
+              "title":"Обзор", "eventDate":"2026-12-14", "isAllDay":true, "timeZone":"UTC",
+              "userAttendees":[{"userAccountId":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"required","responseStatus":"accepted","respondedAt":"2026-12-01T12:00:00Z"}],
+              "repeat":{"pattern":{"frequency":"weekly","interval":1,"weekdays":[1,3],"monthDays":[],"start":"2026-12-14","count":5}}
+            }
+            """);
+        request.Headers.Add("Idempotency-Key", "weekly-meeting-001");
+        using var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using var json = await CalendarEndpointFixture.ReadJsonAsync(response);
+        var url = $"{path}/{json.RootElement.GetProperty("id").GetGuid():D}";
+        using var read = await client.GetAsync(url);
+        using var details = await CalendarEndpointFixture.ReadJsonAsync(read);
+        var repeat = details.RootElement.GetProperty("repeat");
+        Assert.Equal(1, repeat.GetProperty("version").GetInt64());
+        Assert.Equal(5, repeat.GetProperty("pattern").GetProperty("count").GetInt32());
+        // A legacy editor without a repeat field changes only its selected occurrence.
+        using var patch = JsonRequest(HttpMethod.Patch, url, """{"title":"Исключение"}""");
+        patch.Headers.TryAddWithoutValidation("If-Match", "\"v1\"");
+        using var changed = await client.SendAsync(patch);
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        using var edited = await CalendarEndpointFixture.ReadJsonAsync(changed);
+        Assert.Equal("accepted", edited.RootElement.GetProperty("userAttendees")[0].GetProperty("responseStatus").GetString());
+        Assert.Equal(2, edited.RootElement.GetProperty("repeat").GetProperty("version").GetInt64());
+        foreach (int version in new[] { 1, 2 })
+        {
+            using var delete = new HttpRequestMessage(HttpMethod.Delete, $"{url}?scope=ThisAndFuture&seriesVersion={version}");
+            delete.Headers.TryAddWithoutValidation("If-Match", "\"v2\"");
+            using var result = await client.SendAsync(delete);
+            Assert.Equal(version == 1 ? HttpStatusCode.PreconditionFailed : HttpStatusCode.Accepted, result.StatusCode);
+        }
+    }
+
+    [Fact]
     public async global::System.Threading.Tasks.Task Create_RequiresAuthenticationAndCreateCapability()
     {
         using var server = CalendarEndpointFixture.CreateServer(new([]), grantCalendarWrites: false);

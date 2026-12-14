@@ -9,7 +9,7 @@ public sealed class RecurrenceHorizonWorker(
     RecurrenceService? recurrenceService = null,
     TimeSpan? runPeriod = null,
     TimeProvider? timeProvider = null,
-    WorkerOperationalState? operationalState = null) : BackgroundService
+    WorkerOperationalState? operationalState = null, IEventSeriesStore? events = null) : BackgroundService
 {
     public const int PeriodMinutes = 1;
     public const int HorizonDays = 62;
@@ -53,6 +53,7 @@ public sealed class RecurrenceHorizonWorker(
     {
         if (_store is null || _recurrenceService is null) return global::System.Threading.Tasks.Task.CompletedTask;
         var target = DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime).AddDays(HorizonDays);
+        events?.ExtendEvents(target, BatchSize);
         foreach (var series in _store.ListDue(target, BatchSize))
         {
             cancellationToken.ThrowIfCancellationRequested();

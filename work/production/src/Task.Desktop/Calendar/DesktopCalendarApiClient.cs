@@ -57,7 +57,7 @@ public sealed class DesktopCalendarApiClient : IDesktopCalendarApiClient
         ValidateCommand(command);
         var body = JsonSerializer.SerializeToUtf8Bytes(ToPayload(command), JsonOptions);
         var result = await _executor.SendAsync(HttpMethod.Post, BuildUri("api/v1/calendar-events"), body,
-            NewCorrelationId(), null, Guid.NewGuid().ToString("N"), cancellationToken).ConfigureAwait(false);
+            NewCorrelationId(), null, (command.Repeat?.RequestId ?? Guid.NewGuid()).ToString("N"), cancellationToken).ConfigureAwait(false);
         return MapEvent(result, HttpStatusCode.Created);
     }
 
@@ -70,6 +70,14 @@ public sealed class DesktopCalendarApiClient : IDesktopCalendarApiClient
         var result = await _executor.SendAsync(HttpMethod.Patch, BuildUri($"api/v1/calendar-events/{eventId:D}"), body,
             NewCorrelationId(), $"\"v{expectedVersion.ToString(CultureInfo.InvariantCulture)}\"", null, cancellationToken).ConfigureAwait(false);
         return MapEvent(result);
+    }
+
+    public async global::System.Threading.Tasks.Task<DesktopCalendarResult<DesktopCalendarTrashReceipt>> TrashSeriesAsync(
+        Guid id, long version, Task.Application.Calendar.EventRepeat repeat, CancellationToken token)
+    {
+        var path = $"api/v1/calendar-events/{id:D}?scope={repeat.Scope}&seriesVersion={repeat.Version}";
+        return MapTrashReceipt(await _executor.SendAsync(HttpMethod.Delete, BuildUri(path), Array.Empty<byte>(),
+            NewCorrelationId(), $"\"v{version}\"", null, token).ConfigureAwait(false));
     }
 
     public async global::System.Threading.Tasks.Task<DesktopCalendarResult<DesktopCalendarTrashReceipt>> TrashEventAsync(
@@ -219,7 +227,7 @@ public sealed class DesktopCalendarApiClient : IDesktopCalendarApiClient
                 if (!TryMapAttendee(attendee, false, out var mapped)) return false; else attendees.Add(mapped);
             calendarEvent = new(p.Id, p.OrganizationId, p.Version, p.CreatedAt!.Value, p.UpdatedAt!.Value,
                 p.ProjectId, p.Title, p.Description, p.EventDate, p.IsAllDay, p.StartAtUtc, p.EndAtUtc,
-                p.TimeZone!, p.Status!, attendees.ToArray(), entityTag);
+                p.TimeZone!, p.Status!, attendees.ToArray(), entityTag, p.Repeat);
             return true;
         }
         catch (JsonException) { return false; }
@@ -283,6 +291,7 @@ public sealed class DesktopCalendarApiClient : IDesktopCalendarApiClient
             ["timeZone"] = c.TimeZoneId,
             ["status"] = c.Status,
         };
+        if (c.Repeat != null) payload["repeat"] = c.Repeat;
         if (c.Attendees is not null)
         {
             payload["userAttendees"] = c.Attendees.Where(a => a.IsUser).Select(a => new
@@ -339,7 +348,7 @@ public sealed class DesktopCalendarApiClient : IDesktopCalendarApiClient
 
     private sealed class SchedulePagePayload { public List<ScheduleItemPayload?>? Items { get; init; } public string? NextCursor { get; init; } public DateTimeOffset? RangeStart { get; init; } public DateTimeOffset? RangeEnd { get; init; } }
     private sealed class ScheduleItemPayload { public DateOnly? ScheduledEndDate { get; init; } public Guid? RecurrenceSeriesId { get; init; } public string? Description { get; init; } public Guid ObjectId { get; init; } public string? ItemType { get; init; } public string? Title { get; init; } public DateOnly LocalDate { get; init; } public DateTimeOffset? StartAtUtc { get; init; } public DateTimeOffset? EndAtUtc { get; init; } public bool IsAllDay { get; init; } public Guid? ProjectId { get; init; } public string? Status { get; init; } public string? Priority { get; init; } }
-    private sealed class EventPayload { public Guid Id { get; init; } public Guid OrganizationId { get; init; } public long Version { get; init; } public DateTimeOffset? CreatedAt { get; init; } public DateTimeOffset? UpdatedAt { get; init; } public Guid? ProjectId { get; init; } public string? Title { get; init; } public string? Description { get; init; } public DateOnly EventDate { get; init; } public bool IsAllDay { get; init; } public DateTimeOffset? StartAtUtc { get; init; } public DateTimeOffset? EndAtUtc { get; init; } public string? TimeZone { get; init; } public string? Status { get; init; } public List<AttendeePayload>? UserAttendees { get; init; } public List<AttendeePayload>? ContactAttendees { get; init; } }
+    private sealed class EventPayload { public Task.Application.Calendar.EventRepeat? Repeat { get; init; } public Guid Id { get; init; } public Guid OrganizationId { get; init; } public long Version { get; init; } public DateTimeOffset? CreatedAt { get; init; } public DateTimeOffset? UpdatedAt { get; init; } public Guid? ProjectId { get; init; } public string? Title { get; init; } public string? Description { get; init; } public DateOnly EventDate { get; init; } public bool IsAllDay { get; init; } public DateTimeOffset? StartAtUtc { get; init; } public DateTimeOffset? EndAtUtc { get; init; } public string? TimeZone { get; init; } public string? Status { get; init; } public List<AttendeePayload>? UserAttendees { get; init; } public List<AttendeePayload>? ContactAttendees { get; init; } }
     private sealed class DeletionReceiptPayload { public Guid ObjectId { get; init; } public string? ObjectType { get; init; } public long Version { get; init; } }
     private sealed class AttendeePayload { public Guid? UserAccountId { get; init; } public Guid? ContactId { get; init; } public string? Role { get; init; } public string? ResponseStatus { get; init; } public DateTimeOffset? RespondedAt { get; init; } }
     private sealed class ConflictPayload { public Guid LeftObjectId { get; init; } public Guid RightObjectId { get; init; } public DateTimeOffset? OverlapStart { get; init; } public DateTimeOffset? OverlapEnd { get; init; } public string? Severity { get; init; } }

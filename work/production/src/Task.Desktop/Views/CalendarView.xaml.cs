@@ -25,11 +25,27 @@ public partial class CalendarView : UserControl
     private DateOnly? _periodStart;
     private int? _weekPercent;
 
+    private int _dragColumn;
+    private void BeginRangeDrag(object sender, DragStartedEventArgs e)
+    {
+        if (sender is not Thumb { DataContext: CalendarRangeBar bar, Parent: Grid body }) return;
+        _dragColumn = Math.Clamp((int)(Mouse.GetPosition(body).X * bar.Span / body.ActualWidth), 0, bar.Span - 1);
+    }
+
     private async void RangeDropped(object sender, DragCompletedEventArgs e)
     {
         if (e.Canceled || sender is not Thumb { DataContext: CalendarRangeBar bar, Tag: var tag, Parent: Grid body }
             || DataContext is not CalendarViewModel vm || body.ActualWidth <= 0) return;
         var days = (int)Math.Round(e.HorizontalChange * bar.Span / (body.ActualWidth + 4));
+        if (vm.ViewMode == CalendarViewMode.Month && Math.Abs(e.VerticalChange) > 12)
+        {
+            var point = Mouse.GetPosition(CalendarMonthItems);
+            var hit = CalendarMonthItems.InputHitTest(point) as FrameworkElement;
+            if (hit?.DataContext is CalendarAgendaDay target)
+            {
+                days = target.Day.Date.DayNumber - bar.VisibleStart.DayNumber - _dragColumn;
+            }
+        }
         if (days == 0 && tag == null) vm.SelectItemCommand.Execute(bar.Item);
         else await vm.ShiftRangeAsync(bar, days, tag as string);
     }

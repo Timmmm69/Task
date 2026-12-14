@@ -99,7 +99,8 @@ internal static class CalendarEndpoints
             }
 
             context.Response.Headers.ETag = $"\"v{details.Version.ToString(CultureInfo.InvariantCulture)}\"";
-            return Results.Json(ToResponse(details));
+            var series = context.RequestServices.GetService<ICalendarEventStore>() as IEventSeriesStore;
+            return Results.Json(ToResponse(details) with { Repeat = series?.Repeat(requestContext.OrganizationId, eventId) });
         }
         catch (Exception)
         {
@@ -483,5 +484,6 @@ internal static class CalendarEndpoints
         [property: JsonPropertyName("timeZone")] string TimeZone,
         [property: JsonPropertyName("status")] string Status,
         [property: JsonPropertyName("userAttendees")] IReadOnlyList<EventAttendeeResponse> UserAttendees,
-        [property: JsonPropertyName("contactAttendees")] IReadOnlyList<ContactAttendeeResponse> ContactAttendees);
+        [property: JsonPropertyName("contactAttendees")] IReadOnlyList<ContactAttendeeResponse> ContactAttendees,
+        [property: JsonPropertyName("repeat")] EventRepeat? Repeat = null);
 }

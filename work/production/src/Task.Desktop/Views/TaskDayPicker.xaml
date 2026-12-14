@@ -6,7 +6,7 @@
    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
    <StackPanel>
     <TextBlock Text="С" Margin="0,0,0,4"/>
-    <TextBox Text="{Binding Date,UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsDateOnly}"
+    <TextBox Text="{Binding DisplayedDate,UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsDateOnly}"
              Style="{StaticResource Task.Input.Text}" TabIndex="22" AutomationProperties.Name="С"
              state:FormKeyboard.Field="Date" AutomationProperties.AutomationId="TaskScheduledDateTextBox"/>
    </StackPanel>

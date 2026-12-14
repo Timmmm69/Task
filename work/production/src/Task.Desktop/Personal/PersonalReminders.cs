@@ -200,6 +200,8 @@ public sealed class PersonalPlanningScheduler(PersonalTaskStore store, TimeProvi
     public int RunPass()
     {
         LastError = null;
+        try { store.ExtendEvents(DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime).AddDays(62)); }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or SqliteException) { LastError = e.Message; }
         foreach (var series in store.RecurrenceSeries().Where(s => s.Definition.Status == "active"))
         {
             var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(_clock.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(series.Definition.TimeZone)).DateTime);

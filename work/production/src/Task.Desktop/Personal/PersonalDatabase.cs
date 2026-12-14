@@ -7,7 +7,7 @@ namespace Task.Desktop.Personal;
 internal sealed class PersonalDatabase : IDisposable
 {
     internal const int ApplicationId = 0x54534B50;
-    internal const int CurrentSchemaVersion = 11;
+    internal const int CurrentSchemaVersion = 12;
     internal SqliteConnection Connection { get; }
 
     public PersonalDatabase(PersonalDataPaths paths, Action<string>? fault = null, bool restoring = false, int targetVersion = CurrentSchemaVersion)
@@ -168,6 +168,12 @@ internal sealed class PersonalDatabase : IDisposable
                     CHECK (scheduled_end_date IS NULL OR (scheduled_date IS NOT NULL AND scheduled_end_date >= scheduled_date));
                 PRAGMA user_version=11;
                 """;
+            command.ExecuteNonQuery();
+            version = 11;
+        }
+        if (version == 11 && targetVersion >= 12)
+        {
+            command.CommandText = "CREATE TABLE personal_event_series(id TEXT PRIMARY KEY, state TEXT NOT NULL); PRAGMA user_version=12;";
             command.ExecuteNonQuery();
         }
         command.CommandText = "SELECT value FROM personal_metadata WHERE key='PersonalActorId';";

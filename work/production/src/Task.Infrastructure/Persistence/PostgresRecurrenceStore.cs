@@ -159,6 +159,20 @@ public sealed class PostgresRecurrenceStore(NpgsqlDataSource dataSource) : IRecu
             command.Parameters.AddWithValue(org); command.Parameters.AddWithValue(taskId); command.ExecuteScalar();
             return PostgresTaskAggregateStore.Get(connection, transaction, taskId, org);
         }
+        public void RequireEditable(Guid taskId, bool adopting = false, bool cancel = false)
+        {
+            using var cmd = new NpgsqlCommand("""
+                SELECT iam.permission_available($1,$2,'task.update') AND iam.object_allowed($1,$3,$2,'task.update')
+                AND (NOT $4 OR NOT EXISTS (SELECT FROM calendar.recurrence_occurrences WHERE organization_id=$1 AND task_id=$3))
+                AND (NOT $5 OR (iam.permission_available($1,$2,'task.changestatus') AND iam.object_allowed($1,$3,$2,'task.changestatus')));
+                """, connection, transaction);
+            cmd.Parameters.AddWithValue(org);
+            cmd.Parameters.AddWithValue(actor);
+            cmd.Parameters.AddWithValue(taskId);
+            cmd.Parameters.AddWithValue(adopting);
+            cmd.Parameters.AddWithValue(cancel);
+            if (cmd.ExecuteScalar() is not true) throw new RecurrenceRequestException(403, "FORBIDDEN", "Task cannot be changed.");
+        }
         public void SaveTask(TaskAggregate task, int? expectedVersion)
         {
             if (task.Metadata.OrganizationId != org) throw new InvalidOperationException("Tenant mismatch.");
@@ -177,6 +191,7 @@ public sealed class PostgresRecurrenceStore(NpgsqlDataSource dataSource) : IRecu
                 }
                 PostgresTaskAggregateStore.Add(connection, transaction, task);
             }
+            PostgresOccurrenceChanges.Publish(connection, transaction, "task", task.Metadata);
             Changed = true;
         }
         // The snapshot contains only the data needed by occurrences. Neither capture nor

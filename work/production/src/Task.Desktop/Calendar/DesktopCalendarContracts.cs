@@ -1,3 +1,5 @@
+using Task.Application.Calendar;
+
 namespace Task.Desktop.Calendar;
 
 public enum DesktopScheduleItemType { Task, CalendarEvent }
@@ -54,7 +56,7 @@ public sealed record DesktopCalendarEvent(
     string TimeZoneId,
     string Status,
     IReadOnlyList<DesktopCalendarAttendee> Attendees,
-    string EntityTag);
+    string EntityTag, EventRepeat? Repeat = null);
 
 public sealed record DesktopCalendarEventCommand(
     Guid? ProjectId,
@@ -67,7 +69,7 @@ public sealed record DesktopCalendarEventCommand(
     string TimeZoneId,
     string Status = "scheduled",
     IReadOnlyList<DesktopCalendarAttendee>? Attendees = null,
-    DateOnly? EndDate = null);
+    DateOnly? EndDate = null, EventRepeat? Repeat = null);
 
 /// <summary>Server acknowledgement for a reversible move of a calendar event to the trash.</summary>
 public sealed record DesktopCalendarTrashReceipt(Guid Id, long Version);
@@ -97,6 +99,8 @@ public interface IDesktopCalendarApiClient
         DesktopCalendarEventCommand command, CancellationToken cancellationToken);
     global::System.Threading.Tasks.Task<DesktopCalendarResult<DesktopCalendarEvent>> UpdateEventAsync(
         Guid eventId, long expectedVersion, DesktopCalendarEventCommand command, CancellationToken cancellationToken);
+    global::System.Threading.Tasks.Task<DesktopCalendarResult<DesktopCalendarTrashReceipt>> TrashSeriesAsync(
+        Guid id, long version, EventRepeat repeat, CancellationToken token) => TrashEventAsync(id, version, token);
     global::System.Threading.Tasks.Task<DesktopCalendarResult<DesktopCalendarTrashReceipt>> TrashEventAsync(
         Guid eventId, long expectedVersion, CancellationToken cancellationToken) =>
         global::System.Threading.Tasks.Task.FromResult<DesktopCalendarResult<DesktopCalendarTrashReceipt>>(

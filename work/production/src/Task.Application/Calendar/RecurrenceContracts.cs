@@ -38,7 +38,7 @@ public sealed record RecurrenceTemplateData
             throw new ArgumentException("Checklist and reminder templates are not supported by the task store yet.");
         if (ChecklistSteps is { } steps && (steps.Length > 500
             || steps.Any(step => string.IsNullOrWhiteSpace(step) || step.Length > 2000 || step.Contains('\0'))))
-            throw new ArgumentException("A series supports up to 500 checklist steps of 1–2000 characters.");
+            throw new ArgumentException("A series supports up to 500 checklist steps of 1â€“2000 characters.");
         if (DeadlineReminderOffsetMinutes is < -1 or > 525600)
             throw new ArgumentException("Reminder interval is outside the accepted range.");
         return RecurrenceTaskTemplate.Create(ProjectId, Title, Description, AuthorUserId, RequesterUserId,
@@ -65,6 +65,14 @@ public sealed record RecurrenceDefinition
     public int[] Weekdays { get; init; } = [];
     public int[] MonthDays { get; init; } = [];
     public int? MonthOfYear { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? WeekOfMonth { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? SourceTaskVersion { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public OccurrenceEdit? Edit { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TaskPlan? Plan { get; init; }
     public required DateOnly OccurrenceStartDate { get; init; }
     public TimeOnly? LocalStartTime { get; init; }
     public required string TimeZone { get; init; }
@@ -87,7 +95,7 @@ public sealed record RecurrenceDefinition
         "monthly" => RecurrenceFrequency.Monthly,
         "yearly" => RecurrenceFrequency.Yearly,
         _ => throw new ArgumentException("Unknown recurrence frequency."),
-    }, Interval, Weekdays, MonthDays, MonthOfYear, OccurrenceStartDate, LocalStartTime, UntilDate, MaxOccurrences);
+    }, Interval, Weekdays, MonthDays, MonthOfYear, OccurrenceStartDate, LocalStartTime, UntilDate, MaxOccurrences, WeekOfMonth);
 
     public void Validate()
     {
@@ -102,9 +110,21 @@ public sealed record RecurrenceDefinition
             || Template.DeadlineOffsetMinutes is not null || Template.PlannedDurationMinutes is not null
             || Template.DeadlineReminderOffsetMinutes is not null))
             throw new ArgumentException("A month-only series must use a monthly or yearly period without a time or deadline.");
+        if (Plan is not null && (MonthOnly || Plan.Days < 0 || Plan.Days > DateOnly.MaxValue.DayNumber - OccurrenceStartDate.DayNumber
+            || !TaskCardContent.IsValidPlanningMonth(Plan.PlanningMonth))) throw new ArgumentException("Invalid task period.");
         _ = ToRule(); _ = Template.ToDomain();
     }
 }
+
+public sealed record TaskPlan(int Days, int? DeadlineDays, TimeOnly? DeadlineTime, string? DeadlineZone,
+    string? PlanningMonth = null, int Shift = 0)
+{
+    public DateOnly Start(DateOnly key) => key.AddDays(Shift);
+    public DateOnly? End(DateOnly key) => Days > 0 ? Start(key).AddDays(Days) : null;
+    public DateOnly? Due(DateOnly key) => DeadlineDays is { } days ? Start(key).AddDays(days) : null;
+}
+
+public sealed record OccurrenceEdit(Guid Id, long Version, RecurrenceChangeScope Scope, bool Delete = false);
 
 public sealed record RecurrenceRecord(Guid Id, Guid OrganizationId, long Version, DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt, Guid CreatedBy, RecurrenceDefinition Definition);
@@ -126,6 +146,7 @@ public interface IRecurrenceTransaction
     IReadOnlyList<RecurrenceOccurrenceRecord> Occurrences { get; }
     TaskAggregate? GetTask(Guid id);
     void SaveTask(TaskAggregate task, int? expectedVersion);
+    void RequireEditable(Guid taskId, bool adopting = false, bool cancel = false) { }
     RecurrenceTemplateData CaptureTaskTemplate(Guid sourceId, RecurrenceTemplateData template, bool monthOnly) =>
         throw new ArgumentException("Source task is unavailable.");
     void ReplaceChecklist(Guid taskId, IReadOnlyList<string> steps)

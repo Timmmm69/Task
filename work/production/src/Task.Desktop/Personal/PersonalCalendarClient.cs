@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Task.Application.Calendar;
 using Microsoft.Data.Sqlite;
 using Task.Desktop.Calendar;
 using Task.Desktop.TaskApi;
@@ -14,7 +15,12 @@ public sealed partial class PersonalTaskStore
         using var c = Command("SELECT payload FROM personal_events WHERE id=$id AND lifecycle='active';", tx, ("$id", id.ToString("D")));
         return c.ExecuteScalar() is string json ? JsonSerializer.Deserialize<DesktopCalendarEvent>(json, PlanningJson) : null;
     }
-    public DesktopCalendarEvent? GetEvent(Guid id) => Locked(() => Event(id, null));
+    public DesktopCalendarEvent? GetEvent(Guid id) => Locked(() =>
+    {
+        var item = Event(id, null);
+        return item?.Repeat?.SeriesId is { } series && ReadEventSeries(series, null) is { } state
+            ? item with { Repeat = state.Info } : item;
+    });
     public IReadOnlyList<DesktopCalendarEvent> Events() => Locked(() =>
     {
         using var c = Command("SELECT payload FROM personal_events WHERE lifecycle='active' ORDER BY id;"); using var r = c.ExecuteReader();
@@ -31,6 +37,27 @@ public sealed partial class PersonalTaskStore
         using var tx = _database.Connection.BeginTransaction(); ValidateProjectLink(draft.ProjectId, tx);
         var old = id is { } eventId ? Event(eventId, tx) ?? throw new PersonalTaskNotFoundException() : null;
         if (old is not null && old.Version != version) throw new PersonalVersionConflictException();
+        if (draft.Repeat != null || old?.Repeat != null)
+        {
+            var seed = new EventSeed(draft.ProjectId, draft.Title.Trim(), draft.Description, draft.EventDate, draft.StartAtUtc, draft.EndAtUtc,
+                draft.TimeZoneId, draft.Status == "scheduled" ? CalendarEventStatus.Scheduled : CalendarEventStatus.Cancelled, [], []);
+            var target = id ?? draft.Repeat?.RequestId ?? Guid.NewGuid();
+            if (id == null && Event(target, tx) is { } replay)
+            {
+                if (replay.Repeat?.SeriesId is { } replayId && ReadEventSeries(replayId, tx) is { } previous
+                    && previous.FirstId == target && JsonSerializer.Serialize(previous.Seed, PlanningJson) == JsonSerializer.Serialize(seed, PlanningJson)
+                    && JsonSerializer.Serialize(previous.Pattern, PlanningJson) == JsonSerializer.Serialize(draft.Repeat?.Pattern, PlanningJson))
+                    return replay;
+                throw new PersonalVersionConflictException();
+            }
+            var state = old?.Repeat?.SeriesId is { } series ? ReadEventSeries(series, tx) ?? throw new PersonalVersionConflictException()
+                : new EventSeries { Pattern = draft.Repeat?.Pattern ?? throw new ArgumentException(), Seed = seed };
+            var changes = state.Change(target, (int)(version ?? 0), draft.Repeat ?? state.Info, seed);
+            PersistSeries(state, changes, tx);
+            var result = Event(target, tx)!;
+            tx.Commit();
+            return result;
+        }
         var now = _clock.GetUtcNow(); var next = (old?.Version ?? 0) + 1;
         var saved = new DesktopCalendarEvent(old?.Id ?? Guid.NewGuid(), Guid.Empty, next, old?.CreatedAtUtc ?? now, now,
             draft.ProjectId, draft.Title.Trim(), draft.Description, timing.EventDate, timing.IsAllDay, timing.StartAtUtc,
@@ -42,10 +69,17 @@ public sealed partial class PersonalTaskStore
             ("$payload", JsonSerializer.Serialize(saved, PlanningJson)), ("$project", saved.ProjectId?.ToString("D")));
         c.ExecuteNonQuery(); tx.Commit(); return saved;
     });
-    public DesktopCalendarTrashReceipt TrashEvent(Guid id, long version) => Locked<DesktopCalendarTrashReceipt>(() =>
+    public DesktopCalendarTrashReceipt TrashEvent(Guid id, long version, EventRepeat? repeat = null) => Locked<DesktopCalendarTrashReceipt>(() =>
     {
         using var tx = _database.Connection.BeginTransaction(); var current = Event(id, tx) ?? throw new PersonalTaskNotFoundException();
         if (current.Version != version) throw new PersonalVersionConflictException();
+        if (current.Repeat?.SeriesId is { } series)
+        {
+            var state = ReadEventSeries(series, tx) ?? throw new PersonalVersionConflictException();
+            PersistSeries(state, state.Change(id, (int)version, repeat ?? state.Info, null), tx);
+            tx.Commit();
+            return new(id, version + 1);
+        }
         var next = current.Version + 1;
         using var c = Command("UPDATE personal_events SET version=$next,lifecycle='trashed' WHERE id=$id AND version=$version;", tx, ("$next", next), ("$id", id.ToString("D")), ("$version", version));
         if (c.ExecuteNonQuery() != 1) throw new PersonalVersionConflictException(); tx.Commit(); return new(id, next);
@@ -136,6 +170,8 @@ public sealed class PersonalCalendarClient(PersonalTaskStore store) : IDesktopCa
         Execute(() => store.SaveEvent(null, null, command), cancellationToken);
     public System.Threading.Tasks.Task<DesktopCalendarResult<DesktopCalendarEvent>> UpdateEventAsync(Guid eventId, long expectedVersion, DesktopCalendarEventCommand command, CancellationToken cancellationToken) =>
         Execute(() => store.SaveEvent(eventId, expectedVersion, command), cancellationToken);
+    public System.Threading.Tasks.Task<DesktopCalendarResult<DesktopCalendarTrashReceipt>> TrashSeriesAsync(Guid id, long version, EventRepeat repeat, CancellationToken token) =>
+        Execute(() => store.TrashEvent(id, version, repeat), token);
     public System.Threading.Tasks.Task<DesktopCalendarResult<DesktopCalendarTrashReceipt>> TrashEventAsync(Guid eventId, long expectedVersion, CancellationToken cancellationToken) => Execute(() => store.TrashEvent(eventId, expectedVersion), cancellationToken);
     public System.Threading.Tasks.Task<DesktopCalendarResult<DesktopCalendarEvent>> RestoreTrashedEventAsync(Guid eventId, long expectedVersion, CancellationToken cancellationToken) => Execute(() => store.RestoreEvent(eventId, expectedVersion), cancellationToken);
 }

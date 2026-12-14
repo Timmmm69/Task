@@ -165,7 +165,15 @@ public sealed partial class PersonalTaskStore
     });
     public void ChangeWorkspaceLifecycle(Guid id, long version, string action, string? legacyRestoreState = null) => Locked(() =>
     {
-        using var tx = _database.Connection.BeginTransaction(); var item = RequireWorkspaceObject(id, version, tx);
+        using var tx = _database.Connection.BeginTransaction();
+        ChangeLifecycle(id, version, action, tx, legacyRestoreState);
+        tx.Commit();
+        return true;
+    });
+
+    private void ChangeLifecycle(Guid id, long version, string action, SqliteTransaction tx, string? legacyRestoreState = null)
+    {
+        var item = RequireWorkspaceObject(id, version, tx);
         using var prior = Command("SELECT previous_state FROM personal_lifecycle WHERE object_id=$id;", tx, ("$id", id.ToString("D")));
         // Existing task timestamps already retain the archive state across trash.
         var previous = prior.ExecuteScalar()?.ToString();
@@ -213,8 +221,7 @@ public sealed partial class PersonalTaskStore
             """, tx, ("$id", id.ToString("D")), ("$prior", target == "trashed" ? item.Lifecycle : null), ("$state", target), ("$now", now));
         ledger.ExecuteNonQuery(); BumpWorkspaceObject(item, tx);
         if (item.ObjectType == "task") ReconcileDeadlineReminder(id, tx);
-        tx.Commit(); return true;
-    });
+    }
     public void PurgeWorkspaceObject(Guid id, long version) => Locked(() =>
     {
         using var tx = _database.Connection.BeginTransaction(); var item = RequireWorkspaceObject(id, version, tx);

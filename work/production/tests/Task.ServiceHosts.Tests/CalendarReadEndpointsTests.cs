@@ -426,9 +426,32 @@ internal static class CalendarEndpointFixture
         IReadOnlyList<Guid>? Projects,
         string? Status);
 
-    private sealed class FakeCalendarEventStore : ICalendarEventStore
+    private sealed class FakeCalendarEventStore : ICalendarEventStore, IEventSeriesStore
     {
         private CalendarEvent? _event;
+        private EventSeries? _series;
+        public void ExtendEvents(DateOnly target, int limit) => throw new NotSupportedException();
+        public EventRepeat? Repeat(Guid organization, Guid eventId) =>
+            Get(eventId, organization) == null ? null : _series?.Info;
+
+        public CalendarEvent WriteSeries(Guid organization, Guid actor, Guid id, int expected, EventRepeat request, EventSeed? seed)
+        {
+            // Exercise HTTP mapping with the real series planner. The fixture keeps just the requested event.
+            _series ??= new EventSeries { Pattern = request.Pattern!, Seed = seed! };
+            var change = _series.Change(id, expected, request, seed).Single(c => c.Id == id);
+            var now = DateTimeOffset.UtcNow;
+            if (seed == null)
+            {
+                Assert.Equal(Domain.Recurrence.RecurrenceChangeScope.ThisAndFuture, request.Scope);
+                return _event = _event!.MoveToTrash(actor, now);
+            }
+            var users = seed.Users.Select(u => EventAttendee.Create(u.Id, u.Role, u.Response, u.Responded));
+            return _event = _event == null
+                ? CalendarEvent.Create(id, organization, actor, seed.Project, seed.Title, seed.Description,
+                    seed.Timing(change.Day), now, users, [])
+                : _event.ApplyPatch(actor, now, seed.Project, seed.Title, seed.Description,
+                    seed.Timing(change.Day), seed.Status, users, []);
+        }
 
         public FakeCalendarEventStore(CalendarEvent? calendarEvent) => _event = calendarEvent;
 

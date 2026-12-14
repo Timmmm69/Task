@@ -24,6 +24,7 @@ public sealed class PersonalPlanningTests : IDisposable
     private readonly Clock _clock = new(new(2026, 10, 5, 8, 0, 0, TimeSpan.Zero));
     internal const string RemoveDeadlineSchema = """
         ALTER TABLE personal_events DROP COLUMN lifecycle;
+        DROP TABLE personal_event_series;
         ALTER TABLE tasks DROP COLUMN scheduled_end_date;
         ALTER TABLE tasks DROP COLUMN calendar_note_date;
         ALTER TABLE tasks DROP COLUMN planning_month;
@@ -128,8 +129,11 @@ public sealed class PersonalPlanningTests : IDisposable
         var first = new DateOnly(2026, 12, 14);
         var card = new TaskCardContent
         {
-            ScheduledDate = first, ScheduledEndDate = first.AddDays(4),
-            DeadlineDate = first.AddDays(7), DeadlineTimeZone = "UTC", PlannedDurationMinutes = 30
+            ScheduledDate = first,
+            ScheduledEndDate = first.AddDays(4),
+            DeadlineDate = first.AddDays(7),
+            DeadlineTimeZone = "UTC",
+            PlannedDurationMinutes = 30
         };
         Guid id;
         using (var store = Open()) id = store.Create(new("Отчёт", DesktopTaskPriority.Normal, card: card)).Id;
@@ -157,6 +161,154 @@ public sealed class PersonalPlanningTests : IDisposable
         Assert.Equal(DesktopTaskStatus.Completed, Assert.Single(reopened.List()).Status);
         Assert.Null(card.Apply("""{"scheduledDate":null}""").ScheduledEndDate);
         Assert.DoesNotContain("scheduledEndDate", new TaskCardContent().ToJson());
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task InlineRepeat_AttachesOriginalAndPreservesMonthRangeDeadlineAndExceptions()
+    {
+        var start = new DateOnly(2026, 12, 1);
+        using var store = Open();
+        var tasks = new PersonalTasksClient(store);
+        using var pane = new RecurrencePaneViewModel(new PersonalRecurrenceClient(store), store.LocalActorId, true, tasks);
+        var editor = new TaskEditorViewModel(TaskEditorMode.Create, personal: true) { Title = "Отчёт", DeadlineText = "07.12.2026" };
+        editor.Card.Date = "01.12.2026";
+        editor.Card.EndDate = "05.12.2026";
+        editor.Repeat.Index = 5;
+        var command = editor.BuildCreateCommand();
+        Assert.NotNull(command);
+        var saved = Assert.IsType<DesktopTaskWriteResult<DesktopTaskDto>.Succeeded>(await pane.SaveInlineAsync(editor, null, command, null, default));
+        Assert.NotNull(saved.Value.RecurrenceSeriesId);
+        await pane.SaveInlineAsync(editor, null, command, null, default);
+        var series = Assert.Single(store.RecurrenceSeries());
+        var rows = store.List().OrderBy(t => t.Card!.ScheduledDate).ToArray();
+        Assert.Equal(3, rows.Length);
+        Assert.Equal(saved.Value.Id, rows[0].Id);
+        Assert.All(rows, row =>
+        {
+            Assert.Equal(series.Id, row.RecurrenceSeriesId);
+            Assert.Equal(5, row.Card!.ScheduledEndDate!.Value.Day);
+            Assert.Equal(7, row.Card.DeadlineDate!.Value.Day);
+            Assert.Null(row.DeadlineAtUtc);
+        });
+        store.Patch(new(rows[2].Id, 1, title: DesktopTaskField<string>.From("Исключение")));
+        var change = series.Definition with
+        {
+            Edit = new(rows[1].Id, 1, RecurrenceChangeScope.ThisAndFuture),
+            Template = series.Definition.Template with { Title = "Новый отчёт" }
+        };
+        store.ExecuteRecurrence(new DesktopRecurrenceCommand.Save(series.Id, series.Version, change, "edit-future"));
+        Assert.Equal("Отчёт", store.Get(rows[0].Id)!.Title);
+        Assert.Equal("Новый отчёт", store.Get(rows[1].Id)!.Title);
+        Assert.Equal("Исключение", store.Get(rows[2].Id)!.Title);
+        Assert.Throws<PersonalVersionConflictException>(() =>
+            store.ExecuteRecurrence(new DesktopRecurrenceCommand.Save(series.Id, series.Version, change, "conflict")));
+        var updated = Assert.Single(store.RecurrenceSeries());
+        var delete = updated.Definition with { Edit = new(rows[1].Id, 2, RecurrenceChangeScope.ThisAndFuture, true) };
+        store.ExecuteRecurrence(new DesktopRecurrenceCommand.Save(updated.Id, updated.Version, delete, "trash-future"));
+        Assert.Null(store.Get(rows[1].Id));
+        Assert.Equal(2, store.List().Count);
+        Assert.Equal("Исключение", store.Get(rows[2].Id)!.Title);
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task InlineRepeat_WeekendStartUsesFirstMatchingDayWithoutExtraTask()
+    {
+        using var store = Open();
+        using var pane = new RecurrencePaneViewModel(new PersonalRecurrenceClient(store), store.LocalActorId, true, new PersonalTasksClient(store));
+        var editor = new TaskEditorViewModel(TaskEditorMode.Create, personal: true) { Title = "По будням" };
+        editor.Card.Date = "12.12.2026";
+        editor.Repeat.Index = 2;
+        var saved = Assert.IsType<DesktopTaskWriteResult<DesktopTaskDto>.Succeeded>(
+            await pane.SaveInlineAsync(editor, null, editor.BuildCreateCommand(), null, default));
+        var first = new DateOnly(2026, 12, 14);
+        Assert.Equal(first, saved.Value.Card!.ScheduledDate);
+        Assert.Equal(saved.Value.Id, Assert.Single(store.List(), row => row.Card!.ScheduledDate == first).Id);
+        Assert.All(store.List(), row => Assert.False(row.Card!.ScheduledDate!.Value.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday));
+    }
+
+    [Fact]
+    public void EventRepeat_RestartPreservesWallTimeAndSkipsExceptionsAcrossHorizon()
+    {
+        var day = new DateOnly(2026, 3, 1);
+        var pattern = new RepeatPattern("weekly", 1, [7], [], null, null, day, null, 14);
+        var start = new DateTimeOffset(2026, 3, 1, 14, 0, 0, TimeSpan.Zero);
+        var draft = new DesktopCalendarEventCommand(null, "Сверка", null, day, false, start, start.AddHours(1),
+            "America/New_York", Repeat: new(pattern));
+        Guid id;
+        using (var db = Open()) id = db.SaveEvent(null, null, draft).Id;
+        using var store = Open();
+        Assert.Empty(store.List());
+        var rows = store.Events().OrderBy(e => e.EventDate).ToArray();
+        Assert.Equal(9, rows.Length);
+        Assert.Equal(13, rows[1].StartAtUtc!.Value.Hour);
+        var first = store.GetEvent(id)!;
+        var exception = store.SaveEvent(id, 1, draft with { Repeat = first.Repeat, Title = "Персональная сверка" });
+        Assert.Throws<PersonalVersionConflictException>(() => store.SaveEvent(id, 1, draft));
+        var second = store.GetEvent(rows[1].Id)!;
+        store.SaveEvent(second.Id, 1, draft with
+        {
+            EventDate = second.EventDate,
+            StartAtUtc = second.StartAtUtc,
+            EndAtUtc = second.EndAtUtc,
+            Title = "Новая сверка",
+            Repeat = second.Repeat! with { Scope = RecurrenceChangeScope.EntireSeries }
+        });
+        store.ExtendEvents(day.AddDays(140));
+        store.ExtendEvents(day.AddDays(140));
+        Assert.Equal(14, store.Events().Count);
+        Assert.Equal(13, store.Events().Count(e => e.Title == "Новая сверка"));
+        Assert.Equal(exception.Title, store.GetEvent(id)!.Title);
+        var third = store.GetEvent(rows[2].Id)!;
+        store.TrashEvent(third.Id, third.Version, third.Repeat! with { Scope = RecurrenceChangeScope.ThisAndFuture });
+        store.ExtendEvents(day.AddDays(200));
+        Assert.Equal(2, store.Events().Count);
+    }
+
+    [Fact]
+    public void EventRepeat_CountAfterPatternChangeExcludesOlderDates()
+    {
+        using var store = Open();
+        var day = new DateOnly(2026, 12, 14);
+        var pattern = new RepeatPattern("weekly", 1, [1], [], null, null, day, null, null);
+        var draft = new DesktopCalendarEventCommand(null, "Обзор", null, day, true, null, null, "UTC", Repeat: new(pattern));
+        store.SaveEvent(null, null, draft);
+        var fourth = store.Events().Single(e => e.EventDate == day.AddDays(21));
+        var monthly = new RepeatPattern("monthly", 1, [], [fourth.EventDate.Day], null, null, fourth.EventDate, null, 6);
+        store.SaveEvent(fourth.Id, fourth.Version, draft with
+        {
+            EventDate = fourth.EventDate,
+            Repeat = fourth.Repeat! with { Pattern = monthly, Scope = RecurrenceChangeScope.ThisAndFuture }
+        });
+        store.ExtendEvents(day.AddDays(115));
+        store.ExtendEvents(day.AddDays(220));
+        var rows = store.Events();
+        Assert.Equal(9, rows.Count);
+        Assert.Equal(6, rows.Count(row => row.EventDate >= fourth.EventDate));
+        Assert.Equal(9, rows.DistinctBy(row => row.EventDate).Count());
+    }
+
+    [Fact]
+    public void RepeatChoices_AreLocalizedAndSkipMissingWeekdaysAndLeapDays()
+    {
+        var picker = new RepeatEditor();
+        picker.SetDate(new DateOnly(2026, 12, 14));
+        Assert.Equal("Еженедельно (каждый понедельник)", picker.Choices[3]);
+        Assert.Equal("Ежемесячно (второй понедельник)", picker.Choices[4]);
+        Assert.Equal("Ежегодно (14 декабря)", picker.Choices[6]);
+        picker.Index = 4;
+        Assert.Equal(new DateOnly(2027, 1, 11), picker.Build()!.Preview().Skip(1).First());
+        picker.SetDate(new DateOnly(2026, 11, 30));
+        Assert.Equal(new DateOnly(2027, 3, 29), picker.Build()!.Preview().Skip(1).First());
+        picker.SetDate(new DateOnly(2028, 2, 29));
+        picker.Index = 6;
+        Assert.Equal(new DateOnly(2032, 2, 29), picker.Build()!.Preview().Skip(1).First());
+        picker.Index = 7;
+        picker.Unit = 1;
+        picker.Days[4].Selected = true;
+        picker.Termination = 2;
+        picker.Count = "3";
+        picker.Interval = "2";
+        Assert.Equal(3, picker.Build()!.Preview().Count());
     }
 
     private PersonalTaskStore Open() => new(Paths, _clock);

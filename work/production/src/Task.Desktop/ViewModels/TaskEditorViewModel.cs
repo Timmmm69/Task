@@ -79,11 +79,16 @@ public sealed partial class TaskEditorViewModel : ViewModelBase
     public TaskEditorViewModel(TaskEditorMode mode, DesktopTaskDto? source = null, bool personal = false)
     {
         _personal = personal;
+        Repeat.Changed += Changed;
         Mode = mode;
         Priorities = PriorityValues;
         Load(source);
     }
 
+    public RepeatEditor Repeat { get; } = new();
+    internal bool SavedWithoutSeries { get; set; }
+    internal DesktopTaskDto? SourceTask => _source;
+    internal Calendar.DesktopRecurrenceSeries? Series { get; set; }
     public TaskEditorMode Mode { get; }
     public string? SimilarNotice { get; private set; }
 
@@ -290,6 +295,8 @@ public sealed partial class TaskEditorViewModel : ViewModelBase
             ? DesktopTaskField<DateTimeOffset?>.From(deadline)
             : default;
         var cardPatch = Card.Patch(Card.Build(start));
+        if (cardPatch == null && Repeat.Modified)
+            cardPatch = System.Text.Json.JsonSerializer.Serialize(new { scheduledDate = Card.Build(start).ScheduledDate });
         if (cardPatch is null && !titleField.IsSpecified && !priorityField.IsSpecified
             && !startField.IsSpecified && !deadlineField.IsSpecified)
         {
@@ -423,7 +430,13 @@ public sealed partial class TaskEditorViewModel : ViewModelBase
         _invalidCardField = nameof(CustomReminderMinutes);
         if (_source is not null && StartText.Trim() == FormatLocal(_source.StartAtUtc)) startUtc = _source.StartAtUtc;
         Card.UpdateStart(startUtc);
-        try { ValidateReminder(); _ = Card.Build(startUtc, out _invalidCardField); }
+        try
+        {
+            ValidateReminder();
+            var content = Card.Build(startUtc, out _invalidCardField);
+            Repeat.SetDate(content.ScheduledDate);
+            _ = Repeat.Build();
+        }
         catch (ArgumentException e) { CardError = e.Message; }
         OnPropertyChanged(nameof(CardError));
         OnPropertyChanged(nameof(ReminderPreview));

@@ -161,7 +161,7 @@ public sealed partial class TodayViewModel
         RemoveTaskCalendarProjection(task.Id);
         if (task.Status is DesktopTaskStatus.Completed or DesktopTaskStatus.Cancelled) return;
         var start = task.StartAtUtc;
-        var date = start is { } at ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, _timeZone).DateTime) : task.Card?.ScheduledDate;
+        var date = task.Card?.ScheduledEndDate is not null ? task.Card.ScheduledDate : start is { } at ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, _timeZone).DateTime) : task.Card?.ScheduledDate;
         if (date is null) return;
         var end = start is { } s && task.Card?.PlannedDurationMinutes is { } duration ? s.AddMinutes(duration) : (DateTimeOffset?)null;
         var item = new CalendarItemViewModel(new DesktopScheduleItem(task.Id, DesktopScheduleItemType.Task, task.Title,
@@ -169,7 +169,7 @@ public sealed partial class TodayViewModel
             { DesktopTaskStatus.InProgress => "in_progress", DesktopTaskStatus.Review => "review", _ => "new" },
             (DesktopCalendarPriority)task.Priority, task.RecurrenceSeriesId, task.Card?.Description, task.Card?.ScheduledEndDate), null, _timeZone);
         if (!item.AppearsOn(_today, _timeZone)) return;
-        if (start.HasValue) TimedItems = TimedItems.Append(item).OrderBy(i => i.Source.StartAtUtc).ToArray();
+        if (start.HasValue && (task.Card?.ScheduledEndDate == null || date == _today)) TimedItems = TimedItems.Append(item).OrderBy(i => i.Source.StartAtUtc).ToArray();
         else UntimedItems = UntimedItems.Append(item).ToArray();
     }
 }

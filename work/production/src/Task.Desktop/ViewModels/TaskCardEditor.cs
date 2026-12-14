@@ -51,7 +51,7 @@ public sealed class TaskCardEditor : ViewModelBase
         SetOptions(new JsonObject());
     }
     public string Description { get => _description; set { if (SetProperty(ref _description, value)) Changed?.Invoke(); } }
-    public string Date { get => _date; set { if (SetProperty(ref _date, value)) { OnPropertyChanged(nameof(CalendarDate)); Changed?.Invoke(); } } }
+    public string Date { get => _date; set { if (SetProperty(ref _date, value)) { OnPropertyChanged(nameof(CalendarDate)); OnPropertyChanged(nameof(DisplayedDate)); Changed?.Invoke(); } } }
     private string _endDate;
     public string EndDate { get => _endDate; set { if (SetProperty(ref _endDate, value)) Changed?.Invoke(); } }
     public DateTime? CalendarDate
@@ -99,7 +99,29 @@ public sealed class TaskCardEditor : ViewModelBase
     public string DateHint => IsDateOnly
         ? "ДД.ММ.ГГГГ. Для одного дня заполните только поле «С»."
         : "День определяется временем начала. Чтобы выбрать только день, очистите поле «Точное время начала».";
-    public void UpdateStart(DateTimeOffset? start) { _currentStart = start; OnPropertyChanged(nameof(IsDateOnly)); OnPropertyChanged(nameof(DateHint)); }
+    // Keep the original day draft when a precise start temporarily takes precedence.
+    public string DisplayedDate
+    {
+        get
+        {
+            if (_currentStart is not { } instant) return Date;
+            var day = instant == _originalStart && _source.ScheduledDate is { } original
+                ? original : DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, ScheduleZone ?? TimeZoneInfo.Local).DateTime);
+            return day.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+        }
+        set { if (IsDateOnly) Date = value; }
+    }
+
+    public void UpdateStart(DateTimeOffset? start)
+    {
+        if (_currentStart != start)
+        {
+            _currentStart = start;
+            OnPropertyChanged(nameof(DisplayedDate));
+        }
+        OnPropertyChanged(nameof(IsDateOnly));
+        OnPropertyChanged(nameof(DateHint));
+    }
 
     public void SetOptions(JsonObject options)
     {

@@ -1263,6 +1263,7 @@
        <views:TaskDayPicker DataContext="{Binding Card}"/>
                             <TextBlock Text="{Binding Card.DateHint}" TextWrapping="Wrap" Margin="0,4,0,0"
                                        Foreground="{DynamicResource Task.Brush.Text.Secondary}" FontSize="{DynamicResource Task.Font.Size.Metadata}" />
+                            <views:RepeatPicker DataContext="{Binding Repeat}"/>
                             <views:TaskPlanningMonthEditor DataContext="{Binding Card}"/>
 
                             <TextBlock Text="Точное время начала (необязательно)" FontWeight="SemiBold" Margin="0,14,0,5" />

@@ -45,6 +45,7 @@ internal static class PersonalDatabaseValidation
         if (version >= 2) tables.Add("checklist");
         if (version >= 3) tables.UnionWith(["personal_projects", "personal_events", "personal_series", "personal_occurrences", "personal_reminders", "personal_notifications", "personal_recurrence_commands"]);
         if (version >= 4) tables.UnionWith(["personal_catalog", "personal_file_locations", "personal_contacts", "object_links", "personal_lifecycle", "personal_workspace_settings"]);
+        if (version >= 12) tables.Add("personal_event_series");
         if (version >= 5) tables.Add("personal_task_commands");
         command.CommandText = "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';";
         using (var reader = command.ExecuteReader())
@@ -86,6 +87,7 @@ internal static class PersonalDatabaseValidation
         }
         if (version >= 6) columns["tasks"] += ",planning_month";
         if (version >= 7) columns["tasks"] += ",calendar_note_date";
+        if (version >= 12) columns["personal_event_series"] = "id,state";
         if (version >= 11) columns["tasks"] += ",scheduled_end_date";
         if (version >= 10) columns["personal_catalog"] += ",web_url";
         if (version >= 9) columns["personal_contacts"] += ",profile";

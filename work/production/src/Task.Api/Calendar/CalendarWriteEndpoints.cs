@@ -18,7 +18,7 @@ internal static class CalendarWriteEndpoints
     private static readonly HashSet<string> CreateProperties = new(StringComparer.Ordinal)
     {
         "projectId", "title", "description", "eventDate", "isAllDay", "startAtUtc", "endAtUtc",
-        "timeZone", "status", "userAttendees", "contactAttendees",
+        "timeZone", "status", "userAttendees", "contactAttendees", "repeat",
     };
     private static readonly HashSet<string> PatchProperties = new(CreateProperties, StringComparer.Ordinal);
 
@@ -39,6 +39,18 @@ internal static class CalendarWriteEndpoints
         return app;
     }
 
+    private static EventRepeat? Requested(JsonElement root)
+    {
+        if (!root.TryGetProperty("repeat", out var value)) return null;
+        try { return value.Deserialize<EventRepeat>(RecurrenceService.JsonOptions) ?? throw new ArgumentException("Missing rule."); }
+        catch (JsonException) { throw new ArgumentException("Invalid rule."); }
+    }
+
+    private static EventSeed Seed(CalendarWriteModel model) => new(model.ProjectId, model.Title, model.Description,
+        model.Timing.EventDate, model.Timing.StartAtUtc, model.Timing.EndAtUtc, model.Timing.TimeZoneId, model.Status,
+        model.UserAttendees.Select(u => new SeriesAttendee(u.UserAccountId, u.Role, u.ResponseStatus, u.RespondedAtUtc)).ToArray(),
+        model.ContactAttendees.Select(c => new SeriesAttendee(c.ContactId, c.Role, c.ResponseStatus, c.RespondedAtUtc)).ToArray());
+
     private static async Task<IResult> CreateAsync(HttpContext context, CancellationToken cancellationToken)
     {
         var requestContext = ReadRequestContext(context);
@@ -48,7 +60,7 @@ internal static class CalendarWriteEndpoints
             return await ProblemAsync(context, 503, "INTERNAL_ERROR", "Calendar event write access is not configured.", true);
         }
 
-        if (!TryReadIdempotencyKey(context, out _))
+        if (!TryReadIdempotencyKey(context, out var createKey))
         {
             return await ProblemAsync(context, 400, "VALIDATION_FAILED",
                 "Idempotency-Key is required and must contain 8-200 printable ASCII characters.", false);
@@ -75,12 +87,20 @@ internal static class CalendarWriteEndpoints
 
             try
             {
-                var calendarEvent = service.Create(
+                var repeat = Requested(document.RootElement);
+                var series = context.RequestServices.GetService<ICalendarEventStore>() as IEventSeriesStore;
+                var calendarEvent = repeat != null
+                    ? (series ?? throw new ArgumentException("Repeat unavailable.")).WriteSeries(requestContext.OrganizationId,
+                        requestContext.UserAccountId, new Guid(System.Security.Cryptography.SHA256.HashData(
+                            System.Text.Encoding.UTF8.GetBytes($"{requestContext.OrganizationId}/{requestContext.UserAccountId}/event/{createKey}")).AsSpan(0, 16)),
+                        0, repeat, Seed(model))
+                    : service.Create(
                     Guid.NewGuid(), requestContext.OrganizationId, requestContext.UserAccountId,
                     model.ProjectId, model.Title, model.Description, model.Timing,
                     DateTimeOffset.UtcNow, model.UserAttendees, model.ContactAttendees);
                 SetEtag(context, calendarEvent.Metadata.Version);
-                return Results.Json(CalendarEndpoints.ToResponse(calendarEvent), statusCode: StatusCodes.Status201Created);
+                return Results.Json(CalendarEndpoints.ToResponse(calendarEvent) with
+                { Repeat = repeat == null ? null : series!.Repeat(requestContext.OrganizationId, calendarEvent.Metadata.Id) }, statusCode: StatusCodes.Status201Created);
             }
             catch (KeyNotFoundException)
             {
@@ -146,12 +166,18 @@ internal static class CalendarWriteEndpoints
 
             try
             {
-                var updated = service.ApplyPatch(
+                var series = store as IEventSeriesStore;
+                var repeat = Requested(document.RootElement) ?? series?.Repeat(requestContext.OrganizationId, eventId);
+                var updated = repeat != null
+                    ? (series ?? throw new ArgumentException("Repeat unavailable.")).WriteSeries(requestContext.OrganizationId,
+                        requestContext.UserAccountId, eventId, expectedVersion, repeat, Seed(model))
+                    : service.ApplyPatch(
                     requestContext.OrganizationId, eventId, expectedVersion, requestContext.UserAccountId,
                     DateTimeOffset.UtcNow, model.ProjectId, model.Title, model.Description, model.Timing,
                     model.Status, model.UserAttendees, model.ContactAttendees);
                 SetEtag(context, updated.Metadata.Version);
-                return Results.Json(CalendarEndpoints.ToResponse(updated));
+                return Results.Json(CalendarEndpoints.ToResponse(updated) with
+                { Repeat = series?.Repeat(requestContext.OrganizationId, eventId) });
             }
             catch (CalendarEventConcurrencyException)
             {
@@ -248,7 +274,17 @@ internal static class CalendarWriteEndpoints
         try
         {
             var now = DateTimeOffset.UtcNow;
-            var updated = transition(service, requestContext, eventId, expectedVersion, now);
+            var series = context.RequestServices.GetService<ICalendarEventStore>() as IEventSeriesStore;
+            var repeat = deletionReceipt ? series?.Repeat(requestContext.OrganizationId, eventId) : null;
+            if (repeat != null && context.Request.Query.TryGetValue("scope", out var scope))
+            {
+                if (!Enum.TryParse<Task.Domain.Recurrence.RecurrenceChangeScope>(scope, out var selected)
+                    || !long.TryParse(context.Request.Query["seriesVersion"], out var version) || version != repeat.Version)
+                    return await VersionConflictAsync(context);
+                repeat = repeat with { Scope = selected };
+            }
+            var updated = repeat != null ? series!.WriteSeries(requestContext.OrganizationId, requestContext.UserAccountId,
+                eventId, expectedVersion, repeat, null) : transition(service, requestContext, eventId, expectedVersion, now);
             SetEtag(context, updated.Metadata.Version);
             if (deletionReceipt)
             {

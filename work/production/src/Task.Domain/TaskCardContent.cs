@@ -65,18 +65,19 @@ public sealed record TaskCardContent
     {
         if (patch is null) return this;
         var values = JsonNode.Parse(ToJson())!.AsObject();
-        foreach (var (key, value) in JsonNode.Parse(patch)!.AsObject())
+        var changes = JsonNode.Parse(patch)!.AsObject();
+        foreach (var (key, value) in changes)
         {
             if (!Fields.Contains(key)) throw new ArgumentException("Unsupported task card field.");
             values[key] = value?.DeepClone();
         }
         // Older clients send just the new start when moving or clearing a task.
-        if (ScheduledEndDate.HasValue && !JsonNode.Parse(patch)!.AsObject().ContainsKey("scheduledEndDate"))
+        try
         {
-            var moved = FromJson(values.ToJsonString()).ScheduledDate;
-            values["scheduledEndDate"] = JsonSerializer.SerializeToNode(ShiftedEnd(moved));
+            var card = FromJson(values.ToJsonString()) with { DeadlineReminderTime = DeadlineReminderTime };
+            return ScheduledEndDate.HasValue && changes.ContainsKey("scheduledDate") && !changes.ContainsKey("scheduledEndDate")
+                ? card with { ScheduledEndDate = ShiftedEnd(card.ScheduledDate) } : card;
         }
-        try { return FromJson(values.ToJsonString()) with { DeadlineReminderTime = DeadlineReminderTime }; }
         catch (JsonException exception) { throw new ArgumentException("Invalid task card field.", exception); }
     }
 

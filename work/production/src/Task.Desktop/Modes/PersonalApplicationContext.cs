@@ -28,6 +28,7 @@ public sealed class PersonalApplicationModel : IDisposable
             Workspace = new(_store);
             Inventory = new PersonalInventoryClient(_store, time);
             var recurrence = new RecurrencePaneViewModel(new PersonalRecurrenceClient(_store), _store.LocalActorId, true, tasksClient);
+            Tasks.InlineSeries = recurrence;
             Calendar = new(calendarClient, ["Calendar.Read", "CalendarEvent.Create", "CalendarEvent.Update", "CalendarEvent.Delete", "Recurrence.Read", "Recurrence.Manage"],
                 recurrence: recurrence, clock: time.GetUtcNow, personal: true,
                 firstDay: () => (DayOfWeek)(_store.WorkspaceSettings().FirstDayOfWeek % 7),

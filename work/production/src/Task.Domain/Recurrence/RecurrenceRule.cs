@@ -53,6 +53,7 @@ public sealed class RecurrenceRule
 
     /// <summary>Month of the year (1..12); required for yearly rules only.</summary>
     public int? MonthOfYear { get; }
+    public int? WeekOfMonth { get; private init; }
 
     /// <summary>First calendar date of the series; every occurrence is on or after it.</summary>
     public DateOnly OccurrenceStartDate { get; }
@@ -89,8 +90,12 @@ public sealed class RecurrenceRule
         DateOnly occurrenceStartDate,
         TimeOnly? localStartTime,
         DateOnly? untilDate,
-        int? maxOccurrences)
+        int? maxOccurrences,
+        int? weekOfMonth = null)
     {
+        if (weekOfMonth is not null && (frequency != RecurrenceFrequency.Monthly || weekOfMonth is < 1 or > 5
+            || weekdays?.Count != 1 || monthDays?.Count > 0))
+            throw new ArgumentException("Select one weekday and its ordinal in the month.");
         if (!Enum.IsDefined(frequency))
         {
             throw new ArgumentOutOfRangeException(nameof(frequency), "Unknown recurrence frequency.");
@@ -134,9 +139,9 @@ public sealed class RecurrenceRule
                 throw new ArgumentException("A weekly rule must select at least one weekday.", nameof(weekdays));
             case RecurrenceFrequency.Weekly when normalizedMonthDays.Count != 0:
                 throw new ArgumentException("A weekly rule must not select month days.", nameof(monthDays));
-            case RecurrenceFrequency.Monthly when normalizedWeekdays.Count != 0:
+            case RecurrenceFrequency.Monthly when weekOfMonth is null && normalizedWeekdays.Count != 0:
                 throw new ArgumentException("A monthly rule must not select weekdays.", nameof(weekdays));
-            case RecurrenceFrequency.Monthly when normalizedMonthDays.Count == 0:
+            case RecurrenceFrequency.Monthly when weekOfMonth is null && normalizedMonthDays.Count == 0:
                 throw new ArgumentException("A monthly rule must select at least one month day.", nameof(monthDays));
             case RecurrenceFrequency.Yearly when normalizedWeekdays.Count != 0:
                 throw new ArgumentException("A yearly rule must not select weekdays.", nameof(weekdays));
@@ -164,7 +169,8 @@ public sealed class RecurrenceRule
             occurrenceStartDate,
             localStartTime,
             untilDate,
-            maxOccurrences);
+            maxOccurrences)
+        { WeekOfMonth = weekOfMonth };
     }
 
     /// <inheritdoc />
@@ -172,7 +178,7 @@ public sealed class RecurrenceRule
         other is not null &&
         Frequency == other.Frequency &&
         Interval == other.Interval &&
-        MonthOfYear == other.MonthOfYear &&
+        MonthOfYear == other.MonthOfYear && WeekOfMonth == other.WeekOfMonth &&
         OccurrenceStartDate == other.OccurrenceStartDate &&
         LocalStartTime == other.LocalStartTime &&
         UntilDate == other.UntilDate &&
@@ -190,6 +196,7 @@ public sealed class RecurrenceRule
         hash.Add(Frequency);
         hash.Add(Interval);
         hash.Add(MonthOfYear);
+        hash.Add(WeekOfMonth);
         hash.Add(OccurrenceStartDate);
         hash.Add(LocalStartTime);
         hash.Add(UntilDate);

@@ -1,0 +1,24 @@
+<UserControl x:Class="Task.Desktop.Views.RepeatPicker" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:state="clr-namespace:Task.Desktop.Infrastructure" state:PersonalSelect.Scope="True">
+ <UserControl.Resources><BooleanToVisibilityConverter x:Key="Show"/></UserControl.Resources>
+ <StackPanel Margin="0,12,0,8">
+  <TextBlock Text="Повтор" FontWeight="SemiBold" Margin="0,0,0,5"/>
+  <ComboBox Style="{StaticResource Task.Input.Combo}" ItemsSource="{Binding Choices}" SelectedIndex="{Binding Index}" MinHeight="36" AutomationProperties.Name="Повтор"/>
+  <StackPanel Visibility="{Binding Custom,Converter={StaticResource Show}}">
+   <Grid Margin="0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="70"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <TextBlock Text="Интервал" VerticalAlignment="Center" Margin="0,0,8,0"/>
+    <TextBox Grid.Column="1" Style="{StaticResource Task.Input.Text}" Text="{Binding Interval,UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Интервал"/>
+    <ComboBox Style="{StaticResource Task.Input.Combo}" Grid.Column="2" Margin="6,0,0,0" ItemsSource="{Binding Units}" SelectedIndex="{Binding Unit}" AutomationProperties.Name="Единица интервала"/>
+   </Grid>
+   <ItemsControl ItemsSource="{Binding Days}" Visibility="{Binding Weekly,Converter={StaticResource Show}}" Margin="0,0,0,8">
+    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+    <ItemsControl.ItemTemplate><DataTemplate><CheckBox Content="{Binding Name}" IsChecked="{Binding Selected}" Padding="2,0" Margin="0,4,6,4"/></DataTemplate></ItemsControl.ItemTemplate>
+   </ItemsControl>
+   <ComboBox Style="{StaticResource Task.Input.Combo}" ItemsSource="{Binding Terminations}" SelectedIndex="{Binding Termination}" MinHeight="36" AutomationProperties.Name="Окончание повторений"/>
+   <DatePicker SelectedDate="{Binding Until}" Visibility="{Binding HasUntil,Converter={StaticResource Show}}" Margin="0,6" AutomationProperties.Name="Повторять по дату"/>
+   <TextBox Text="{Binding Count,UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding HasCount,Converter={StaticResource Show}}" Margin="0,6"
+            Style="{StaticResource Task.Input.Text}" AutomationProperties.Name="Количество повторений"/>
+  </StackPanel>
+  <TextBlock Text="{Binding Preview}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Task.Brush.Text.Secondary}" AutomationProperties.LiveSetting="Polite"/>
+ </StackPanel>
+</UserControl>

@@ -24,6 +24,8 @@ public sealed class CalendarItemViewModel : ViewModelBase
         TimeText = source.IsAllDay ? source.ItemType == DesktopScheduleItemType.CalendarEvent ? "Весь день" : "Без времени" : source.StartAtUtc is null
             ? source.EndAtUtc.HasValue ? $"Срок {Time(source.EndAtUtc.Value)}" : "Без времени"
             : source.EndAtUtc.HasValue ? $"{Time(source.StartAtUtc.Value)}–{Time(source.EndAtUtc.Value)}" : Time(source.StartAtUtc.Value);
+        if (source.ScheduledEndDate is { } last)
+            TimeText = $"{source.LocalDate:dd.MM.yyyy} – {last:dd.MM.yyyy}" + (source.StartAtUtc == null ? "" : $" · {TimeText}");
         CompactTimeText = source.StartAtUtc is { } startAtUtc ? Time(startAtUtc)
             : source.EndAtUtc is { } endAtUtc ? Time(endAtUtc) : TimeText;
         StatusText = source.Status switch
@@ -252,6 +254,8 @@ public sealed partial class CalendarEventEditorViewModel : ViewModelBase
     private string _status = "scheduled";
     private bool _hasConflict;
     private bool _isSaving;
+    public RepeatEditor Repeat { get; } = new();
+    private readonly Guid _repeatRequest = Guid.NewGuid();
     public CalendarEventEditorViewModel(DesktopCalendarEvent? source, TimeZoneInfo? localTimeZone = null, bool personal = false)
     {
         IsPersonal = personal;
@@ -262,6 +266,8 @@ public sealed partial class CalendarEventEditorViewModel : ViewModelBase
         Attendees = new(source?.Attendees.Select(a => new CalendarAttendeeEditorRow(a)) ?? []);
         AddAttendeeCommand = new AsyncCommand((_, token) => AddAttendeeAsync(token), _ => CanAddAttendee);
         RemoveAttendeeCommand = new AsyncCommand((parameter, _) => { if (parameter is CalendarAttendeeEditorRow row) Attendees.Remove(row); return global::System.Threading.Tasks.Task.CompletedTask; }, _ => CanEditAttendees);
+        Repeat.SetDate(source?.EventDate ?? (_date.HasValue ? DateOnly.FromDateTime(_date.Value) : null));
+        Repeat.Load(source?.Repeat?.Pattern);
         if (source is null) return;
         _title = source.Title; _description = source.Description; _date = source.EventDate.ToDateTime(TimeOnly.MinValue); _endDate = _date;
         _projectId = source.ProjectId?.ToString() ?? string.Empty; _status = source.Status;
@@ -309,6 +315,7 @@ public sealed partial class CalendarEventEditorViewModel : ViewModelBase
         {
             var previous = _date;
             if (!SetProperty(ref _date, value)) return;
+            Repeat.SetDate(value.HasValue ? DateOnly.FromDateTime(value.Value) : null);
             if (value.HasValue) EndDate = previous.HasValue && EndDate.HasValue ? value.Value.AddDays((EndDate.Value.Date - previous.Value.Date).Days) : value;
             ValidationMessage = null;
             NotifyTimeZoneText();
@@ -379,13 +386,20 @@ public sealed partial class CalendarEventEditorViewModel : ViewModelBase
             end = IsPersonal ? Personal.PersonalTimePolicy.ToUtc(endLocal, effectiveTimeZone)
                 : new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(endLocal, effectiveTimeZone), TimeSpan.Zero);
             // Preserve explicit instants when only non-temporal fields are edited.
-            if (IsPersonal && Source?.StartAtUtc is { } originalStart && TimeZoneInfo.ConvertTime(originalStart, effectiveTimeZone).DateTime == startLocal)
+            if (Source?.StartAtUtc is { } originalStart && TimeZoneInfo.ConvertTime(originalStart, effectiveTimeZone).DateTime == startLocal)
                 start = originalStart;
-            if (IsPersonal && Source?.EndAtUtc is { } originalEnd && TimeZoneInfo.ConvertTime(originalEnd, effectiveTimeZone).DateTime == endLocal)
+            if (Source?.EndAtUtc is { } originalEnd && TimeZoneInfo.ConvertTime(originalEnd, effectiveTimeZone).DateTime == endLocal)
                 end = originalEnd;
         }
+        Task.Application.Calendar.EventRepeat? repeat;
+        try
+        {
+            var pattern = Repeat.Build();
+            repeat = Source?.Repeat is { } existing ? existing with { Pattern = pattern } : pattern == null ? null : new(pattern, RequestId: _repeatRequest);
+        }
+        catch (ArgumentException e) { ValidationMessage = e.Message; return false; }
         command = new(projectId, Title.Trim(), string.IsNullOrWhiteSpace(Description) ? null : Description.Trim(),
-            eventDate, IsAllDay, start, end, effectiveTimeZone.Id, Status, Attendees.Select(a => a.ToAttendee()).ToArray(), endDate);
+            eventDate, IsAllDay, start, end, effectiveTimeZone.Id, Status, Attendees.Select(a => a.ToAttendee()).ToArray(), endDate, repeat);
         return true;
     }
 
@@ -676,7 +690,19 @@ public sealed partial class CalendarViewModel : ViewModelBase, IDisposable
         }
         if (source == null) return null;
         DesktopCalendarResult<DesktopCalendarTrashReceipt> result;
-        try { result = await _closeOperations.TrackAsync(() => _client.TrashEventAsync(source.Id, source.Version, cancellationToken)); }
+        var repeat = source.Repeat;
+        if (repeat != null)
+        {
+            var scope = Views.SeriesScope.Ask("Удалить событие");
+            if (scope == null) return null;
+            repeat = repeat with { Scope = scope.Value };
+        }
+        try
+        {
+            result = await _closeOperations.TrackAsync(() => repeat == null
+            ? _client.TrashEventAsync(source.Id, source.Version, cancellationToken)
+            : _client.TrashSeriesAsync(source.Id, source.Version, repeat, cancellationToken));
+        }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return null; }
         catch { Message = "Не удалось удалить событие. Оно осталось в календаре."; return null; }
         if (result is DesktopCalendarResult<DesktopCalendarTrashReceipt>.Succeeded success)
@@ -1045,6 +1071,15 @@ public sealed partial class CalendarViewModel : ViewModelBase, IDisposable
                 || !_active || !_sessionAllowsWrites || !_networkAvailable || !CanRead || generation != _generation
                 || !(editor.Source is null ? _capabilities.Contains("CalendarEvent.Create") : _capabilities.Contains("CalendarEvent.Update"))) return;
             if (!editor.TryBuild(_timeZone, out var command)) return;
+            if (editor.Source?.Repeat != null && command.Repeat is { } repeat)
+            {
+                var scope = Views.SeriesScope.Ask("Изменить событие");
+                if (scope == null) return;
+                if (scope == Task.Domain.Recurrence.RecurrenceChangeScope.EntireSeries &&
+                    editor.Source.Repeat.Pattern is { } original && repeat.Pattern is { } pattern)
+                    repeat = repeat with { Pattern = pattern with { Start = original.Start } };
+                command = command with { Repeat = repeat with { Scope = scope.Value } };
+            }
             result = editor.Source is null
             ? await _closeOperations.TrackAsync(() => _client.CreateEventAsync(command, token))
             : await _closeOperations.TrackAsync(() => _client.UpdateEventAsync(editor.Source.Id, editor.Source.Version, command, token));

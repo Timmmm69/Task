@@ -122,10 +122,11 @@ public sealed partial class PersonalTaskStore
         {
             Description = t.Description,
             ProjectId = t.ProjectId,
-            PlanningMonth = definition.PlanningMonthFor(date),
-            ScheduledDate = definition.MonthOnly ? null : local is { } ld ? DateOnly.FromDateTime(ld) : date,
-            DeadlineDate = definition.MonthOnly ? null : previous?.Card?.DeadlineDate,
-            DeadlineTimeZone = definition.MonthOnly ? null : previous?.Card?.DeadlineTimeZone,
+            PlanningMonth = definition.Plan is { } plan ? plan.PlanningMonth : definition.PlanningMonthFor(date),
+            ScheduledEndDate = definition.Plan?.End(date),
+            ScheduledDate = definition.MonthOnly ? null : local is { } ld ? DateOnly.FromDateTime(ld) : definition.Plan?.Start(date) ?? date,
+            DeadlineDate = definition.Plan is { } period ? period.DeadlineTime == null ? period.Due(date) : null : definition.MonthOnly ? null : previous?.Card?.DeadlineDate,
+            DeadlineTimeZone = definition.Plan?.DeadlineZone ?? (definition.MonthOnly ? null : previous?.Card?.DeadlineTimeZone),
             DeadlineReminderOffsetMinutes = definition.MonthOnly ? null : t.DeadlineReminderOffsetMinutes,
             StartTimeLocal = local is { } lt ? TimeOnly.FromDateTime(lt) : null,
             ScheduleTimeZone = start is null ? null : definition.TimeZone,
@@ -212,14 +213,41 @@ public sealed partial class PersonalTaskStore
                     var template = input.SourceTaskId is { } source
                         ? CaptureTaskTemplate(source, input.Template, input.MonthOnly, tx)
                         : input.Template with { CatalogItemIds = old?.Definition.Template.CatalogItemIds };
-                    input = input with { Template = template, SourceTaskId = null };
+                    var edit = input.Edit;
+                    input = input with { Template = template, SourceTaskId = null, SourceTaskVersion = null, Edit = null };
+                    var minimum = DateOnly.MinValue;
+                    if (edit != null)
+                    {
+                        if (old == null || edit.Scope is not (RecurrenceChangeScope.ThisAndFuture or RecurrenceChangeScope.EntireSeries))
+                            throw new ArgumentException("Выберите область изменений.");
+                        var target = Occurrences(old.Id, tx).SingleOrDefault(o => o.TaskId == edit.Id);
+                        if (target == null || target.Skipped || Get(target.TaskId, tx)?.Version != edit.Version) throw new PersonalVersionConflictException();
+                        if (edit.Scope == RecurrenceChangeScope.ThisAndFuture) minimum = target.Date;
+                    }
                     ValidateDefinition(input, tx);
                     if (save.Definition.Status is not ("active" or "paused") || old?.Definition.Status is "cancelled" or "completed")
                         throw new ArgumentException("A terminal series cannot be edited.");
                     var definition = input with { NextGenerationDate = input.OccurrenceStartDate };
                     var series = new DesktopRecurrenceSeries(old?.Id ?? Guid.NewGuid(), (old?.Version ?? 0) + 1, definition);
                     SaveSeries(series, tx); // referenced by occurrences in this same transaction
+                    if (save.Definition is { SourceTaskId: { } initial, SourceTaskVersion: { } expected })
+                    {
+                        var task = Current(initial, expected, tx);
+                        if (task.RecurrenceSeriesId.HasValue || task.Card?.ScheduledDate != definition.OccurrenceStartDate)
+                            throw new PersonalVersionConflictException();
+                        var first = RepeatPattern.From(definition).Preview().FirstOrDefault();
+                        if (first == default || definition.Plan == null) throw new ArgumentException("Нет дат для этого правила.");
+                        if (first != definition.OccurrenceStartDate)
+                        {
+                            task = OccurrenceTask(definition, first, task);
+                            Validate(task, tx);
+                            Save(task, tx, false);
+                        }
+                        SaveOccurrence(series.Id, new(first, initial, task.Version, false, false, template, "none"), tx);
+                    }
                     var occurrences = old is null ? [] : Occurrences(series.Id, tx);
+                    if (definition.OccurrenceStartDate < minimum)
+                        series = series with { Definition = definition with { NextGenerationDate = minimum } };
                     if (occurrences.Count > 500) throw new ArgumentException("Rule update exceeds 500 generated tasks.");
                     var through = occurrences.Count == 0 ? definition.OccurrenceStartDate.AddDays(62) : occurrences.Max(o => o.Date);
                     if (old?.Definition.NextGenerationDate is { } previousCursor && previousCursor.AddDays(-1) > through)
@@ -233,7 +261,18 @@ public sealed partial class PersonalTaskStore
                     }
                     foreach (var o in occurrences)
                     {
-                        var task = Get(o.TaskId, tx); if (!CanRegenerate(o, task)) continue;
+                        if (o.Date < minimum) continue;
+                        var task = Get(o.TaskId, tx);
+                        if (edit?.Delete == true)
+                        {
+                            if (task != null && (task.Id == edit.Id || CanRegenerate(o, task)))
+                            {
+                                ChangeLifecycle(task.Id, task.Version, "trash", tx);
+                                SaveOccurrence(series.Id, o with { Skipped = true }, tx);
+                            }
+                            continue;
+                        }
+                        if (!CanRegenerate(o, task)) continue;
                         if (!dates.Contains(o.Date)) { CancelOccurrence(series.Id, o, task!, tx); continue; }
                         var updated = OccurrenceTask(definition, o.Date, task); Validate(updated, tx); Save(updated, tx, false);
                         var steps = definition.Template.ChecklistSteps ?? [];
@@ -245,6 +284,7 @@ public sealed partial class PersonalTaskStore
                             DstAdjustment = RecurrenceService.PreviewDate(definition, o.Date).DstAdjustment
                         }, tx);
                     }
+                    if (edit?.Delete == true) series = series with { Definition = old!.Definition with { Status = "cancelled" } };
                     var total = 0;
                     while (series.Definition.Status == "active" && series.Definition.NextGenerationDate <= through)
                     {
@@ -295,7 +335,7 @@ public sealed partial class PersonalTaskStore
                             Title = TaskRules.NormalizeTitle(apply.Title),
                             Priority = (DesktopTaskPriority)RecurrenceTemplateData.ParsePriority(apply.Priority),
                             Card = (task.Card ?? new()) with { PlannedDurationMinutes = apply.Duration },
-                            DeadlineAtUtc = apply.Duration is { } minutes && task.StartAtUtc is { } start ? start.AddMinutes(minutes) : task.DeadlineAtUtc
+                            DeadlineAtUtc = old.Definition.Plan == null && apply.Duration is { } minutes && task.StartAtUtc is { } start ? start.AddMinutes(minutes) : task.DeadlineAtUtc
                         };
                         Validate(updated, tx); Save(updated, tx, false);
                         SaveOccurrence(old.Id, o with

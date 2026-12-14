@@ -24,6 +24,8 @@ if (persistenceRuntime.IsConfigured)
     builder.Services.AddSingleton<IRecurrenceStore>(services =>
         services.GetRequiredService<TaskPersistenceRuntime>().CreateRecurrenceStore());
     builder.Services.AddSingleton<RecurrenceService>();
+    builder.Services.AddSingleton<IEventSeriesStore>(services =>
+        (IEventSeriesStore)services.GetRequiredService<TaskPersistenceRuntime>().CreateCalendarEventStore());
     builder.Services.AddSingleton<IBackgroundDeliveryStore>(services =>
         services.GetRequiredService<TaskPersistenceRuntime>().CreateBackgroundDeliveryStore());
 }

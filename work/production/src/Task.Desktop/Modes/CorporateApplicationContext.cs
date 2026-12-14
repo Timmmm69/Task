@@ -326,6 +326,7 @@ internal sealed class CorporateApplicationContext : IApplicationExecutionContext
                 sessionService.CurrentSessionMetadata!.UserId, tasksClient), userSettings: workClient.GetUserSettingsAsync,
             employeeDirectory: new DesktopAdministrationApiClient(CreateHttpClient(), serverEndpoint, sessionService, connectivity))
         { Usage = RecordUsage, AgendaTasks = tasksClient };
+        tasks.InlineSeries = calendar.Recurrence;
         var today = new TodayViewModel(
             calendarClient,
             sessionService.CurrentSessionMetadata?.Capabilities ?? Array.Empty<string>(),

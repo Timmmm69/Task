@@ -322,6 +322,7 @@ public sealed partial class TasksViewModel : ViewModelBase, IDisposable, Control
     private bool _hasLoaded;
     private bool _disposed;
     private DateTimeOffset? _lastSuccessfulRefreshAt;
+    internal RecurrencePaneViewModel? InlineSeries { get; set; }
     private TaskEditorViewModel? _editor;
     private object? _pendingEditorCommand;
     private long _pendingEditorRevision = -1;
@@ -589,6 +590,7 @@ public sealed partial class TasksViewModel : ViewModelBase, IDisposable, Control
             if (SetProperty(ref _editor, value) && _editor is not null)
             {
                 _editor.PropertyChanged += OnEditorPropertyChanged;
+                if (InlineSeries != null) _ = InlineSeries.LoadInlineAsync(_editor);
             }
 
             OnPropertyChanged(nameof(HasEditor));
@@ -696,6 +698,18 @@ public sealed partial class TasksViewModel : ViewModelBase, IDisposable, Control
         IsMutationBusy = true;
         try
         {
+            if (InlineSeries != null && Items.FirstOrDefault(row => row.Id == id)?.Source is { RecurrenceSeriesId: not null } task)
+            {
+                var moved = await InlineSeries.TrashSeriesAsync(task, cancellationToken);
+                if (!moved.HasValue) return null;
+                if (moved.Value)
+                {
+                    SelectedItem = null;
+                    Items = Items.Where(row => row.Id != id).ToArray();
+                    await RefreshAsync(cancellationToken);
+                    return version + 1;
+                }
+            }
             var result = await _client.TrashTaskAsync(id, version, cancellationToken);
             if (result is DesktopTaskWriteResult<DesktopTaskDto>.Succeeded saved && saved.Value.Id == id)
             {
@@ -1633,17 +1647,21 @@ public sealed partial class TasksViewModel : ViewModelBase, IDisposable, Control
         IsMutationBusy = true;
         try
         {
-            DesktopTaskWriteResult<DesktopTaskDto> result = command switch
-            {
-                DesktopCreateTaskCommand create => await _client.CreateTaskAsync(
-                    create, _mutationCancellation.Token).ConfigureAwait(true),
-                DesktopPatchTaskCommand patch => await _client.PatchTaskAsync(
-                    patch, _mutationCancellation.Token).ConfigureAwait(true),
-                _ => throw new InvalidOperationException("Unsupported editor command."),
-            };
+            DesktopTaskWriteResult<DesktopTaskDto> result = InlineSeries != null && (editor.Repeat.Index > 0 || editor.SourceTask?.RecurrenceSeriesId != null)
+                ? await InlineSeries.SaveInlineAsync(editor, editor.SourceTask, command as DesktopCreateTaskCommand,
+                    command as DesktopPatchTaskCommand, _mutationCancellation.Token)
+                : command switch
+                {
+                    DesktopCreateTaskCommand create => await _client.CreateTaskAsync(
+                        create, _mutationCancellation.Token).ConfigureAwait(true),
+                    DesktopPatchTaskCommand patch => await _client.PatchTaskAsync(
+                        patch, _mutationCancellation.Token).ConfigureAwait(true),
+                    _ => throw new InvalidOperationException("Unsupported editor command."),
+                };
 
             if (!IsCurrentMutation(generation, editor)) return;
             HandleEditorResult(editor, result, generation);
+            if (editor.SavedWithoutSeries) ScreenMessage = "Задача сохранена однократно. Не удалось добавить повторения. Проверьте права и откройте задачу снова.";
         }
         catch (OperationCanceledException) when (_mutationCancellation.IsCancellationRequested)
         {

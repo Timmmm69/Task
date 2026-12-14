@@ -32,6 +32,7 @@ internal static class TaskPersistenceMigrationCatalog
         Load(23, "inbox_scheduled_date", "023_inbox_scheduled_date.sql"),
         Load(24, "removed_object_links", "024_removed_object_links.sql"),
         Load(25, "counterparties", "025_counterparties.sql"),
+        Load(26, "event_series", "026_event_series.sql"),
     ];
 
     public static int LatestVersion => All[^1].Version;

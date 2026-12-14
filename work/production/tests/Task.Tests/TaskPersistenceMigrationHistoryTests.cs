@@ -5,10 +5,10 @@ namespace Task.Tests;
 public sealed class TaskPersistenceMigrationHistoryTests
 {
     [Fact]
-    public void Catalog_ExpectsRemovedObjectLinksVersionTwentyFour()
+    public void Catalog_ExpectsEventSeriesVersionTwentySix()
     {
-        Assert.Equal(25, TaskPersistenceRuntime.ExpectedMigrationVersion);
-        Assert.Equal("counterparties", TaskPersistenceMigrationCatalog.All[^1].Name);
+        Assert.Equal(26, TaskPersistenceRuntime.ExpectedMigrationVersion);
+        Assert.Equal("event_series", TaskPersistenceMigrationCatalog.All[^1].Name);
     }
 
     [Fact]

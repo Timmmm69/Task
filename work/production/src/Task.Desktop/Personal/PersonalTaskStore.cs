@@ -69,10 +69,11 @@ public sealed partial class PersonalTaskStore : IDisposable
     private static string? Instant(DateTimeOffset? value) => value?.ToString("O", CultureInfo.InvariantCulture);
     private static DateTimeOffset? ReadInstant(SqliteDataReader reader, int index) => reader.IsDBNull(index) ? null : DateTimeOffset.Parse(reader.GetString(index), CultureInfo.InvariantCulture);
     private static Guid? ReadId(SqliteDataReader reader, int index) => reader.IsDBNull(index) ? null : Guid.Parse(reader.GetString(index));
+    private const string Relation = ", (SELECT series_id FROM personal_occurrences WHERE task_id=tasks.id)";
     private DesktopTaskDto Read(SqliteDataReader r) => new(
         Guid.Parse(r.GetString(0)), Guid.Empty, r.GetInt64(1), ReadInstant(r, 2), ReadInstant(r, 3),
         r.GetString(4), _actor, (DesktopTaskStatus)r.GetInt32(6), (DesktopTaskPriority)r.GetInt32(7),
-        ReadInstant(r, 8), ReadInstant(r, 9), [], [], null,
+        ReadInstant(r, 8), ReadInstant(r, 9), [], [], r.FieldCount > 25 ? ReadId(r, 25) : null,
         new TaskCardContent
         {
             Description = r.IsDBNull(5) ? null : r.GetString(5),
@@ -94,7 +95,7 @@ public sealed partial class PersonalTaskStore : IDisposable
 
     private DesktopTaskDto? Get(Guid id, SqliteTransaction? tx)
     {
-        using var command = Command($"SELECT {Columns} FROM tasks WHERE id=$id AND archived_at IS NULL AND trashed_at IS NULL;", tx, ("$id", id.ToString("D")));
+        using var command = Command($"SELECT {Columns}{Relation} FROM tasks WHERE id=$id AND archived_at IS NULL AND trashed_at IS NULL;", tx, ("$id", id.ToString("D")));
         using var reader = command.ExecuteReader();
         return reader.Read() ? Read(reader) : null;
     }
@@ -108,13 +109,13 @@ public sealed partial class PersonalTaskStore : IDisposable
                FROM object_links l JOIN personal_catalog c ON c.id=l.target_id AND c.lifecycle='active'
                WHERE l.source_id=tasks.id AND l.link_type='task_file' AND c.item_type='folder_reference')
             """;
-        using var command = Command($"SELECT {Columns}{(includeLinkedFolders ? folders : "")} FROM tasks WHERE archived_at IS NULL AND trashed_at IS NULL ORDER BY created_at DESC,id;");
+        using var command = Command($"SELECT {Columns}{Relation}{(includeLinkedFolders ? folders : "")} FROM tasks WHERE archived_at IS NULL AND trashed_at IS NULL ORDER BY created_at DESC,id;");
         using var reader = command.ExecuteReader(); var tasks = new List<DesktopTaskDto>();
         while (reader.Read())
         {
             var task = Read(reader);
             if (includeLinkedFolders)
-                task = task with { LinkedFolders = System.Text.Json.JsonSerializer.Deserialize<Task.Application.TaskFolderReference[]>(reader.GetString(25)) };
+                task = task with { LinkedFolders = System.Text.Json.JsonSerializer.Deserialize<Task.Application.TaskFolderReference[]>(reader.GetString(26)) };
             tasks.Add(task);
         }
         return tasks;

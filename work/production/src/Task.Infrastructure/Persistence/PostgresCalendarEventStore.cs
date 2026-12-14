@@ -6,7 +6,7 @@ using Task.Domain.Calendar;
 
 namespace Task.Infrastructure.Persistence;
 
-public sealed class PostgresCalendarEventStore : ICalendarEventStore
+public sealed partial class PostgresCalendarEventStore : ICalendarEventStore, IEventSeriesStore
 {
     private readonly NpgsqlDataSource _dataSource;
 
@@ -136,6 +136,12 @@ public sealed class PostgresCalendarEventStore : ICalendarEventStore
 
         using var connection = _dataSource.OpenConnection();
         using var transaction = connection.BeginTransaction();
+        Insert(connection, transaction, calendarEvent, authorize);
+        transaction.Commit();
+    }
+
+    private static void Insert(NpgsqlConnection connection, NpgsqlTransaction transaction, CalendarEvent calendarEvent, bool authorize)
+    {
         if (authorize) EnsureCalendarScope(connection, transaction, calendarEvent, true);
 
         using (var objectCommand = new NpgsqlCommand(
@@ -170,8 +176,6 @@ public sealed class PostgresCalendarEventStore : ICalendarEventStore
 
         InsertUserAttendees(connection, transaction, calendarEvent);
         InsertContactAttendees(connection, transaction, calendarEvent);
-
-        transaction.Commit();
     }
 
     public void Save(CalendarEvent calendarEvent, int expectedVersion) => SaveCore(calendarEvent, expectedVersion, false);
@@ -193,6 +197,12 @@ public sealed class PostgresCalendarEventStore : ICalendarEventStore
 
         using var connection = _dataSource.OpenConnection();
         using var transaction = connection.BeginTransaction();
+        Update(connection, transaction, calendarEvent, expectedVersion, authorize);
+        transaction.Commit();
+    }
+
+    private void Update(NpgsqlConnection connection, NpgsqlTransaction transaction, CalendarEvent calendarEvent, int expectedVersion, bool authorize)
+    {
         if (authorize) EnsureCalendarScope(connection, transaction, calendarEvent, false);
         using (var command = new NpgsqlCommand(
             """
@@ -272,8 +282,6 @@ public sealed class PostgresCalendarEventStore : ICalendarEventStore
 
         InsertUserAttendees(connection, transaction, calendarEvent);
         InsertContactAttendees(connection, transaction, calendarEvent);
-
-        transaction.Commit();
     }
 
     private void ThrowMissingOrConcurrency(Guid organizationId, Guid eventId, int expectedVersion)

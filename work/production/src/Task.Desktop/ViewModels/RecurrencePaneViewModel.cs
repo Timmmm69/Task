@@ -15,7 +15,7 @@ public sealed record RecurrenceListItem(Guid Id, long Version, RecurrenceDefinit
     public string StatusText => Definition.Status switch { "active" => "Активна", "paused" => "Приостановлена", "cancelled" => "Отменена", _ => "Завершена" };
 }
 
-public sealed class RecurrencePaneViewModel : ViewModelBase, IDisposable
+public sealed partial class RecurrencePaneViewModel : ViewModelBase, IDisposable
 {
     private readonly IDesktopRecurrenceClient _client;
     private readonly bool _personal;

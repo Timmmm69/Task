@@ -108,7 +108,11 @@ public static class RecurrenceGenerator
                         continue;
                     }
 
-                    foreach (var monthDay in rule.MonthDays)
+                    // A missing fifth weekday is skipped, just like the 31st in a short month.
+                    var candidates = rule.WeekOfMonth is { } ordinal
+                        ? new[] { 1 + (rule.Weekdays[0] - IsoWeekday(month) + 7) % 7 + (ordinal - 1) * 7 }
+                        : rule.MonthDays;
+                    foreach (var monthDay in candidates)
                     {
                         var resolved = ResolveMonthDay(monthDay, month);
                         if (resolved is null || resolved.Value < rule.OccurrenceStartDate)

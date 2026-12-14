@@ -40,6 +40,7 @@ public sealed partial class PersonalTasksViewModel : ViewModelBase, IDisposable,
     private bool _hasLoaded;
     private IReadOnlyList<PersonalTaskItem> _items = [];
     private PersonalTaskItem? _selected;
+    internal RecurrencePaneViewModel? InlineSeries { get; set; }
     private TaskEditorViewModel? _editor;
     private Guid? _savedTaskId;
     private DesktopTaskDto? _createdTask;
@@ -296,6 +297,7 @@ public sealed partial class PersonalTasksViewModel : ViewModelBase, IDisposable,
             if (_editor is not null) _editor.PropertyChanged -= EditorChanged;
             SetProperty(ref _editor, value);
             if (_editor is not null) _editor.PropertyChanged += EditorChanged;
+            if (_editor != null && InlineSeries != null) _ = InlineSeries.LoadInlineAsync(_editor);
             OnPropertyChanged(nameof(HasEditor)); Notify();
         }
     }
@@ -485,7 +487,9 @@ public sealed partial class PersonalTasksViewModel : ViewModelBase, IDisposable,
         IsBusy = true; editor.IsBusy = true;
         try
         {
-            var result = create is not null
+            var result = InlineSeries != null && (editor.Repeat.Index > 0 || editor.SourceTask?.RecurrenceSeriesId != null)
+                ? await InlineSeries.SaveInlineAsync(editor, editor.SourceTask, create, patch, _lifetime.Token)
+                : create is not null
                 ? await _client.CreateTaskAsync(create, _lifetime.Token)
                 : await _client.PatchTaskAsync(patch!, _lifetime.Token);
             if (result is DesktopTaskWriteResult<DesktopTaskDto>.Succeeded success)
@@ -511,6 +515,7 @@ public sealed partial class PersonalTasksViewModel : ViewModelBase, IDisposable,
                 }
 
                 _createContext = null;
+                if (editor.SavedWithoutSeries) Message = "Задача сохранена однократно. Не удалось добавить повторения. Откройте задачу снова.";
                 _calendarNoteDate = null;
                 NotifySavedTask();
             }
@@ -572,6 +577,17 @@ public sealed partial class PersonalTasksViewModel : ViewModelBase, IDisposable,
         IsBusy = true;
         try
         {
+            if (InlineSeries != null && task.RecurrenceSeriesId.HasValue)
+            {
+                var moved = await InlineSeries.TrashSeriesAsync(task, _lifetime.Token);
+                if (!moved.HasValue) return false;
+                if (moved.Value)
+                {
+                    await ReloadAsync();
+                    Message = "Выбранные задачи перемещены в корзину.";
+                    return true;
+                }
+            }
             var result = await _client.Work.TrashAsync(task.Id, task.Version, _lifetime.Token);
             if (result is Work.DesktopWorkResult<bool>.Succeeded)
             {

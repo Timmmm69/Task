@@ -48,6 +48,10 @@ public sealed class RecurrenceService(IRecurrenceStore store)
         return Execute(org, actor, id, "create", key, body, (current, tx) =>
         {
             var definition = ParseDefinition(body);
+            if (definition.Edit != null || definition.SourceTaskVersion != null && definition.SourceTaskId == null)
+                throw Invalid("Invalid source or edit.");
+            var sourceId = definition.SourceTaskId;
+            var sourceVersion = definition.SourceTaskVersion;
             if (definition.Status is not ("active" or "paused")) throw Invalid("A new series must be active or paused.");
             if (definition.Template.CatalogItemIds is not null || definition.Template.DeadlineReminderOffsetMinutes is not null)
                 throw Invalid("Catalog links and private reminder preferences must come from an existing task.");
@@ -56,7 +60,8 @@ public sealed class RecurrenceService(IRecurrenceStore store)
                 definition = definition with
                 {
                     Template = tx.CaptureTaskTemplate(source, definition.Template, definition.MonthOnly),
-                    SourceTaskId = null
+                    SourceTaskId = null,
+                    SourceTaskVersion = null
                 };
                 definition.Validate();
             }
@@ -67,6 +72,25 @@ public sealed class RecurrenceService(IRecurrenceStore store)
             var record = new RecurrenceRecord(id, org, 1, now, now, actor,
                 definition with { NextGenerationDate = definition.OccurrenceStartDate });
             tx.SaveSeries(record);
+            if (sourceId is { } initial && sourceVersion is { } expected)
+            {
+                var original = tx.GetTask(initial) ?? throw Missing();
+                var day = definition.OccurrenceStartDate;
+                if (original.Metadata.Version != expected || original.WorkStatus is TaskWorkStatus.Cancelled or TaskWorkStatus.Completed || original.Content.ScheduledDate != day
+                    || original.Metadata.LifecycleState != EntityLifecycleState.Active) throw Conflict();
+                tx.RequireEditable(initial, adopting: true);
+                var first = RepeatPattern.From(definition).Preview().FirstOrDefault();
+                if (first == default || definition.Plan == null) throw Invalid("Choose a matching day for the task.");
+                if (first != day)
+                {
+                    var schedule = Schedule(definition, PreviewDate(definition, first));
+                    original = original.UpdateEditableFields(actor, now, null, null,
+                        new(true, schedule.StartsAtUtc), new(true, schedule.DeadlineUtc),
+                        OccurrenceContent(definition, first, original.Content), resolvedRecurrence: true);
+                    tx.SaveTask(original, checked((int)expected));
+                }
+                tx.SaveOccurrence(new(first, initial, GeneratedTaskVersion: original.Metadata.Version, Template: definition.Template));
+            }
             if (definition.Status == "active")
             {
                 var through = AddDaysClamped(definition.OccurrenceStartDate, 62);
@@ -107,6 +131,18 @@ public sealed class RecurrenceService(IRecurrenceStore store)
             // Updating a rule re-evaluates the generated horizon atomically; completed,
             // cancelled and individually modified tasks are never overwritten.
             var occurrences = tx.Occurrences;
+            var edit = definition.Edit;
+            var minimum = DateOnly.MinValue;
+            if (edit != null)
+            {
+                var target = occurrences.SingleOrDefault(o => o.TaskId == edit.Id) ?? throw Missing();
+                if (tx.GetTask(edit.Id)?.Metadata.Version != edit.Version || target.Skipped) throw Conflict();
+                if (edit.Scope is not (RecurrenceChangeScope.ThisAndFuture or RecurrenceChangeScope.EntireSeries))
+                    throw Invalid("Invalid scope.");
+                if (edit.Scope == RecurrenceChangeScope.ThisAndFuture) minimum = target.LocalDate;
+                definition = definition with { Edit = null };
+                if (edit.Delete) definition = record.Definition with { Status = "cancelled" };
+            }
             if (occurrences.Count > 500) throw Invalid("Rule update exceeds 500 generated tasks.");
             var through = occurrences.Count == 0 ? AddDaysClamped(definition.OccurrenceStartDate, 62)
                 : occurrences.Max(o => o.LocalDate);
@@ -116,8 +152,25 @@ public sealed class RecurrenceService(IRecurrenceStore store)
             var dates = through < start ? new HashSet<DateOnly>() : GenerateDatesInWindows(definition, start, through);
             foreach (var occurrence in occurrences)
             {
+                if (occurrence.LocalDate < minimum) continue;
                 var task = tx.GetTask(occurrence.TaskId);
-                if (occurrence.Skipped || !CanRegenerate(occurrence, task)) continue;
+                if (occurrence.Skipped || task == null || task.Metadata.LifecycleState != EntityLifecycleState.Active) continue;
+                if (edit?.Delete == true && (occurrence.TaskId == edit.Id || CanRegenerate(occurrence, task)))
+                {
+                    var active = task.WorkStatus is not (TaskWorkStatus.Completed or TaskWorkStatus.Cancelled);
+                    tx.RequireEditable(occurrence.TaskId, cancel: active);
+                    if (active)
+                    {
+                        var cancelled = task.Cancel(actor, now);
+                        tx.SaveTask(cancelled, task.Metadata.Version);
+                        task = cancelled;
+                    }
+                    tx.SaveTask(task.MoveToTrash(actor, now), task.Metadata.Version);
+                    tx.SaveOccurrence(occurrence with { Skipped = true });
+                    continue;
+                }
+                if (edit?.Delete == true || !CanRegenerate(occurrence, task)) continue;
+                if (edit is not null) tx.RequireEditable(occurrence.TaskId, cancel: !dates.Contains(occurrence.LocalDate));
                 if (!dates.Contains(occurrence.LocalDate))
                 {
                     var updated = task!.Cancel(actor, now);
@@ -131,7 +184,7 @@ public sealed class RecurrenceService(IRecurrenceStore store)
                     var updated = task!.UpdateEditableFields(actor, now, definition.Template.Title,
                         RecurrenceTemplateData.ParsePriority(definition.Template.Priority),
                         new(true, schedule.StartsAtUtc), new(true, schedule.DeadlineUtc),
-                        OccurrenceContent(definition, occurrence.LocalDate, task.Content));
+                        OccurrenceContent(definition, occurrence.LocalDate, task.Content), resolvedRecurrence: true);
                     var steps = definition.Template.ChecklistSteps ?? [];
                     if (!steps.SequenceEqual(occurrence.Template?.ChecklistSteps ?? []))
                     {
@@ -146,7 +199,7 @@ public sealed class RecurrenceService(IRecurrenceStore store)
             {
                 Version = checked(record.Version + 1),
                 UpdatedAt = now,
-                Definition = definition with { NextGenerationDate = start }
+                Definition = definition with { NextGenerationDate = start < minimum ? minimum : start }
             };
             record = MaterializeHorizon(record, actor, through < start ? AddDaysClamped(start, 62) : through, tx);
             tx.SaveSeries(record);
@@ -222,10 +275,11 @@ public sealed class RecurrenceService(IRecurrenceStore store)
                 if (task is null || occurrence.Skipped || task.Metadata.LifecycleState != EntityLifecycleState.Active
                     || task.WorkStatus is TaskWorkStatus.Completed or TaskWorkStatus.Cancelled) continue;
                 if (scope != RecurrenceChangeScope.ThisOccurrence && !CanRegenerate(occurrence, task)) continue;
-                var end = duration.HasValue && task.Schedule.StartsAtUtc.HasValue
+                var end = record.Definition.Plan == null && duration.HasValue && task.Schedule.StartsAtUtc.HasValue
                     ? task.Schedule.StartsAtUtc.Value.AddMinutes(duration.Value) : task.Schedule.DeadlineUtc;
                 var updated = task.UpdateEditableFields(actor, DateTimeOffset.UtcNow, title, RecurrenceTemplateData.ParsePriority(priority),
-                    new(true, task.Schedule.StartsAtUtc), new(true, end));
+                    new(true, task.Schedule.StartsAtUtc), new(true, end),
+                    record.Definition.Plan == null ? null : task.Content with { PlannedDurationMinutes = duration });
                 tx.SaveTask(updated, task.Metadata.Version); changed.Add(task.Metadata.Id);
                 tx.SaveOccurrence(occurrence with
                 {
@@ -277,6 +331,14 @@ public sealed class RecurrenceService(IRecurrenceStore store)
 
     public static RecurrencePreviewItem PreviewDate(RecurrenceDefinition definition, DateOnly date)
     {
+        if (definition.Plan is { } plan)
+        {
+            var start = plan.Start(date);
+            var instant = definition.LocalStartTime is { } time ? ResolveLocal(start, time, definition.TimeZone) : null;
+            var deadline = plan.DeadlineTime is { } due && plan.Due(date) is { } day
+                ? ResolveLocal(day, due, plan.DeadlineZone ?? definition.TimeZone) : null;
+            return new(date.ToString("yyyy-MM-dd"), date, instant, deadline, "none");
+        }
         if (definition.MonthOnly || definition.LocalStartTime is null) return new(date.ToString("yyyy-MM-dd"), date, null, null, "none");
         var zone = TimeZoneInfo.FindSystemTimeZoneById(definition.TimeZone);
         var local = date.ToDateTime(definition.LocalStartTime.Value, DateTimeKind.Unspecified);
@@ -361,7 +423,7 @@ public sealed class RecurrenceService(IRecurrenceStore store)
             var preview = PreviewDate(definition, date);
             var task = TaskAggregate.Create(Guid.NewGuid(), record.OrganizationId, definition.Template.AuthorUserId, definition.Template.Title,
                 DateTimeOffset.UtcNow, RecurrenceTemplateData.ParsePriority(definition.Template.Priority), Schedule(definition, preview),
-                OccurrenceContent(definition, date));
+                OccurrenceContent(definition, date), resolvedRecurrence: true);
             tx.SaveTask(task, null);
             if (definition.Template.ChecklistSteps is { Length: > 0 } steps) tx.ReplaceChecklist(task.Metadata.Id, steps);
             if (definition.Template.CatalogItemIds is { Length: > 0 } targets) tx.AddCatalogLinks(task.Metadata.Id, targets);
@@ -373,10 +435,35 @@ public sealed class RecurrenceService(IRecurrenceStore store)
         return record with { Definition = definition with { NextGenerationDate = through.AddDays(1) } };
     }
 
+    public static DateTime? ResolveLocal(DateOnly date, TimeOnly time, string zoneId)
+    {
+        if (!TimeZoneInfo.TryFindSystemTimeZoneById(zoneId, out var zone)) throw new ArgumentException("Неизвестный часовой пояс.");
+        var local = date.ToDateTime(time);
+        for (var i = 0; zone.IsInvalidTime(local) && i < 1440; i++) local = local.AddMinutes(1);
+        return zone.IsAmbiguousTime(local)
+            ? new DateTimeOffset(local, zone.GetAmbiguousTimeOffsets(local).Max()).UtcDateTime
+            : TimeZoneInfo.ConvertTimeToUtc(local, zone);
+    }
+
     private static TaskCardContent OccurrenceContent(RecurrenceDefinition definition, DateOnly date, TaskCardContent? previous = null)
     {
         var template = definition.Template;
         var card = previous ?? new();
+        if (definition.Plan is { } plan)
+        {
+            var zone = TimeZoneInfo.FindSystemTimeZoneById(definition.TimeZone);
+            var local = PreviewDate(definition, date).StartAtUtc is { } at ? TimeZoneInfo.ConvertTimeFromUtc(at, zone) : (DateTime?)null;
+            card = card with
+            {
+                ScheduledDate = plan.Start(date),
+                ScheduledEndDate = plan.End(date),
+                StartTimeLocal = local.HasValue ? TimeOnly.FromDateTime(local.Value) : null,
+                ScheduleTimeZone = local.HasValue ? definition.TimeZone : null,
+                PlannedDurationMinutes = template.PlannedDurationMinutes,
+                DeadlineDate = plan.DeadlineTime == null ? plan.Due(date) : null,
+                DeadlineTimeZone = plan.DeadlineZone
+            };
+        }
         return card with
         {
             ProjectId = previous is null ? template.ProjectId : previous.ProjectId,
@@ -385,13 +472,14 @@ public sealed class RecurrenceService(IRecurrenceStore store)
             AssigneeIds = previous?.AssigneeIds ?? template.AssigneeIds,
             WatcherIds = previous?.WatcherIds ?? template.WatcherIds,
             Description = template.Description,
-            PlanningMonth = definition.PlanningMonthFor(date),
-            DeadlineReminderOffsetMinutes = previous is null && !definition.MonthOnly ? template.DeadlineReminderOffsetMinutes : null
+            PlanningMonth = definition.Plan is { } period ? period.PlanningMonth : definition.PlanningMonthFor(date),
+            DeadlineReminderOffsetMinutes = definition.MonthOnly ? null : previous == null ? template.DeadlineReminderOffsetMinutes : previous.DeadlineReminderOffsetMinutes
         };
     }
 
     private static TaskSchedule Schedule(RecurrenceDefinition definition, RecurrencePreviewItem preview)
     {
+        if (definition.Plan != null) return TaskSchedule.Create(preview.StartAtUtc, preview.DeadlineAt);
         if (definition.MonthOnly) return TaskSchedule.Create(null, null);
         if (preview.StartAtUtc.HasValue)
             return TaskSchedule.Create(new DateTimeOffset(preview.StartAtUtc.Value), preview.DeadlineAt.HasValue ? new DateTimeOffset(preview.DeadlineAt.Value) : null);

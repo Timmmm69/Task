@@ -127,7 +127,7 @@ public sealed partial class CalendarViewModel
 
     private int AgendaHour(CalendarItemViewModel item, DateOnly day)
     {
-        if (!item.IsTimelineCandidate) return -1;
+        if (!item.IsTimelineCandidate || item.Source.ScheduledEndDate != null && day != item.Source.LocalDate) return -1;
         var local = TimeZoneInfo.ConvertTime((item.Source.StartAtUtc ?? item.Source.EndAtUtc)!.Value, _timeZone);
         return DateOnly.FromDateTime(local.DateTime) < day ? 0 : local.Hour;
     }

@@ -381,6 +381,15 @@
                 </DockPanel>
             </Border>
         </DataTemplate>
+        <Style x:Key="Range.Handle" TargetType="Thumb">
+            <Setter Property="Template">
+                <Setter.Value><ControlTemplate TargetType="Thumb">
+                    <Grid Background="Transparent">
+                        <Border Width="3" Height="14" CornerRadius="1.5" Background="#25867B"/>
+                    </Grid>
+                </ControlTemplate></Setter.Value>
+            </Setter>
+        </Style>
         <DataTemplate x:Key="Range.Bar">
             <Grid Margin="0,2">
                 <Grid.ColumnDefinitions>
@@ -391,22 +400,22 @@
                         Background="#DDF4EF" CornerRadius="6" ToolTip="{Binding Hint}">
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="10"/><ColumnDefinition/><ColumnDefinition Width="10"/></Grid.ColumnDefinitions>
-                        <Thumb Tag="start" Cursor="SizeWE" DragCompleted="RangeDropped" Background="#3F9489" Focusable="False"
+                        <Thumb Tag="start" Cursor="SizeWE" DragStarted="BeginRangeDrag" DragCompleted="RangeDropped" Style="{StaticResource Range.Handle}" Focusable="False"
                                Visibility="{Binding Starts,Converter={StaticResource BooleanToVisibilityConverter}}"/>
                         <Button Grid.Column="1" Style="{StaticResource Agenda.Quiet}" PreviewKeyDown="RangeKey"
                                 AutomationProperties.Name="{Binding Hint}" CommandParameter="{Binding Item}"
                                 Command="{Binding DataContext.SelectItemCommand,RelativeSource={RelativeSource AncestorType=views:CalendarView}}">
                             <TextBlock Text="{Binding Label}" Foreground="#155E55" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                         </Button>
-                        <Thumb Grid.Column="1" Cursor="SizeAll" DragCompleted="RangeDropped" Opacity="0" Focusable="False"/>
-                        <Thumb Grid.Column="2" Tag="end" Cursor="SizeWE" DragCompleted="RangeDropped" Background="#3F9489" Focusable="False"
+                        <Thumb Grid.Column="1" Cursor="SizeAll" DragStarted="BeginRangeDrag" DragCompleted="RangeDropped" Opacity="0" Focusable="False"/>
+                        <Thumb Grid.Column="2" Tag="end" Cursor="SizeWE" DragStarted="BeginRangeDrag" DragCompleted="RangeDropped" Style="{StaticResource Range.Handle}" Focusable="False"
                                Visibility="{Binding Ends,Converter={StaticResource BooleanToVisibilityConverter}}"/>
                     </Grid>
                 </Border>
             </Grid>
         </DataTemplate>
-        <DataTemplate x:Key="Agenda.MonthCell">
-            <Border Padding="3" MinHeight="95" BorderBrush="{DynamicResource Task.Brush.Border.Default}" BorderThickness="0,0,1,1">
+        <DataTemplate x:Key="Agenda.MonthHead">
+            <Border Padding="3" MinHeight="31" BorderBrush="{DynamicResource Task.Brush.Border.Default}" BorderThickness="0,0,1,0">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Style.Triggers>
@@ -424,6 +433,20 @@
                                 AutomationProperties.Name="{Binding Day.Header, StringFormat='Добавить на {0}'}" />
                         <ProgressBar Maximum="100" Height="3" Margin="2" Value="{Binding Totals.Percent, Mode=OneWay}" Style="{StaticResource Agenda.Progress}" />
                     </DockPanel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+        <DataTemplate x:Key="Agenda.MonthCell">
+            <Border Padding="3" MinHeight="62" BorderBrush="{DynamicResource Task.Brush.Border.Default}" BorderThickness="0,0,1,1">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Day.IsCurrentMonth}" Value="False"><Setter Property="Background" Value="{DynamicResource Task.Brush.Surface.Subtle}" /></DataTrigger>
+                            <DataTrigger Binding="{Binding Day.IsToday}" Value="True"><Setter Property="Background" Value="{DynamicResource Task.Brush.Brand.Soft}" /></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel>
                     <ItemsControl ItemsSource="{Binding MonthEntries}" ItemTemplate="{StaticResource Agenda.Entry}" />
                     <Button Content="{Binding MonthOverflow}" ContentStringFormat="Ещё {0}" Click="OnOpenDayList" HorizontalAlignment="Left">
                         <Button.Style>
@@ -705,6 +728,9 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel>
+                                            <ItemsControl ItemsSource="{Binding Days}" ItemTemplate="{StaticResource Agenda.MonthHead}">
+                                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                            </ItemsControl>
                                             <ItemsControl ItemsSource="{Binding Bars}" ItemTemplate="{StaticResource Range.Bar}"/>
                                             <ItemsControl ItemsSource="{Binding Days}" ItemTemplate="{StaticResource Agenda.MonthCell}">
                                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -1005,6 +1031,7 @@
                                                                Style="{StaticResource Calendar.Form.Hint}" />
                                                 </StackPanel>
                                             </Grid>
+                                            <views:RepeatPicker DataContext="{Binding Repeat}"/>
                                         </StackPanel>
                                     </Border>
 

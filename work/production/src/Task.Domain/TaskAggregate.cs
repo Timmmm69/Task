@@ -24,7 +24,8 @@ public sealed class TaskAggregate
         Priority = priority;
         Schedule = schedule;
         Content = content ?? new TaskCardContent();
-        Content.Validate(schedule.StartsAtUtc);
+        // An occurrence can arrive with a resolved earlier instant at a DST overlap.
+        Content.Validate(schedule.StartsAtUtc, allowEarlierAmbiguousInstant: true);
         if (Content.DeadlineDate is not null && schedule.DeadlineUtc is not null)
             throw new ArgumentException("Choose a date-only deadline or an exact deadline.");
     }
@@ -52,8 +53,9 @@ public sealed class TaskAggregate
         string title,
         DateTimeOffset createdAtUtc,
         TaskPriority priority = TaskPriority.Normal,
-        TaskSchedule? schedule = null, TaskCardContent? content = null)
+        TaskSchedule? schedule = null, TaskCardContent? content = null, bool resolvedRecurrence = false)
     {
+        if (!resolvedRecurrence) content?.Validate(schedule?.StartsAtUtc);
         var normalizedTitle = EnsureValidTitle(title);
         if (!Enum.IsDefined(priority))
         {
@@ -349,7 +351,7 @@ public sealed class TaskAggregate
         string? title,
         TaskPriority? priority,
         OptionalInstant startsAtUtc,
-        OptionalInstant deadlineAt, TaskCardContent? content = null)
+        OptionalInstant deadlineAt, TaskCardContent? content = null, bool resolvedRecurrence = false)
     {
         EnsureActive("An archived or trashed task must be restored before its fields can be updated.");
         EnsureNotTerminal("A completed or cancelled task cannot be updated.");
@@ -371,7 +373,7 @@ public sealed class TaskAggregate
         var effectiveSchedule = TaskSchedule.Create(effectiveStart, effectiveDeadline);
 
         var effectiveContent = content ?? Content;
-        effectiveContent.Validate(effectiveStart);
+        effectiveContent.Validate(effectiveStart, allowEarlierAmbiguousInstant: resolvedRecurrence || effectiveStart == Schedule.StartsAtUtc);
         if (effectiveTitle == Title && effectivePriority == Priority && effectiveSchedule == Schedule
             && effectiveContent.ToJson() == Content.ToJson())
         {

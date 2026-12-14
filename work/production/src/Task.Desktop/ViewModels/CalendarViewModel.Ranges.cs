@@ -4,7 +4,7 @@ using Operation = System.Threading.Tasks.Task;
 
 namespace Task.Desktop.ViewModels;
 
-public sealed record CalendarRangeBar(CalendarItemViewModel Item, int Column, int Span, bool Starts, bool Ends)
+public sealed record CalendarRangeBar(CalendarItemViewModel Item, int Column, int Span, bool Starts, bool Ends, DateOnly VisibleStart)
 {
     public string Label => $"{(Starts ? "" : "← ")}{Item.Title}{(Ends ? "" : " →")}";
     public string Hint => $"{Item.Title}, {Item.Source.LocalDate:dd.MM.yyyy} – {Item.Source.ScheduledEndDate:dd.MM.yyyy}. Стрелки перемещают период, Shift меняет начало, Ctrl — конец.";
@@ -23,7 +23,7 @@ public sealed record CalendarRangeWeek(CalendarAgendaDay[] Days)
                 var left = start.DayNumber - Days[0].Day.Date.DayNumber;
                 var right = end.DayNumber - Days[0].Day.Date.DayNumber;
                 var column = Math.Max(0, left);
-                yield return new(item, column, Math.Min(Days.Length - 1, right) - column + 1, left >= 0, right < Days.Length);
+                yield return new(item, column, Math.Min(Days.Length - 1, right) - column + 1, left >= 0, right < Days.Length, Days[column].Day.Date);
             }
         }
     }
@@ -72,7 +72,9 @@ public sealed partial class CalendarViewModel
                 return;
             }
             var command = MoveRange(task, days, edge);
-            var result = await client.PatchTaskAsync(command, default);
+            var result = task.RecurrenceSeriesId != null && Recurrence != null
+                ? await Recurrence.SaveInlineAsync(null, task, null, command, default)
+                : await client.PatchTaskAsync(command, default);
             if (!IsActive) return;
             await LoadAsync(true, default);
             AgendaActionMessage = result is DesktopTaskWriteResult<DesktopTaskDto>.Succeeded
@@ -80,6 +82,8 @@ public sealed partial class CalendarViewModel
         }
         catch (ArgumentException ex) { AgendaActionMessage = ex.Message; }
         catch (OperationCanceledException) { }
+        catch (Exception e) when (e is InvalidOperationException or System.IO.IOException or System.Net.Http.HttpRequestException)
+        { AgendaActionMessage = "Не удалось сохранить перенос. Обновите расписание."; }
         finally { _moving = false; }
     }
 }
