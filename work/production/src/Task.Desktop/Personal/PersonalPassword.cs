@@ -57,7 +57,9 @@ internal sealed class PersonalPassword(PersonalDataPaths paths, TimeProvider clo
     {
         if (next != null)
         {
-            if (string.IsNullOrWhiteSpace(next) || next.Length < 8) return "Введите не менее 8 символов.";
+            var isPin = next.Length == 4 && next.All(char.IsAsciiDigit);
+            if (!isPin && (string.IsNullOrWhiteSpace(next) || next.Length < 8))
+                return "Введите 4 цифры или пароль от 8 символов.";
             if (next != confirmation) return "Пароли не совпадают.";
         }
         if (Enabled)

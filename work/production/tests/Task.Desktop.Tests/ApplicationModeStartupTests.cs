@@ -256,7 +256,7 @@ public sealed class ApplicationModeStartupTests : IDisposable
     {
         new ApplicationModePreference(_directory).Save(ApplicationMode.Personal);
         var paths = new PersonalDataPaths(_directory);
-        const string password = "test-password";
+        const string password = "0427";
         Assert.Null(new PersonalPassword(paths, TimeProvider.System).Change(null, password, password));
         using var process = Launch();
         try

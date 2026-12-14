@@ -27,9 +27,9 @@ public partial class PersonalPasswordForm : UserControl
         };
         Hint.Text = action switch
         {
-            PasswordAction.Unlock => "Введите пароль для входа.",
+            PasswordAction.Unlock => "Введите пароль или PIN-код для входа.",
             PasswordAction.Disable => "Личное пространство будет открываться без пароля.",
-            _ => "Не менее 8 символов. Сохраните пароль в надёжном месте. Восстановить его в приложении нельзя."
+            _ => "Введите 4 цифры или пароль от 8 символов. Восстановить пароль в приложении нельзя."
         };
         Submit.Content = action switch
         {

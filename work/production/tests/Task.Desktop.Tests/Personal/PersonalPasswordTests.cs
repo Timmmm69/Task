@@ -16,6 +16,8 @@ public sealed class PersonalPasswordTests : IDisposable
         var password = Start();
         Assert.False(password.Enabled);
         Assert.NotNull(password.Change(null, "short", "short"));
+        Assert.NotNull(password.Change(null, "123", "123"));
+        Assert.NotNull(password.Change(null, "12a4", "12a4"));
         Assert.NotNull(password.Change(null, "first password", "other"));
         Assert.False(password.Enabled);
         Assert.Null(password.Change(null, "first password", "first password"));
@@ -34,13 +36,13 @@ public sealed class PersonalPasswordTests : IDisposable
     [Fact]
     public void AttemptsAreSharedAcrossRestartUnlockAndSettings()
     {
-        Assert.Null(Start().Change(null, "valid password", "valid password"));
+        Assert.Null(Start().Change(null, "0123", "0123"));
         for (var i = 0; i < 4; ++i) Assert.NotNull(Start().Verify("wrong"));
         Assert.NotNull(Start().Change("wrong", null, null));
-        Assert.NotNull(Start().Verify("valid password"));
-        Assert.NotNull(Start().Change("valid password", null, null));
+        Assert.NotNull(Start().Verify("0123"));
+        Assert.NotNull(Start().Change("0123", null, null));
         _clock.Now += TimeSpan.FromSeconds(30);
-        Assert.Null(Start().Verify("valid password"));
+        Assert.Null(Start().Verify("0123"));
     }
 
     [Fact]
