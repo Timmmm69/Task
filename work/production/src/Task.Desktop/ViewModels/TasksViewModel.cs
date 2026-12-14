@@ -231,7 +231,9 @@ public sealed class TaskDetailsViewModel
         Title = task.Title;
         StatusText = TaskItemViewModel.LocalizeStatus(task.Status);
         PriorityText = TaskItemViewModel.LocalizePriority(task.Priority);
-        StartText = task.StartAtUtc.HasValue ? TaskItemViewModel.FormatDate(task.StartAtUtc, "Без даты")
+        StartText = task.Card?.ScheduledEndDate is { } end
+            ? $"{task.Card.ScheduledDate:dd.MM.yyyy} – {end:dd.MM.yyyy} {task.Card.StartTimeLocal:HH:mm}".TrimEnd()
+            : task.StartAtUtc.HasValue ? TaskItemViewModel.FormatDate(task.StartAtUtc, "Без даты")
             : task.Card?.ScheduledDate?.ToString("dd.MM.yyyy") ?? "Без даты";
         DeadlineText = task.Card?.DeadlineDate?.ToString("dd.MM.yyyy") ?? TaskItemViewModel.FormatDate(task.DeadlineAtUtc, "Без срока");
         CreatedText = TaskItemViewModel.FormatDate(task.CreatedAtUtc, "Не указано");

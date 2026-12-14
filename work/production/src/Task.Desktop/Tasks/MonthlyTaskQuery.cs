@@ -19,7 +19,11 @@ public static class MonthlyTaskQuery
             cancellationToken.ThrowIfCancellationRequested();
             var result = await client.GetMonthlyPageAsync(cursor, cancellationToken).ConfigureAwait(false);
             if (result is not DesktopTasksApiResult<DesktopTaskPage>.Succeeded page) return result;
-            matches.AddRange(page.Value.Items.Where(task => task.Card?.EffectivePlanningMonth == month));
+            matches.AddRange(page.Value.Items.Where(task => task.Card?.EffectivePlanningMonth == month ||
+                (month is not null && task.Card is { PlanningMonth: null, ScheduledEndDate: not null } card
+                 && DateOnly.TryParseExact(month + "-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                     System.Globalization.DateTimeStyles.None, out var first)
+                 && card.Intersects(first, new DateOnly(first.Year, first.Month, DateTime.DaysInMonth(first.Year, first.Month))))));
             cursor = page.Value.NextCursor;
             if (cursor is not null && !cursors.Add(cursor))
                 return new DesktopTasksApiResult<DesktopTaskPage>.InvalidCursor();

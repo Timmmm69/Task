@@ -1,9 +1,41 @@
 <UserControl x:Class="Task.Desktop.Views.TaskDayPicker"
- xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
- <WrapPanel IsEnabled="{Binding IsDateOnly}" Margin="0,6,0,0">
-  <DatePicker x:Name="Picker" SelectedDate="{Binding CalendarDate}" Width="170" MinHeight="40"
-   AutomationProperties.Name="Календарь дня задачи" ToolTip="Выбрать день в календаре"/>
-  <Button Content="Сегодня" Click="Today" Style="{StaticResource Task.Button.Secondary}" Margin="8,0,0,6"/>
-  <Button Content="Завтра" Click="Tomorrow" Style="{StaticResource Task.Button.Secondary}" Margin="8,0,0,6"/>
- </WrapPanel>
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:state="clr-namespace:Task.Desktop.Infrastructure">
+ <StackPanel>
+  <Grid>
+   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+   <StackPanel>
+    <TextBlock Text="С" Margin="0,0,0,4"/>
+    <TextBox Text="{Binding Date,UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsDateOnly}"
+             Style="{StaticResource Task.Input.Text}" TabIndex="22" AutomationProperties.Name="С"
+             state:FormKeyboard.Field="Date" AutomationProperties.AutomationId="TaskScheduledDateTextBox"/>
+   </StackPanel>
+   <StackPanel Grid.Column="2">
+    <TextBlock Text="По" Margin="0,0,0,4"/>
+    <TextBox Text="{Binding EndDate,UpdateSourceTrigger=PropertyChanged}" TabIndex="23"
+             Style="{StaticResource Task.Input.Text}" AutomationProperties.Name="По включительно"
+             AutomationProperties.AutomationId="TaskScheduledEndDateTextBox"/>
+   </StackPanel>
+  </Grid>
+  <WrapPanel IsEnabled="{Binding IsDateOnly}" Margin="0,6,0,0">
+   <WrapPanel.Resources>
+    <Style TargetType="Button" BasedOn="{StaticResource Task.Button.Secondary}">
+     <Setter Property="Margin" Value="0,0,5,5"/><Setter Property="Padding" Value="9,4"/>
+    </Style>
+   </WrapPanel.Resources>
+   <Button Content="Сегодня" Click="Shortcut" Tag="0"/>
+   <Button Content="Завтра" Click="Shortcut" Tag="1"/>
+   <Button Content="Эта неделя" Click="Shortcut" Tag="2"/>
+   <Button Content="Следующая неделя" Click="Shortcut" Tag="3"/>
+   <Button Content="Без даты" Click="Shortcut"/>
+  </WrapPanel>
+  <Expander Header="Выбрать в календаре" Expanded="ShowDates" IsEnabled="{Binding IsDateOnly}" Margin="0,2,0,6">
+   <StackPanel>
+    <Calendar x:Name="Picker" SelectionMode="SingleRange" FirstDayOfWeek="Monday" Language="ru-RU"
+              PreviewMouseLeftButtonDown="Pick" DisplayDateChanged="MonthChanged"
+              AutomationProperties.Name="Календарь дня задачи"/>
+    <TextBlock x:Name="Step" HorizontalAlignment="Center" Text="Выберите начало" AutomationProperties.LiveSetting="Polite"/>
+   </StackPanel>
+  </Expander>
+ </StackPanel>
 </UserControl>

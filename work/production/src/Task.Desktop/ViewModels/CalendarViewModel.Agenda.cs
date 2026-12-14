@@ -25,10 +25,11 @@ public sealed record CalendarTotals(int Completed, int Remaining, int Events)
 public sealed record CalendarAgendaDay(CalendarDayViewModel Day, IReadOnlyList<CalendarItemViewModel> Items, CalendarDraftPosition Position)
 {
     public CalendarTotals Totals { get; } = CalendarTotals.Count(Day.Items);
-    public IEnumerable<CalendarItemViewModel> WeekEntries => Items.Take(3);
-    public IEnumerable<CalendarItemViewModel> MonthEntries => Items.Take(2);
-    public int WeekOverflow => Math.Max(0, Items.Count - 3);
-    public int MonthOverflow => Math.Max(0, Items.Count - 2);
+    private IEnumerable<CalendarItemViewModel> Entries => Items.Where(item => item.Source.ScheduledEndDate is null || item.Source.ScheduledEndDate <= item.Source.LocalDate);
+    public IEnumerable<CalendarItemViewModel> WeekEntries => Entries.Take(3);
+    public IEnumerable<CalendarItemViewModel> MonthEntries => Entries.Take(2);
+    public int WeekOverflow => Math.Max(0, Entries.Count() - 3);
+    public int MonthOverflow => Math.Max(0, Entries.Count() - 2);
     public string Caption => CultureInfo.GetCultureInfo("ru-RU").TextInfo.ToTitleCase(
         Day.Date.ToString("dddd", CultureInfo.GetCultureInfo("ru-RU")));
     public string DateText => Day.Date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
@@ -114,7 +115,7 @@ public sealed partial class CalendarViewModel
         AgendaTotals = CalendarTotals.Count(periodDays.SelectMany(day => day.Day.Items)
             .Concat(ViewMode == CalendarViewMode.Month ? _monthPlans : []));
         AgendaHours = ShowDayAgenda ? BuildHours(AgendaDays[0]) : [];
-        foreach (var name in new[] { nameof(AgendaDays), nameof(AgendaHours), nameof(VisibleMonthPlans), nameof(AgendaTotals),
+        foreach (var name in new[] { nameof(RangeWeeks), nameof(WeekBars), nameof(AgendaDays), nameof(AgendaHours), nameof(VisibleMonthPlans), nameof(AgendaTotals),
             nameof(ShowWeekCards), nameof(ShowDayAgenda), nameof(ShowMonthAgenda), nameof(HasNoFilterMatches), nameof(MonthPosition),
             nameof(MonthPlansTitle), nameof(AgendaPosition), nameof(AgendaPeriodLabel), nameof(AgendaSummaryTitle), nameof(AgendaWeekCards) })
             OnPropertyChanged(name);

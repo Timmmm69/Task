@@ -323,7 +323,7 @@ internal static class CalendarEndpoints
         item.IsAllDay,
         item.ProjectId,
         item.Status,
-        item.Priority is null ? null : item.Priority.Value.ToString().ToLowerInvariant(), item.RecurrenceSeriesId, item.Description);
+        item.Priority is null ? null : item.Priority.Value.ToString().ToLowerInvariant(), item.RecurrenceSeriesId, item.Description, item.ScheduledEndDate);
 
     private static ScheduleConflictResponse ToResponse(ScheduleConflict conflict) => new(
         conflict.LeftObjectId,
@@ -439,7 +439,8 @@ internal static class CalendarEndpoints
         [property: JsonPropertyName("status")] string Status,
         [property: JsonPropertyName("priority")] string? Priority,
         [property: JsonPropertyName("recurrenceSeriesId")] Guid? RecurrenceSeriesId = null,
-        [property: JsonPropertyName("description")] string? Description = null);
+        [property: JsonPropertyName("description")] string? Description = null,
+        [property: JsonPropertyName("scheduledEndDate")] DateOnly? ScheduledEndDate = null);
 
     internal sealed record SchedulePageResponse(
         [property: JsonPropertyName("items")] IReadOnlyList<ScheduleItemResponse> Items,

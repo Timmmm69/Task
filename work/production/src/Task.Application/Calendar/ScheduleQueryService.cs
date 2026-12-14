@@ -55,6 +55,18 @@ public sealed class ScheduleQueryService
         var projections = new List<(DateTimeOffset IntervalStart, ScheduleItem Item)>(rows.Count);
         foreach (var row in rows)
         {
+            // Planning dates are inclusive local calendar dates, never a multi-day busy interval.
+            if (row.ScheduledDate is { } planned && (row.ScheduledEndDate.HasValue || row.StartAtUtc is null))
+            {
+                var first = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(fromUtc, timeZone).DateTime);
+                var last = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(toUtc.AddTicks(-1), timeZone).DateTime);
+                if (planned <= last && (row.ScheduledEndDate ?? planned) >= first)
+                    projections.Add((row.StartAtUtc ?? new DateTimeOffset(planned.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero),
+                        new(row.ObjectId, row.ItemType, row.Title, planned, row.StartAtUtc, row.EndAtUtc,
+                            row.StartAtUtc is null, row.ProjectId, row.Status, row.Priority, row.RecurrenceSeriesId,
+                            row.Description, row.ScheduledEndDate)));
+                continue;
+            }
             var timeline = BuildTimeline(row, timeZone);
             if (timeline is null || !IsIncluded(timeline, fromUtc, toUtc))
             {
@@ -193,6 +205,7 @@ public sealed class ScheduleQueryService
 
     private static Timeline? BuildTimeline(ScheduleItemRow row, TimeZoneInfo timeZone)
     {
+        if (row.ScheduledDate.HasValue && row.StartAtUtc is null) return null;
         if (row.ItemType == ScheduleItemType.CalendarEvent || row.IsAllDay)
         {
             if (row.IsAllDay)

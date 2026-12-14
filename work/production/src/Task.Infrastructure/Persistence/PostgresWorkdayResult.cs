@@ -40,7 +40,8 @@ public sealed partial class PostgresTaskReadStore : IWorkdayReadStore
             ), planned AS (
                 SELECT known, state, finished, (created_by=$2 OR card->'assigneeIds' ? $2::text OR card->'watcherIds' ? $2::text)
                     AND state <> 'cancelled' AND
-                    (CASE WHEN starts IS NULL THEN card->>'scheduledDate'=$4 ELSE
+                    (CASE WHEN card->>'scheduledEndDate' IS NOT NULL THEN $4 BETWEEN card->>'scheduledDate' AND card->>'scheduledEndDate'
+                          WHEN starts IS NULL THEN card->>'scheduledDate'=$4 ELSE
                         starts < $6 AND (starts >= $5 OR
                             starts + make_interval(mins => (card->>'plannedDurationMinutes')::int) > $5) END) AS is_planned
                 FROM facts

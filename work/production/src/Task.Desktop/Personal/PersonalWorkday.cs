@@ -9,7 +9,7 @@ internal static class PersonalDayPlan
     internal static bool Includes(DesktopTaskDto task, DateOnly day, TimeZoneInfo zone)
     {
         DateOnly Local(DateTimeOffset value) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(value, zone).DateTime);
-        return task.Card?.ScheduledDate == day || task.StartAtUtc is { } start && Local(start) == day
+        return task.Card?.Intersects(day, day) == true || task.StartAtUtc is { } start && Local(start) == day
             || task.DeadlineAtUtc is { } deadline && Local(deadline) <= day
                && !(task.CompletedAtUtc is { } done && Local(done) < day && Local(deadline) < day);
     }

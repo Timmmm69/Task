@@ -1259,13 +1259,8 @@
                             </StackPanel></Border>
                             <Border Style="{StaticResource Task.Card.Group}"><StackPanel>
                             <TextBlock Text="Сроки и напоминание" Style="{StaticResource Task.Card.Heading}" />
-                            <TextBlock Text="Запланировать на" FontWeight="SemiBold" Margin="0,14,0,5" />
-                            <TextBlock Text="Когда вы собираетесь заняться задачей." TextWrapping="Wrap" />
-                            <TextBox Text="{Binding Card.Date, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding Card.IsDateOnly}"
-                                     Style="{StaticResource Task.Input.Text}" TabIndex="22"
-                                     AutomationProperties.Name="Запланировать на" state:FormKeyboard.Field="Date" AutomationProperties.AutomationId="TaskScheduledDateTextBox"
-                                     AutomationProperties.HelpText="{Binding Card.DateHint}" />
-                            <views:TaskDayPicker DataContext="{Binding Card}"/>
+                            <TextBlock Text="Когда заняться" FontWeight="SemiBold" Margin="0,14,0,6"/>
+       <views:TaskDayPicker DataContext="{Binding Card}"/>
                             <TextBlock Text="{Binding Card.DateHint}" TextWrapping="Wrap" Margin="0,4,0,0"
                                        Foreground="{DynamicResource Task.Brush.Text.Secondary}" FontSize="{DynamicResource Task.Font.Size.Metadata}" />
                             <views:TaskPlanningMonthEditor DataContext="{Binding Card}"/>

@@ -44,6 +44,7 @@ public sealed class TaskCardEditor : ViewModelBase
         DeadlineReminderTime = _source.DeadlineReminderTime;
         _description = _source.Description ?? "";
         _date = _source.ScheduledDate?.ToString("dd.MM.yyyy") ?? "";
+        _endDate = _source.ScheduledEndDate?.ToString("dd.MM.yyyy") ?? "";
         _duration = _source.PlannedDurationMinutes?.ToString(CultureInfo.InvariantCulture) ?? "";
         _derivePlanningMonth = _source.PlanningMonth is null;
         _planningMonthText = _source.EffectivePlanningMonth ?? DateTime.Today.ToString("yyyy-MM", CultureInfo.InvariantCulture);
@@ -51,6 +52,8 @@ public sealed class TaskCardEditor : ViewModelBase
     }
     public string Description { get => _description; set { if (SetProperty(ref _description, value)) Changed?.Invoke(); } }
     public string Date { get => _date; set { if (SetProperty(ref _date, value)) { OnPropertyChanged(nameof(CalendarDate)); Changed?.Invoke(); } } }
+    private string _endDate;
+    public string EndDate { get => _endDate; set { if (SetProperty(ref _endDate, value)) Changed?.Invoke(); } }
     public DateTime? CalendarDate
     {
         get => DateOnly.TryParseExact(Date.Trim(), "dd.MM.yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
@@ -62,6 +65,15 @@ public sealed class TaskCardEditor : ViewModelBase
         if (!IsDateOnly) return;
         var local = TimeZoneInfo.ConvertTime(now ?? DateTimeOffset.UtcNow, ScheduleZone ?? TimeZoneInfo.Local);
         CalendarDate = local.Date.AddDays(offset);
+        EndDate = "";
+    }
+    public void SelectWeek(int offset)
+    {
+        if (!IsDateOnly) return;
+        var today = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, ScheduleZone ?? TimeZoneInfo.Local).Date;
+        var first = today.AddDays(7 * offset - ((int)today.DayOfWeek + 6) % 7);
+        CalendarDate = first;
+        EndDate = first.AddDays(6).ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
     }
     public string Duration { get => _duration; set { if (SetProperty(ref _duration, value)) Changed?.Invoke(); } }
     public bool DerivePlanningMonth { get => _derivePlanningMonth; set { if (SetProperty(ref _derivePlanningMonth, value)) Changed?.Invoke(); } }
@@ -85,7 +97,7 @@ public sealed class TaskCardEditor : ViewModelBase
     public bool CanWatch { get => _canWatch; set => SetProperty(ref _canWatch, value); }
     public bool IsDateOnly => _currentStart is null;
     public string DateHint => IsDateOnly
-        ? "ДД.ММ.ГГГГ. Оставьте пустым, если день пока не выбран."
+        ? "ДД.ММ.ГГГГ. Для одного дня заполните только поле «С»."
         : "День определяется временем начала. Чтобы выбрать только день, очистите поле «Точное время начала».";
     public void UpdateStart(DateTimeOffset? start) { _currentStart = start; OnPropertyChanged(nameof(IsDateOnly)); OnPropertyChanged(nameof(DateHint)); }
 
@@ -155,6 +167,16 @@ public sealed class TaskCardEditor : ViewModelBase
         // The existing server contract rejects ambiguous wall-clock fields.
         // Keep the explicit UTC instant from a selected slot without inventing a new DST write policy.
         var utcOnly = ScheduleZone is not null && local is { } at && effectiveZone.IsAmbiguousTime(at.DateTime);
+        DateOnly? end = null;
+        if (!string.IsNullOrWhiteSpace(EndDate))
+        {
+            if (!DateOnly.TryParseExact(EndDate.Trim(), "dd.MM.yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedEnd))
+            {
+                invalidField = nameof(EndDate);
+                throw new ArgumentException("Введите дату окончания в формате ДД.ММ.ГГГГ.");
+            }
+            end = parsedEnd;
+        }
         var content = _source with
         {
             PlanningMonth = planningMonth,
@@ -167,6 +189,7 @@ public sealed class TaskCardEditor : ViewModelBase
             ParentTaskId = Parent?.Id,
             RequesterUserId = Requester?.Id,
             PrimaryCounterpartyObjectId = Counterparty?.Id,
+            ScheduledEndDate = end,
             ScheduledDate = utcOnly ? null : preserveSchedule ? _source.ScheduledDate : local is null ? date : DateOnly.FromDateTime(local.Value.DateTime),
             StartTimeLocal = utcOnly ? null : preserveSchedule ? _source.StartTimeLocal : local is null ? null : TimeOnly.FromDateTime(local.Value.DateTime),
             ScheduleTimeZone = utcOnly ? null : preserveSchedule ? _source.ScheduleTimeZone : local is null ? null : zone,

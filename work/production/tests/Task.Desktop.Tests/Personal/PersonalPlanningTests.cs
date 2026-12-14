@@ -24,6 +24,7 @@ public sealed class PersonalPlanningTests : IDisposable
     private readonly Clock _clock = new(new(2026, 10, 5, 8, 0, 0, TimeSpan.Zero));
     internal const string RemoveDeadlineSchema = """
         ALTER TABLE personal_events DROP COLUMN lifecycle;
+        ALTER TABLE tasks DROP COLUMN scheduled_end_date;
         ALTER TABLE tasks DROP COLUMN calendar_note_date;
         ALTER TABLE tasks DROP COLUMN planning_month;
         DROP INDEX personal_task_deadline_reminder;
@@ -118,6 +119,44 @@ public sealed class PersonalPlanningTests : IDisposable
         Assert.Null(task.Card!.PlanningMonth);
         Assert.Equal("2027-01", task.Card.EffectivePlanningMonth);
         Assert.Equal("detail", task.Card.Description);
+    }
+
+    [Fact]
+    public void Range_RestartOverlapMoveResizeAndCompleteOneTask()
+    {
+        using (var old = new PersonalDatabase(Paths, targetVersion: 10)) { }
+        var first = new DateOnly(2026, 12, 14);
+        var card = new TaskCardContent
+        {
+            ScheduledDate = first, ScheduledEndDate = first.AddDays(4),
+            DeadlineDate = first.AddDays(7), DeadlineTimeZone = "UTC", PlannedDurationMinutes = 30
+        };
+        Guid id;
+        using (var store = Open()) id = store.Create(new("Отчёт", DesktopTaskPriority.Normal, card: card)).Id;
+        using var reopened = Open();
+        var task = reopened.Get(id)!;
+        Assert.Equal(first.AddDays(4), task.Card!.ScheduledEndDate);
+        for (int offset = -1; offset <= 5; offset++)
+        {
+            var day = first.AddDays(offset);
+            var start = new DateTimeOffset(day.ToDateTime(default), TimeSpan.Zero);
+            Assert.Equal(offset is >= 0 and <= 4, PersonalDayPlan.Includes(task, day, TimeZoneInfo.Utc));
+            Assert.Equal(offset is >= 0 and <= 4 ? 1 : 0, reopened.Schedule(start, start.AddDays(1), "UTC").Count);
+        }
+        var move = CalendarViewModel.MoveRange(task, 15, null);
+        var moved = reopened.Patch(move);
+        Assert.Equal(new DateOnly(2027, 1, 2), moved.Card!.ScheduledEndDate);
+        Assert.Equal(card.DeadlineDate, moved.Card.DeadlineDate);
+        Assert.Equal(30, moved.Card.PlannedDurationMinutes);
+        Assert.Throws<PersonalVersionConflictException>(() => reopened.Patch(CalendarViewModel.MoveRange(task, 3, null)));
+        var resized = reopened.Patch(CalendarViewModel.MoveRange(moved, 2, "start"));
+        Assert.Equal(new DateOnly(2026, 12, 31), resized.Card!.ScheduledDate);
+        Assert.Equal(moved.Card.ScheduledEndDate, resized.Card.ScheduledEndDate);
+        Assert.Throws<ArgumentException>(() => CalendarViewModel.MoveRange(resized, -3, "end"));
+        reopened.Transition(new(id, resized.Version, DesktopTaskStatus.Completed));
+        Assert.Equal(DesktopTaskStatus.Completed, Assert.Single(reopened.List()).Status);
+        Assert.Null(card.Apply("""{"scheduledDate":null}""").ScheduledEndDate);
+        Assert.DoesNotContain("scheduledEndDate", new TaskCardContent().ToJson());
     }
 
     private PersonalTaskStore Open() => new(Paths, _clock);

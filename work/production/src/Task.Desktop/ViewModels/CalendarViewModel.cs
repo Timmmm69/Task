@@ -73,6 +73,7 @@ public sealed class CalendarItemViewModel : ViewModelBase
 
     internal bool AppearsOn(DateOnly date, TimeZoneInfo timeZone)
     {
+        if (Source.ScheduledEndDate is { } end) return date >= Source.LocalDate && date <= end;
         if (Source.IsAllDay || Source.StartAtUtc is null || Source.EndAtUtc is null) return Source.LocalDate == date;
         var first = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Source.StartAtUtc.Value, timeZone).DateTime);
         var lastInstant = Source.EndAtUtc.Value.AddTicks(-1);

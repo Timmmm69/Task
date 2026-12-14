@@ -26,6 +26,16 @@ public sealed record TaskCardContent
             CultureInfo.InvariantCulture, DateTimeStyles.None, out _));
 
     public DateOnly? ScheduledDate { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateOnly? ScheduledEndDate { get; init; }
+
+    public bool Intersects(DateOnly first, DateOnly last) =>
+        ScheduledDate <= last && (ScheduledEndDate ?? ScheduledDate) >= first;
+
+    public DateOnly? ShiftedEnd(DateOnly? start) =>
+        start is { } day && ScheduledDate is { } old && ScheduledEndDate is { } end
+            ? day.AddDays(end.DayNumber - old.DayNumber) : null;
+
     public TimeOnly? StartTimeLocal { get; init; }
     public string? ScheduleTimeZone { get; init; }
     public int? PlannedDurationMinutes { get; init; }
@@ -43,7 +53,7 @@ public sealed record TaskCardContent
     public static readonly IReadOnlySet<string> Fields = new HashSet<string>(StringComparer.Ordinal)
     {
         "description", "projectId", "parentTaskId", "requesterUserId", "primaryCounterpartyObjectId",
-        "scheduledDate", "startTimeLocal", "scheduleTimeZone", "plannedDurationMinutes", "assigneeIds", "watcherIds",
+        "scheduledDate", "scheduledEndDate", "startTimeLocal", "scheduleTimeZone", "plannedDurationMinutes", "assigneeIds", "watcherIds",
         "deadlineDate", "deadlineTimeZone", "deadlineReminderOffsetMinutes", "planningMonth"
     };
 
@@ -60,6 +70,12 @@ public sealed record TaskCardContent
             if (!Fields.Contains(key)) throw new ArgumentException("Unsupported task card field.");
             values[key] = value?.DeepClone();
         }
+        // Older clients send just the new start when moving or clearing a task.
+        if (ScheduledEndDate.HasValue && !JsonNode.Parse(patch)!.AsObject().ContainsKey("scheduledEndDate"))
+        {
+            var moved = FromJson(values.ToJsonString()).ScheduledDate;
+            values["scheduledEndDate"] = JsonSerializer.SerializeToNode(ShiftedEnd(moved));
+        }
         try { return FromJson(values.ToJsonString()) with { DeadlineReminderTime = DeadlineReminderTime }; }
         catch (JsonException exception) { throw new ArgumentException("Invalid task card field.", exception); }
     }
@@ -70,6 +86,8 @@ public sealed record TaskCardContent
     /// <summary>Explicit resolved overlap policy. Default validation still rejects ambiguous wall-clock input.</summary>
     public void Validate(DateTimeOffset? startAtUtc, bool allowEarlierAmbiguousInstant)
     {
+        if (ScheduledEndDate is { } end && (ScheduledDate is null || end < ScheduledDate))
+            throw new ArgumentException("Выберите начало периода не позже даты окончания.");
         if (!IsValidPlanningMonth(PlanningMonth)) throw new ArgumentException("Planning month must be yyyy-MM.");
         if (Description?.Length > 50000) throw new ArgumentException("Description is too long.");
         if (new[] { ProjectId, ParentTaskId, RequesterUserId, PrimaryCounterpartyObjectId }.Any(id => id == Guid.Empty))

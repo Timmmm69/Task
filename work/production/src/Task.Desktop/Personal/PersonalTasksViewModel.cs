@@ -16,7 +16,9 @@ public sealed record PersonalTaskItem(DesktopTaskDto Source)
     public string Title => Source.Title;
     public string StatusText => TaskItemViewModel.LocalizeStatus(Source.Status);
     public string PriorityText => TaskItemViewModel.LocalizePriority(Source.Priority);
-    public string ScheduleText => Source.StartAtUtc is { } start ? start.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+    public string ScheduleText => Source.Card?.ScheduledEndDate is { } end
+        ? $"{Source.Card.ScheduledDate:dd.MM.yyyy} – {end:dd.MM.yyyy} {Source.Card.StartTimeLocal:HH:mm}".TrimEnd()
+        : Source.StartAtUtc is { } start ? start.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
         : Source.Card?.ScheduledDate?.ToString("dd.MM.yyyy") ?? Source.CalendarNoteDate?.ToString("dd.MM.yyyy") ?? "Без даты";
     public string CapturedText => Source.CreatedAtUtc?.ToLocalTime().ToString("dd.MM.yyyy · HH:mm") ?? "Время не указано";
     public string DeadlineText => Source.Card?.DeadlineDate?.ToString("dd.MM.yyyy") ?? TaskItemViewModel.FormatDate(Source.DeadlineAtUtc, "Без срока");

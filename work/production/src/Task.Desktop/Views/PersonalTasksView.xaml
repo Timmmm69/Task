@@ -72,9 +72,7 @@
       <StackPanel IsEnabled="{Binding DataContext.IsNotBusy,ElementName=PersonalTasks}">
        <TextBlock Visibility="{Binding Card.HasParent,Converter={StaticResource Task.BooleanToVisibilityConverter}}" Text="{Binding Card.Parent.Name,StringFormat=Родитель: {0}}" Margin="0,12,0,0" TextWrapping="Wrap"/>
        <TextBlock Text="Название (обязательно)" Style="{StaticResource Personal.Label}"/><TextBox x:Name="TitleInput" state:FormKeyboard.Field="Title" Text="{Binding Title,UpdateSourceTrigger=PropertyChanged}" MaxLength="500" TabIndex="20" AutomationProperties.Name="Название задачи" AutomationProperties.HelpText="Обязательное поле, не более 500 символов" AutomationProperties.AutomationId="PersonalTaskTitle"/><TextBlock Text="Например: подготовить договор" Style="{StaticResource Task.State.Body}" FontSize="12"/><TextBlock Text="{Binding VisibleTitleError}" Style="{StaticResource Personal.Validation}"/>
-       <TextBlock Text="Запланировать на" Style="{StaticResource Personal.Label}"/>
-       <TextBlock Text="Когда вы собираетесь заняться задачей." TextWrapping="Wrap" Style="{StaticResource Task.State.Body}" FontSize="12"/>
-       <TextBox Text="{Binding Card.Date,UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding Card.IsDateOnly}" TabIndex="23" AutomationProperties.Name="Запланировать на" state:FormKeyboard.Field="Date" AutomationProperties.AutomationId="PersonalScheduledDate" AutomationProperties.HelpText="{Binding Card.DateHint}"/>
+       <TextBlock Text="Когда заняться" FontWeight="SemiBold" Margin="0,14,0,6"/>
        <views:TaskDayPicker DataContext="{Binding Card}"/>
        <TextBlock Text="{Binding Card.DateHint}" Style="{StaticResource Task.State.Body}" FontSize="12"/>
        <views:TaskPlanningMonthEditor DataContext="{Binding Card}"/>

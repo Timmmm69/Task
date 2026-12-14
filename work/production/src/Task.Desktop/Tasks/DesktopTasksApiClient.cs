@@ -877,6 +877,7 @@ public sealed partial class DesktopTasksApiClient : IDesktopTasksApiClient, IDes
         public string? PlanningMonth { get; init; }
         public IReadOnlyList<Task.Application.TaskFolderReference>? LinkedFolders { get; init; }
         public DateOnly? ScheduledDate { get; init; }
+        public DateOnly? ScheduledEndDate { get; init; }
         public TimeOnly? StartTimeLocal { get; init; }
         public string? ScheduleTimeZone { get; init; }
         public int? PlannedDurationMinutes { get; init; }
@@ -897,6 +898,7 @@ public sealed partial class DesktopTasksApiClient : IDesktopTasksApiClient, IDes
             PrimaryCounterpartyObjectId = PrimaryCounterpartyObjectId,
             PlanningMonth = PlanningMonth,
             ScheduledDate = ScheduledDate,
+            ScheduledEndDate = ScheduledEndDate,
             StartTimeLocal = StartTimeLocal,
             ScheduleTimeZone = ScheduleTimeZone,
             PlannedDurationMinutes = PlannedDurationMinutes,

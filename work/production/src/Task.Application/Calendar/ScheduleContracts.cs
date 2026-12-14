@@ -68,7 +68,8 @@ public sealed record ScheduleItem(
     string Status,
     ScheduleItemPriority? Priority,
     Guid? RecurrenceSeriesId = null,
-    string? Description = null);
+    string? Description = null,
+    DateOnly? ScheduledEndDate = null);
 
 /// <summary>
 /// Page of unified calendar schedule items (OpenAPI <c>SchedulePage</c>).

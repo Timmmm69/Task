@@ -7,7 +7,7 @@ namespace Task.Desktop.Personal;
 internal sealed class PersonalDatabase : IDisposable
 {
     internal const int ApplicationId = 0x54534B50;
-    internal const int CurrentSchemaVersion = 10;
+    internal const int CurrentSchemaVersion = 11;
     internal SqliteConnection Connection { get; }
 
     public PersonalDatabase(PersonalDataPaths paths, Action<string>? fault = null, bool restoring = false, int targetVersion = CurrentSchemaVersion)
@@ -158,6 +158,16 @@ internal sealed class PersonalDatabase : IDisposable
         if (version == 9 && targetVersion >= 10)
         {
             command.CommandText = PersonalWorkspaceMigration.WebLinks;
+            command.ExecuteNonQuery();
+            version = 10;
+        }
+        if (version == 10 && targetVersion >= 11)
+        {
+            command.CommandText = """
+                ALTER TABLE tasks ADD COLUMN scheduled_end_date TEXT
+                    CHECK (scheduled_end_date IS NULL OR (scheduled_date IS NOT NULL AND scheduled_end_date >= scheduled_date));
+                PRAGMA user_version=11;
+                """;
             command.ExecuteNonQuery();
         }
         command.CommandText = "SELECT value FROM personal_metadata WHERE key='PersonalActorId';";

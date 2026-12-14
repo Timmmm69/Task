@@ -167,7 +167,7 @@ public sealed partial class TodayViewModel
         var item = new CalendarItemViewModel(new DesktopScheduleItem(task.Id, DesktopScheduleItemType.Task, task.Title,
             date.Value, start, end, start is null, task.Card?.ProjectId, task.Status switch
             { DesktopTaskStatus.InProgress => "in_progress", DesktopTaskStatus.Review => "review", _ => "new" },
-            (DesktopCalendarPriority)task.Priority, task.RecurrenceSeriesId, task.Card?.Description), null, _timeZone);
+            (DesktopCalendarPriority)task.Priority, task.RecurrenceSeriesId, task.Card?.Description, task.Card?.ScheduledEndDate), null, _timeZone);
         if (!item.AppearsOn(_today, _timeZone)) return;
         if (start.HasValue) TimedItems = TimedItems.Append(item).OrderBy(i => i.Source.StartAtUtc).ToArray();
         else UntimedItems = UntimedItems.Append(item).ToArray();

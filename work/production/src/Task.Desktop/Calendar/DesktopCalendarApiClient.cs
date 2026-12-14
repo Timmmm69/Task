@@ -195,7 +195,7 @@ public sealed class DesktopCalendarApiClient : IDesktopCalendarApiClient
             || (p.IsAllDay && (p.StartAtUtc.HasValue || p.EndAtUtc.HasValue))
             || (type == DesktopScheduleItemType.CalendarEvent && !p.IsAllDay && p.StartAtUtc.HasValue != p.EndAtUtc.HasValue)
             || (p.StartAtUtc.HasValue && p.EndAtUtc < p.StartAtUtc)) return false;
-        item = new(p.ObjectId, type, p.Title, p.LocalDate, p.StartAtUtc, p.EndAtUtc, p.IsAllDay, p.ProjectId, p.Status!, priority, p.RecurrenceSeriesId, p.Description);
+        item = new(p.ObjectId, type, p.Title, p.LocalDate, p.StartAtUtc, p.EndAtUtc, p.IsAllDay, p.ProjectId, p.Status!, priority, p.RecurrenceSeriesId, p.Description, p.ScheduledEndDate);
         return true;
     }
 
@@ -338,7 +338,7 @@ public sealed class DesktopCalendarApiClient : IDesktopCalendarApiClient
     }
 
     private sealed class SchedulePagePayload { public List<ScheduleItemPayload?>? Items { get; init; } public string? NextCursor { get; init; } public DateTimeOffset? RangeStart { get; init; } public DateTimeOffset? RangeEnd { get; init; } }
-    private sealed class ScheduleItemPayload { public Guid? RecurrenceSeriesId { get; init; } public string? Description { get; init; } public Guid ObjectId { get; init; } public string? ItemType { get; init; } public string? Title { get; init; } public DateOnly LocalDate { get; init; } public DateTimeOffset? StartAtUtc { get; init; } public DateTimeOffset? EndAtUtc { get; init; } public bool IsAllDay { get; init; } public Guid? ProjectId { get; init; } public string? Status { get; init; } public string? Priority { get; init; } }
+    private sealed class ScheduleItemPayload { public DateOnly? ScheduledEndDate { get; init; } public Guid? RecurrenceSeriesId { get; init; } public string? Description { get; init; } public Guid ObjectId { get; init; } public string? ItemType { get; init; } public string? Title { get; init; } public DateOnly LocalDate { get; init; } public DateTimeOffset? StartAtUtc { get; init; } public DateTimeOffset? EndAtUtc { get; init; } public bool IsAllDay { get; init; } public Guid? ProjectId { get; init; } public string? Status { get; init; } public string? Priority { get; init; } }
     private sealed class EventPayload { public Guid Id { get; init; } public Guid OrganizationId { get; init; } public long Version { get; init; } public DateTimeOffset? CreatedAt { get; init; } public DateTimeOffset? UpdatedAt { get; init; } public Guid? ProjectId { get; init; } public string? Title { get; init; } public string? Description { get; init; } public DateOnly EventDate { get; init; } public bool IsAllDay { get; init; } public DateTimeOffset? StartAtUtc { get; init; } public DateTimeOffset? EndAtUtc { get; init; } public string? TimeZone { get; init; } public string? Status { get; init; } public List<AttendeePayload>? UserAttendees { get; init; } public List<AttendeePayload>? ContactAttendees { get; init; } }
     private sealed class DeletionReceiptPayload { public Guid ObjectId { get; init; } public string? ObjectType { get; init; } public long Version { get; init; } }
     private sealed class AttendeePayload { public Guid? UserAccountId { get; init; } public Guid? ContactId { get; init; } public string? Role { get; init; } public string? ResponseStatus { get; init; } public DateTimeOffset? RespondedAt { get; init; } }

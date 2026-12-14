@@ -20,7 +20,7 @@ public sealed partial class PostgresTaskReadStore : ITaskReadStore
         AND t.status NOT IN ('completed','cancelled')
         AND (
             o.created_by=$6 OR t.card_content->'assigneeIds' ? $6::text OR t.card_content->'watcherIds' ? $6::text
-            OR (t.start_at_utc IS NULL AND t.card_content->>'scheduledDate'=$9)
+            OR ($9 BETWEEN t.card_content->>'scheduledDate' AND COALESCE(t.card_content->>'scheduledEndDate',t.card_content->>'scheduledDate'))
             OR (t.start_at_utc < $8 AND (
                 t.start_at_utc >= $7
                 OR CASE WHEN t.card_content->>'plannedDurationMinutes' ~ '^[0-9]{1,5}$'

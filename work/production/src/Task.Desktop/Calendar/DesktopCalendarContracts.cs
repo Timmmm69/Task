@@ -16,7 +16,8 @@ public sealed record DesktopScheduleItem(
     string Status,
     DesktopCalendarPriority? Priority,
     Guid? RecurrenceSeriesId = null,
-    string? Description = null);
+    string? Description = null,
+    DateOnly? ScheduledEndDate = null);
 
 public sealed record DesktopSchedulePage(
     IReadOnlyList<DesktopScheduleItem> Items,

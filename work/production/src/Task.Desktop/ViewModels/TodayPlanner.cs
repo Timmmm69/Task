@@ -387,7 +387,7 @@ public sealed partial class TodayViewModel
         var queue = _activeTaskItems
             .Where(item => !scheduledIds.Contains(item.Id))
             .Where(item => Task.Domain.TaskRules.IsOverdue(item.Source.DeadlineAtUtc, item.Source.Card, now)
-                || !item.Source.StartAtUtc.HasValue && (item.Source.Card?.ScheduledDate is null || item.Source.Card.ScheduledDate <= _today))
+                || !item.Source.StartAtUtc.HasValue && (item.Source.Card?.ScheduledDate is null || item.Source.Card.ScheduledDate <= _today && item.Source.Card.ScheduledEndDate is null))
             .Select(item => TodayPlannerItemViewModel.FromTask(item, _timeZone, now))
             .OrderByDescending(item => item.IsOverdue)
             .ThenBy(item => item.Source is TaskItemViewModel task ? task.Source.DeadlineAtUtc : null)

@@ -133,10 +133,14 @@ public sealed class PostgresScheduleStore : IScheduleStore
     {
         var sql =
             """
-            SELECT o.id, t.title, t.status, t.priority, t.start_at_utc, t.deadline_at,
-                   r.series_id, r.local_date, r.template->>'description',
-                   (r.template->>'projectId')::uuid, s.definition->>'timeZone',
-                   (s.definition->>'localStartTime' IS NULL AND r.generated_task_version=o.version AND r.is_exception=false)
+            SELECT o.id, t.title, t.status, t.priority, t.start_at_utc,
+                   CASE WHEN t.card_content->>'scheduledDate' IS NOT NULL
+                       THEN t.start_at_utc + make_interval(mins => (t.card_content->>'plannedDurationMinutes')::int)
+                       ELSE t.deadline_at END,
+                   r.series_id, r.local_date, coalesce(t.card_content->>'description',r.template->>'description'),
+                   coalesce(t.card_content->>'projectId',r.template->>'projectId')::uuid, s.definition->>'timeZone',
+                   (s.definition->>'localStartTime' IS NULL AND r.generated_task_version=o.version AND r.is_exception=false),
+                   (t.card_content->>'scheduledEndDate')::date, (t.card_content->>'scheduledDate')::date
             FROM core.objects AS o
             INNER JOIN work.tasks AS t
                 ON t.organization_id = o.organization_id AND t.id = o.id
@@ -144,7 +148,10 @@ public sealed class PostgresScheduleStore : IScheduleStore
             LEFT JOIN calendar.recurrence_series s ON s.organization_id=r.organization_id AND s.id=r.series_id
             WHERE o.organization_id = $1 AND o.object_type = 'task' AND o.lifecycle_state = 'active'
               AND (
-                  (t.start_at_utc IS NOT NULL AND t.deadline_at IS NOT NULL AND
+                  (t.card_content->>'scheduledDate' <= to_char($2 AT TIME ZONE 'UTC' + interval '1 day','YYYY-MM-DD')
+                   AND coalesce(t.card_content->>'scheduledEndDate', t.card_content->>'scheduledDate')
+                       >= to_char($3 AT TIME ZONE 'UTC' - interval '1 day','YYYY-MM-DD'))
+                  OR (t.start_at_utc IS NOT NULL AND t.deadline_at IS NOT NULL AND
                       t.start_at_utc < $2 AND t.deadline_at > $3)
                   OR (t.start_at_utc IS NOT NULL AND t.deadline_at IS NULL AND
                       t.start_at_utc >= $3 AND t.start_at_utc < $2)
@@ -186,7 +193,9 @@ public sealed class PostgresScheduleStore : IScheduleStore
                 reader.GetString(2),
                 ParsePriority(reader.GetString(3)),
                 reader.IsDBNull(6) ? null : reader.GetGuid(6),
-                reader.IsDBNull(8) ? null : reader.GetString(8)));
+                reader.IsDBNull(8) ? null : reader.GetString(8),
+                reader.IsDBNull(12) ? null : reader.GetFieldValue<DateOnly>(12),
+                reader.IsDBNull(13) ? null : reader.GetFieldValue<DateOnly>(13)));
         }
     }
 

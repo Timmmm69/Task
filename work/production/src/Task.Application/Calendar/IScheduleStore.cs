@@ -33,7 +33,9 @@ public sealed record ScheduleItemRow(
     string Status,
     ScheduleItemPriority? Priority,
     Guid? RecurrenceSeriesId = null,
-    string? Description = null);
+    string? Description = null,
+    DateOnly? ScheduledEndDate = null,
+    DateOnly? ScheduledDate = null);
 
 /// <summary>
 /// Read-only persistence port for the unified calendar schedule. Returns the

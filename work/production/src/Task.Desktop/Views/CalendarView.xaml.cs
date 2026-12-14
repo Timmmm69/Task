@@ -25,6 +25,24 @@ public partial class CalendarView : UserControl
     private DateOnly? _periodStart;
     private int? _weekPercent;
 
+    private async void RangeDropped(object sender, DragCompletedEventArgs e)
+    {
+        if (e.Canceled || sender is not Thumb { DataContext: CalendarRangeBar bar, Tag: var tag, Parent: Grid body }
+            || DataContext is not CalendarViewModel vm || body.ActualWidth <= 0) return;
+        var days = (int)Math.Round(e.HorizontalChange * bar.Span / (body.ActualWidth + 4));
+        if (days == 0 && tag == null) vm.SelectItemCommand.Execute(bar.Item);
+        else await vm.ShiftRangeAsync(bar, days, tag as string);
+    }
+
+    private async void RangeKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Left or Key.Right) || sender is not Button { DataContext: CalendarRangeBar bar }
+            || DataContext is not CalendarViewModel vm) return;
+        e.Handled = true;
+        await vm.ShiftRangeAsync(bar, e.Key == Key.Left ? -1 : 1,
+            Keyboard.Modifiers == ModifierKeys.Shift ? "start" : Keyboard.Modifiers == ModifierKeys.Control ? "end" : null);
+    }
+
     public CalendarView()
     {
         InitializeComponent();

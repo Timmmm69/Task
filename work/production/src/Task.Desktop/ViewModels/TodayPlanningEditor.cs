@@ -72,7 +72,7 @@ public sealed class TodayPlanningEditor : ViewModelBase
             }
             else start = null;
             var zoneId = before.ScheduleTimeZone ?? (TimeZoneInfo.TryConvertWindowsIdToIanaId(_zone.Id, out var iana) ? iana : _zone.Id);
-            card = card with { ScheduledDate = day, StartTimeLocal = time, ScheduleTimeZone = time.HasValue ? zoneId : null };
+            card = card with { ScheduledDate = day, ScheduledEndDate = before.ShiftedEnd(day), StartTimeLocal = time, ScheduleTimeZone = time.HasValue ? zoneId : null };
         }
         int? duration = null;
         if (!string.IsNullOrWhiteSpace(Duration))

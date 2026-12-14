@@ -75,15 +75,15 @@ public sealed partial class PersonalTaskStore
         {
             var card = task.Card;
             var start = task.StartAtUtc;
-            var date = start is { } instant ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, zone).DateTime) : card?.ScheduledDate;
+            var date = card?.ScheduledEndDate is not null ? card.ScheduledDate : start is { } instant ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, zone).DateTime) : card?.ScheduledDate;
             // A deadline is not a task start. Date-only tasks keep their calendar date.
             if (date is null) continue;
             var end = start is { } s && card?.PlannedDurationMinutes is { } minutes ? s.AddMinutes(minutes) : (DateTimeOffset?)null;
-            if (start is { } at ? at >= to || (end ?? at) < from : date < first || date > last) continue;
+            if (card?.ScheduledEndDate is not null ? !card.Intersects(first, last) : start is { } at ? at >= to || (end ?? at) < from : date < first || date > last) continue;
             using var relation = Command("SELECT series_id FROM personal_occurrences WHERE task_id=$task;", null, ("$task", task.Id.ToString("D")));
             var series = relation.ExecuteScalar() is string v ? Guid.Parse(v) : (Guid?)null;
             items.Add(new(task.Id, DesktopScheduleItemType.Task, task.Title, date.Value, start, end, start is null,
-                card?.ProjectId, TaskStatusCode(task.Status), (DesktopCalendarPriority)task.Priority, series, card?.Description));
+                card?.ProjectId, TaskStatusCode(task.Status), (DesktopCalendarPriority)task.Priority, series, card?.Description, card?.ScheduledEndDate));
         }
         foreach (var e in Events())
         {
