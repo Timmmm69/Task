@@ -81,6 +81,46 @@ public sealed class InventoryRecoveryWindowsTests
         const string note = "document.querySelector('[data-draft-field=note]')?.value === 'черновик'";
         const string catalog = "document.querySelector('#catMatName')?.value === 'порошок'";
         await Wait("first snapshot", () => ScriptIsTrue(ready));
+        var blank = Browser();
+        await Run("""
+            const field=document.querySelector('#materialSearch');
+            field.value='тест'; field.dispatchEvent(new Event('input',{bubbles:true}));
+            document.querySelector('[data-filter=attention]').click();
+            """);
+        // The renderer still handles messages, but the user has a blank page.
+        await Run("document.querySelector('main').style.display='none'");
+        view.Visibility = Visibility.Collapsed;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        view.Visibility = Visibility.Visible;
+        await Wait("visible inventory and filters after blank page", async () =>
+            Browser() != blank && await ScriptIsTrue(ready + " && document.querySelector('main').offsetHeight > 0 && document.querySelector('#materialSearch').value==='тест' && document.querySelector('[data-filter=attention]').classList.contains('active')"));
+        await Run("""
+            const field=document.querySelector('#materialSearch');
+            field.value='';field.dispatchEvent(new Event('input',{bubbles:true}));
+            document.querySelector('[data-filter=all]').click();
+            """);
+        window.Height = 330;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        await Run("window.scrollTo({top:60,behavior:'instant'})");
+        await Wait("scroll down", () => ScriptIsTrue("window.scrollY > 40"));
+        await Tasks.Task.Delay(250);
+        var scrolled = Browser();
+        window.Content = null;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        window.Content = view;
+        await Wait("restore scroll after unloading", async () => Browser() != scrolled &&
+            await ScriptIsTrue(ready + " && window.scrollY > 40"));
+        window.Height = 700;
+        var restored = Browser();
+        for (var i = 0; i < 100; i++)
+        {
+            view.Visibility = Visibility.Collapsed;
+            await Dispatcher.Yield(DispatcherPriority.Background);
+            view.Visibility = Visibility.Visible;
+            await Dispatcher.Yield(DispatcherPriority.Background);
+        }
+        await Wait("rapid tab switches", () => ScriptIsTrue(ready));
+        Assert.Same(restored, Browser());
         await Run("""
             document.querySelector('[data-action="open-receipt"]').click();
             const field = document.querySelector('[data-draft-field="note"]');

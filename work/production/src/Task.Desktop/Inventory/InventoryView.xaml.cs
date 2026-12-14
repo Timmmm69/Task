@@ -33,6 +33,7 @@ public partial class InventoryView : UserControl
     private DateTimeOffset _nextProbe;
     private DateTimeOffset? _replyDeadline;
     private int _attempts;
+    private long _probe;
     private bool _closed;
     private bool _recovering;
     private bool _unconfirmed;
@@ -78,6 +79,7 @@ public partial class InventoryView : UserControl
         _watchdog.Start();
         if (_browser is null) _ = OpenAsync();
         else if (_pageId is not null) Probe(refresh: true);
+        else _replyDeadline = DateTimeOffset.UtcNow + RequestTimeout;
     }
 
     private void OnRetry(object sender, RoutedEventArgs e)
@@ -286,14 +288,27 @@ public partial class InventoryView : UserControl
         if (pageId != _pageId) return true;
         switch (type.GetString())
         {
-            case "alive":
+            case "frame":
+                if (!CanDisplay || !root.TryGetProperty("probe", out var probe) || probe.GetInt64() != _probe) return true;
+                if (!root.TryGetProperty("visible", out var visible) || visible.ValueKind != JsonValueKind.True)
+                {
+                    Fail("inventory content not visible");
+                    return true;
+                }
+                if (_pageHasSnapshot && (_browser is not { IsVisible: true, ActualWidth: > 0, ActualHeight: > 0 } ||
+                    BrowserHost.ActualHeight <= 0 || BrowserHost.ActualWidth <= 0))
+                {
+                    Fail("inventory host not visible");
+                    return true;
+                }
+                if (_pageHasSnapshot) _attempts = 0;
                 _replyDeadline = null;
                 return true;
             case "healthy":
-                _attempts = 0;
-                _replyDeadline = null;
-                _nextProbe = DateTimeOffset.UtcNow.AddMinutes(1);
+                // A successful read need not mean the page is visible. Show the host
+                // before requesting frames, also when recovering from a hidden tab.
                 SetUnavailable(null);
+                if (CanDisplay) Probe(refresh: false);
                 return true;
             case "readFailed":
                 Fail("inventory read failed");
@@ -311,7 +326,7 @@ public partial class InventoryView : UserControl
     {
         _replyDeadline = DateTimeOffset.UtcNow.AddSeconds(8);
         _nextProbe = DateTimeOffset.UtcNow.AddMinutes(1);
-        Send(new { pageId = _pageId, probe = true, refresh });
+        Send(new { pageId = _pageId, probe = ++_probe, refresh });
     }
 
     private void Send(object message)
