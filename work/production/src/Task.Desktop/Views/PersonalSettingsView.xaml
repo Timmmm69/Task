@@ -40,6 +40,25 @@
         <views:WindowCloseSettingsView/>
        </StackPanel>
       </Border>
+      <Border Style="{StaticResource Management.Card}" Margin="0,0,0,16">
+       <StackPanel>
+        <TextBlock Text="Пароль личного пространства" Style="{StaticResource Management.Section}"/>
+        <TextBlock Text="Пароль защищает вход в приложение на этом компьютере. База и резервные копии не шифруются."
+                   Style="{StaticResource Personal.Airbnb.Muted}" Margin="0,0,0,18"/>
+        <WrapPanel>
+         <Button Click="OnPassword" Margin="0,0,10,10" AutomationProperties.AutomationId="PersonalPasswordButton">
+          <TextBlock><TextBlock.Style><Style TargetType="TextBlock">
+           <Setter Property="Text" Value="Установить пароль"/>
+           <Style.Triggers><DataTrigger Binding="{Binding PasswordEnabled,RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+            <Setter Property="Text" Value="Изменить пароль"/>
+           </DataTrigger></Style.Triggers>
+          </Style></TextBlock.Style></TextBlock>
+         </Button>
+         <Button Content="Отключить пароль" Click="OnDisablePassword" Margin="0,0,0,10"
+                 Visibility="{Binding PasswordEnabled,RelativeSource={RelativeSource AncestorType=Window},Converter={StaticResource Task.BooleanToVisibilityConverter}}"/>
+        </WrapPanel>
+       </StackPanel>
+      </Border>
       <Border Style="{StaticResource Management.Card}" Margin="0,0,0,16"><StackPanel><TextBlock Text="Резервная копия личного пространства" Style="{StaticResource Management.Section}"/><TextBlock Text="Задачи, проекты, расписание, контрагенты и ссылки. Сами файлы каталога копируйте отдельно." Style="{StaticResource Personal.Airbnb.Muted}" Margin="0,0,0,18"/><WrapPanel><Button Content="Создать копию" Click="OnBackup" Margin="0,0,10,10" AutomationProperties.AutomationId="PersonalBackupButton"/><Button Content="Восстановить из копии…" Click="OnRestore" Margin="0,0,0,10" AutomationProperties.AutomationId="PersonalRestoreButton"/></WrapPanel></StackPanel></Border><Border Style="{StaticResource Management.Card}" Margin="0,0,0,16"><StackPanel><TextBlock Text="Работа в фоне" Style="{StaticResource Management.Section}"/><TextBlock Text="Приложение продолжит работать без открытого окна. Вернуть окно можно значком в области уведомлений Windows." Style="{StaticResource Personal.Airbnb.Muted}" Margin="0,0,0,18"/><Button Content="Оставить приложение в фоне" Click="OnBackground" HorizontalAlignment="Left" IsEnabled="{Binding DataContext.BackgroundAvailable,RelativeSource={RelativeSource AncestorType=Window}}"/></StackPanel></Border>
 
       <Border Style="{StaticResource Management.Card}" Margin="0,0,0,16">

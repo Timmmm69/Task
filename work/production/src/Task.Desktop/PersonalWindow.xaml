@@ -12,6 +12,7 @@
             </CollectionViewSource>
         </ResourceDictionary></Window.Resources>
     <Grid>
+    <Grid x:Name="PersonalContent">
         <Grid.RowDefinitions><RowDefinition Height="{DynamicResource Task.Shell.HeaderGridLength}"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="{DynamicResource Task.Shell.FooterGridLength}"/></Grid.RowDefinitions>
         <Grid.ColumnDefinitions><ColumnDefinition Width="{Binding ActualWidth,ElementName=RootWindow,Converter={StaticResource Task.ShellNavigationWidthConverter}}"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <Border Grid.RowSpan="4" Style="{StaticResource Task.Shell.NavigationSurface}">
@@ -51,7 +52,7 @@
             </Grid>
         </Border>
         <Border x:Name="HeaderRegion" Grid.Column="1" Style="{StaticResource Task.Shell.HeaderSurface}">
-            <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <StackPanel VerticalAlignment="Center" Margin="0,0,12,0"><TextBlock Text="{Binding SelectedSection.Title}" Style="{StaticResource Task.Shell.PageTitle}" AutomationProperties.HeadingLevel="Level1"/>
                     <TextBlock TextWrapping="Wrap" Language="ru-RU"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Task.Shell.StatusText}">
                         <Setter Property="Text" Value="{Binding SelectedSection.SupportingText}"/>
@@ -73,6 +74,11 @@
                     <Ellipse Width="9" Height="9" Fill="{DynamicResource Task.Brush.Semantic.Success}" Margin="0,0,7,0"/>
                     <TextBlock Text="На этом компьютере" Style="{StaticResource Task.Shell.StatusText}"/>
                 </StackPanel>
+                <Button x:Name="LockButton" Grid.Column="4" Style="{StaticResource Personal.Header.Icon}" Margin="8,0,0,0"
+                        Visibility="{Binding PasswordEnabled,ElementName=RootWindow,Converter={StaticResource Task.BooleanToVisibilityConverter}}"
+                        Click="OnLock" AutomationProperties.AutomationId="PersonalLockButton" ToolTip="Заблокировать личное пространство" AutomationProperties.Name="Заблокировать личное пространство">
+                    <Path Data="{StaticResource Task.Icon.Lock}" Width="20" Height="20" Stretch="Uniform" Fill="{Binding Foreground,RelativeSource={RelativeSource AncestorType=Button}}"/>
+                </Button>
                 <Button x:Name="PersonalNotificationsButton" Grid.Column="3" Click="OnNotifications" Style="{StaticResource Personal.Header.Icon}" IsEnabled="{Binding CanNavigate}" ToolTip="Уведомления" AutomationProperties.Name="Уведомления"><Path Data="{StaticResource Task.Icon.Notifications}" Width="20" Height="20" Stretch="Uniform" Fill="{Binding Foreground,RelativeSource={RelativeSource AncestorType=Button}}"/></Button>
             </Grid>
         </Border>
@@ -90,4 +96,6 @@
         <Grid x:Name="PaletteOverlay" Grid.RowSpan="4" Grid.ColumnSpan="2" Visibility="Collapsed" Panel.ZIndex="100" Background="#66000000" MouseLeftButtonDown="OnPaletteBackdrop">
             <views:CommandPaletteView x:Name="PaletteSurface" MaxWidth="760" MaxHeight="640" Margin="24" VerticalAlignment="Center" DataContext="{Binding Palette}" MouseLeftButtonDown="OnPaletteSurface"/>
         </Grid>    </Grid>
+        <ContentControl x:Name="LockScreen" Visibility="Collapsed" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+    </Grid>
 </Window>

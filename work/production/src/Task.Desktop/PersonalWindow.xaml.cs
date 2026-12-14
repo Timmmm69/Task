@@ -19,6 +19,47 @@ public partial class PersonalWindow : Window
         }
     }
 
+    private PersonalPassword? _password;
+    public static readonly DependencyProperty PasswordEnabledProperty =
+        DependencyProperty.Register(nameof(PasswordEnabled), typeof(bool), typeof(PersonalWindow));
+    public bool PasswordEnabled => (bool)GetValue(PasswordEnabledProperty);
+    private bool Locked => LockScreen.Content != null;
+
+    internal void ConfigurePassword(PersonalPassword password)
+    {
+        _password = password;
+        SetValue(PasswordEnabledProperty, password.Enabled);
+    }
+
+    internal void ManagePassword(bool disable)
+    {
+        if (_password == null || Locked) return;
+        var action = disable ? PasswordAction.Disable : PasswordEnabled ? PasswordAction.Change : PasswordAction.Create;
+        if (new PersonalPasswordForm(_password, action).InWindow(this).ShowDialog() == true)
+            SetValue(PasswordEnabledProperty, !disable);
+    }
+
+    private void OnLock(object sender, RoutedEventArgs e)
+    {
+        if (_password == null || !PasswordEnabled || Locked) return;
+        var form = new PersonalPasswordForm(_password, PasswordAction.Unlock);
+        form.Completed += () =>
+        {
+            LockScreen.Content = null;
+            LockScreen.Visibility = Visibility.Collapsed;
+            PersonalContent.IsEnabled = true;
+            PersonalContent.Visibility = Visibility.Visible;
+            LockButton.Focus();
+            Reconcile();
+        };
+        Infrastructure.PersonalSelect.CloseOpenDropdown(this);
+        _toast?.Clear();
+        PersonalContent.IsEnabled = false;
+        PersonalContent.Visibility = Visibility.Collapsed;
+        LockScreen.Content = form;
+        LockScreen.Visibility = Visibility.Visible;
+    }
+
     public event Action? SwitchModeRequested;
     internal event Action? BackupRequested;
     internal event Action? RestoreRequested;
@@ -91,7 +132,7 @@ public partial class PersonalWindow : Window
                 if (model.Calendar is { } calendar) await calendar.ActivateAsync();
                 if (_closed || model.IsDisposed) return;
                 if (_enableWindowsIntegrations) { Reconcile(); _schedulerTimer.Start(); }
-                if (Environment.GetCommandLineArgs().Contains("--background") && _windowsNotifications?.IsAvailable == true) Hide();
+                if (!PasswordEnabled && Environment.GetCommandLineArgs().Contains("--background") && _windowsNotifications?.IsAvailable == true) Hide();
             }
             catch (OperationCanceledException) when (_closed || model.IsDisposed) { }
         };
@@ -171,7 +212,7 @@ public partial class PersonalWindow : Window
     }
     private void ActivatePersonalNotification(Guid id, string action)
     {
-        if (_closed || _model.IsDisposed) return;
+        if (_closed || _model.IsDisposed || Locked) return;
         try
         {
             if (action == "snooze") _model.Planning?.Snooze(id, useDefault: true);
@@ -187,7 +228,7 @@ public partial class PersonalWindow : Window
     }
     private void Reconcile()
     {
-        if (_model.IsDisposed || !_enableWindowsIntegrations) return;
+        if (_model.IsDisposed || !_enableWindowsIntegrations || Locked) return;
         if (_shell.Workday is { } workday) _ = workday.TickAsync(message => _windowsNotifications?.SubmitMessage("Итог дня", message) == true);
         _model.Planning?.Reconcile();
         try
@@ -274,6 +315,7 @@ public partial class PersonalWindow : Window
     private void OnNotifications(object sender, RoutedEventArgs e) => Navigate("notifications");
     private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (Locked) return;
         if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control) { OpenPalette(); e.Handled = true; }
         else if (_shell.Palette.IsOpen) { if (e.Key == Key.Escape) { _shell.Palette.Close(); e.Handled = true; } return; }
         else if (e.Key == Key.Escape && Infrastructure.PersonalSelect.CloseOpenDropdown(this)) e.Handled = true;

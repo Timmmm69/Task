@@ -114,6 +114,7 @@ internal sealed class PersonalApplicationContext(
     private PersonalStoreOwnership? _ownership;
     private readonly PersonalDataPaths _paths = new(dataRoot);
     private bool _disposed;
+    private readonly PersonalPassword _password = new(new PersonalDataPaths(dataRoot), TimeProvider.System);
     private PersonalBackupService BackupService => new(_paths, _ownership ?? throw new PersonalStoreBusyException());
     public ApplicationMode Mode => ApplicationMode.Personal;
     public event Action? ReadyToPersistMode;
@@ -128,11 +129,41 @@ internal sealed class PersonalApplicationContext(
         try
         {
             _ownership = PersonalStoreOwnership.Acquire(_paths);
-            Open();
-            ShowPersonal();
         }
-        catch (Exception error) { ShowRecovery(error); }
+        catch (Exception error)
+        {
+            ShowRecovery(error);
+            return global::System.Threading.Tasks.Task.CompletedTask;
+        }
+
+        // Do not expose recovery or backup actions before authentication.
+        try
+        {
+            if (_password.Enabled)
+            {
+                var form = new PersonalPasswordForm(_password, PasswordAction.Unlock);
+                var login = form.InWindow();
+                form.Completed += OpenWorkspace;
+                form.Cancel.Content = "В рабочий режим";
+                form.Cancel.Click += (_, _) => corporate();
+                Show(login);
+            }
+            else OpenWorkspace();
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or System.IO.InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            global::System.Windows.MessageBox.Show("Не удалось прочитать настройки пароля. Проверьте папку личных данных.",
+                "Личное пространство");
+            if (StartupCancelled is { } cancel) cancel();
+            else shutdown();
+        }
         return global::System.Threading.Tasks.Task.CompletedTask;
+    }
+
+    private void OpenWorkspace()
+    {
+        try { Open(); ShowPersonal(); }
+        catch (Exception error) { ShowRecovery(error); }
     }
     private void Open(bool restoring = false) => _model = new(dataRoot, null, _ownership, restoring, usage => analytics?.Record(usage, Mode));
     private void CloseModel() { _model?.Dispose(); _model = null; }
@@ -141,6 +172,7 @@ internal sealed class PersonalApplicationContext(
         var viewState = new Infrastructure.ViewStateStore(dataRoot, "personal",
             _model!.Store.LocalActorId, Infrastructure.ViewState.DeviceNamespace);
         var window = new PersonalWindow(_model, enableWindowsIntegrations: true, viewState: viewState);
+        window.ConfigurePassword(_password);
         Infrastructure.ViewState.Attach(window, viewState);
         window.SwitchModeRequested += switchMode;
         window.BackupRequested += Backup;

@@ -304,6 +304,9 @@
       "status": "done",
       "progress": 100,
       "evidence": [
+        "work/production/src/Task.Desktop/Personal/PersonalPassword.cs",
+        "work/production/tests/Task.Desktop.Tests/Personal/PersonalPasswordTests.cs",
+        "work/production/tests/Task.Desktop.Tests/ApplicationModeStartupTests.cs",
         "work/production/src/Task.Desktop/AuthWindow.xaml",
         "outputs/20260823_task_desktop_auth_e2e_hardening_0.1.0",
         "outputs/20260906_desk01_safe_desktop_auth_1.0.0",
@@ -313,8 +316,8 @@
         "outputs/20261006_personal_planning_1.0.0/validation-report.md",
         "outputs/20261110_corporate_shell_stage1_1.0.0/validation-report.md"
       ],
-      "note": "Полный Windows auth-сценарий и эксплуатационная выдача учётных записей закрыты. First connection, login и fail-closed bootstrap приведены к Direction 2; auth/security gate прошёл 1749 тестов на PostgreSQL 16 без failed/skipped. 2026-10-05: добавлены разделённые Personal/Corporate contexts, fail-safe mode preference и guard переключения; 28 новых сценариев проверяют startup, отсутствие корпоративных вызовов в Personal, сохранность draft при Cancel и disposal. Personal теперь хранит задачи локально в отдельной SQLite БД; вход и сервер для Personal не нужны. Live corporate DB/deployment и полная изоляция системной сети отдельно не подтверждены. 2026-10-06: Personal context включает локальные projects/calendar/recurrence/reminders, disposal и draft guard всех новых форм; Corporate sessions и execution context сохранены. Итоговый gate 1818 PASS / 4 SKIP. 2026-11-10: Этап 1/6: первый сервер, вход, смена пароля, восстановление сессии, bootstrap и выбор режима оформлены на общих ресурсах Personal. WPF 1120×700 и 800×480 с фикстурами; живой сервер не проверялся.",
-      "updated_at": "2026-11-10",
+      "note": "Полный Windows auth-сценарий и эксплуатационная выдача учётных записей закрыты. First connection, login и fail-closed bootstrap приведены к Direction 2; auth/security gate прошёл 1749 тестов на PostgreSQL 16 без failed/skipped. 2026-10-05: добавлены разделённые Personal/Corporate contexts, fail-safe mode preference и guard переключения; 28 новых сценариев проверяют startup, отсутствие корпоративных вызовов в Personal, сохранность draft при Cancel и disposal. Personal теперь хранит задачи локально в отдельной SQLite БД; вход и сервер для Personal не нужны. Live corporate DB/deployment и полная изоляция системной сети отдельно не подтверждены. 2026-10-06: Personal context включает локальные projects/calendar/recurrence/reminders, disposal и draft guard всех новых форм; Corporate sessions и execution context сохранены. Итоговый gate 1818 PASS / 4 SKIP. 2026-11-10: Этап 1/6: первый сервер, вход, смена пароля, восстановление сессии, bootstrap и выбор режима оформлены на общих ресурсах Personal. WPF 1120×700 и 800×480 с фикстурами; живой сервер не проверялся. 2026-12-15. Добавлен необязательный пароль личного пространства и ручная блокировка. Windows-тест проверяет вход до открытия базы и сохранение черновика после разблокировки. Целевой прогон прошёл 91 из 91 проверки.",
+      "updated_at": "2026-12-15",
       "priority": 3,
       "dependencies": [
         "API-01",

@@ -252,6 +252,45 @@ public sealed class ApplicationModeStartupTests : IDisposable
     }
 
     [Fact]
+    public async global::System.Threading.Tasks.Task Personal_PasswordGatesStartupAndManualUnlockPreservesDraft()
+    {
+        new ApplicationModePreference(_directory).Save(ApplicationMode.Personal);
+        var paths = new PersonalDataPaths(_directory);
+        const string password = "test-password";
+        Assert.Null(new PersonalPassword(paths, TimeProvider.System).Change(null, password, password));
+        using var process = Launch();
+        try
+        {
+            var login = await WaitForWindow(process, "Личное пространство");
+            await Submit(login, "wrong");
+            await WaitFor(login, ByName("Неверный пароль.", ControlType.Text));
+            Assert.False(File.Exists(paths.DatabasePath));
+            await Submit(login, password);
+            var window = await WaitForWindow(process, "Варава Дент — личное пространство");
+            await SelectNavigation(window, "inbox");
+            var capture = await WaitFor(window, ById("PersonalCaptureText"));
+            var input = (ValuePattern)capture.GetCurrentPattern(ValuePattern.Pattern);
+            input.SetValue("Черновик");
+            await Invoke(window, "PersonalLockButton");
+            await Submit(window, "wrong");
+            await WaitFor(window, ByName("Неверный пароль.", ControlType.Text));
+            Assert.True(capture.Current.IsOffscreen);
+            await Submit(window, password);
+            var restored = await WaitFor(window, ById("PersonalCaptureText"));
+            Assert.Equal("Черновик", ((ValuePattern)restored.GetCurrentPattern(ValuePattern.Pattern)).Current.Value);
+        }
+        finally { Stop(process); }
+
+        static async global::System.Threading.Tasks.Task Submit(AutomationElement owner, string value)
+        {
+            var field = await WaitFor(owner, ById("PersonalCurrentPassword"));
+            Assert.True(field.Current.IsPassword);
+            ((ValuePattern)field.GetCurrentPattern(ValuePattern.Pattern)).SetValue(value);
+            await Invoke(owner, "PersonalSubmitPassword");
+        }
+    }
+
+    [Fact]
     public async global::System.Threading.Tasks.Task Personal_ExitCancelledKeepsUnsavedCapture()
     {
         new ApplicationModePreference(_directory).Save(ApplicationMode.Personal);

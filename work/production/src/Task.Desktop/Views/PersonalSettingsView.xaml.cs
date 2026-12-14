@@ -17,6 +17,9 @@ public partial class PersonalSettingsView : UserControl
         Validation.AddErrorHandler(this, (_, _) => Dispatcher.BeginInvoke(UpdateInputValidation));
         SettingsTabs.SelectionChanged += (_, _) => Dispatcher.BeginInvoke(UpdateInputValidation);
     }
+    private void OnPassword(object sender, RoutedEventArgs e) => (Window.GetWindow(this) as PersonalWindow)?.ManagePassword(false);
+    private void OnDisablePassword(object sender, RoutedEventArgs e) => (Window.GetWindow(this) as PersonalWindow)?.ManagePassword(true);
+
     private void UpdateInputValidation()
     {
         var invalid = HasInvalidInput(this);
