@@ -48,8 +48,21 @@ public sealed partial class PersonalPlanningViewModel : ViewModelBase, IDisposab
         _store = store; _clock = clock ?? TimeProvider.System; _scheduler = new(store, _clock); _trigger = Triggers[0];
         _offset = store.WorkspaceSettings().DefaultReminderOffsetMinutes.ToString(CultureInfo.InvariantCulture);
         _defaultOffset = _offset;
+        ProjectFiles = new(new PersonalWorkClient(store));
+        ProjectFiles.OpenObjectRequested += (type, id) => OpenObjectRequested?.Invoke(type, id);
+        ProjectFiles.VersionConfirmed += (id, version) =>
+        {
+            if (SelectedProject is not { } selected || selected.Id != id || selected.Version == version) return;
+            // Refresh the project itself rather than applying a new version to an old editor draft.
+            Projects = _store.Projects();
+            FilterProjects();
+        };
+        ProjectFiles.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ProjectFiles.IsBusy)) Notify();
+        };
         RefreshCommand = new((_, _) => ReloadPlanningAsync(), _ => !IsBusy);
-        NewProjectCommand = new((_, _) => { EditProject(null); return System.Threading.Tasks.Task.CompletedTask; }, _ => !IsBusy && !IsProjectEditing);
+        NewProjectCommand = new((_, _) => { EditProject(null); return System.Threading.Tasks.Task.CompletedTask; }, _ => CanSelectProject);
         TrashProjectCommand = new((_, _) => Run(() =>
         {
             var project = SelectedProject!;
@@ -57,7 +70,7 @@ public sealed partial class PersonalPlanningViewModel : ViewModelBase, IDisposab
             Refresh();
             ProjectsChanged?.Invoke();
         }, "Проект перемещён в корзину."), _ => CanTrashProject);
-        EditProjectCommand = new((_, _) => { EditProject(SelectedProject); return System.Threading.Tasks.Task.CompletedTask; }, _ => !IsBusy && !IsProjectEditing && SelectedProject is not null);
+        EditProjectCommand = new((_, _) => { EditProject(SelectedProject); return System.Threading.Tasks.Task.CompletedTask; }, _ => CanSelectProject && SelectedProject is not null);
         SaveProjectCommand = new((_, _) => Run(SaveProject), _ => !IsBusy && IsProjectEditing);
         CancelProjectCommand = new((_, _) => { IsProjectEditing = false; FilterProjects(); return System.Threading.Tasks.Task.CompletedTask; }, _ => !IsBusy);
         OpenProjectTaskCommand = new((p, _) => { if (p is PersonalTaskItem task) OpenObjectRequested?.Invoke("task", task.Source.Id); return System.Threading.Tasks.Task.CompletedTask; }, p => CanSelectProject && p is PersonalTaskItem task && RelatedProjectTasks.Contains(task));
@@ -80,7 +93,17 @@ public sealed partial class PersonalPlanningViewModel : ViewModelBase, IDisposab
     public IReadOnlyList<PersonalReminderTarget> Targets { get => _targets; private set => SetProperty(ref _targets, value); }
     public IReadOnlyList<PersonalReminderItem> Reminders { get => _reminders; private set => SetProperty(ref _reminders, value); }
     public IReadOnlyList<PersonalNotification> Notifications { get => _notifications; private set => SetProperty(ref _notifications, value); }
-    public PersonalProject? SelectedProject { get => _selectedProject; set { if (IsProjectEditing) return; if (SetProperty(ref _selectedProject, value)) UpdateProjectDetails(); Notify(); } }
+    public PersonalProject? SelectedProject
+    {
+        get => _selectedProject;
+        set
+        {
+            // WPF clears selection while ItemsSource is being replaced after a link write.
+            if (IsProjectEditing || _filteringProjects && value is null && VisibleProjects.Count > 0) return;
+            if (SetProperty(ref _selectedProject, value)) UpdateProjectDetails();
+            Notify();
+        }
+    }
     public PersonalReminderTarget? Target { get => _target; set { if (_refreshingReminderTargets) return; SetProperty(ref _target, value); Notify(); } }
     public PersonalReminderItem? SelectedReminder { get => _selectedReminder; set { SetProperty(ref _selectedReminder, value); Notify(); } }
     public PersonalNotification? SelectedNotification { get => _selectedNotification; set { SetProperty(ref _selectedNotification, value); OnPropertyChanged(nameof(SelectedNotificationRow)); RaiseNotificationState(); Notify(); } }
@@ -232,8 +255,9 @@ public sealed partial class PersonalPlanningViewModel : ViewModelBase, IDisposab
         { Message = "Локальный планировщик повторит попытку. " + e.Message; }
     }
     internal IReadOnlyList<ModeSwitchEditor> InspectDrafts() =>
-    [new("Личный проект", () => IsProjectEditing, () => IsBusy, SaveProjectCommand),
+    [new("Файлы проекта", () => ProjectFiles.HasInput || ProjectFiles.Choosing, () => ProjectFiles.IsWriting, null),
+        new("Личный проект", () => IsProjectEditing, () => IsBusy, SaveProjectCommand),
         new("Личное напоминание", () => Target is not null || AbsoluteTime.Length != 0 || OffsetMinutes != _defaultOffset, () => IsBusy, AddReminderCommand)];
     private void Notify() { OnPropertyChanged(nameof(CanTrashProject)); foreach (var command in Commands) command?.RaiseCanExecuteChanged(); OnPropertyChanged(nameof(CanSelectProject)); OnPropertyChanged(nameof(ShowProjectEmpty)); }
-    public void Dispose() { foreach (var command in Commands) command.Dispose(); }
+    public void Dispose() { ProjectFiles.Dispose(); foreach (var command in Commands) command.Dispose(); }
 }

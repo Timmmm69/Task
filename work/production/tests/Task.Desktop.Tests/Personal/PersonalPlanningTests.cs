@@ -164,6 +164,103 @@ public sealed class PersonalPlanningTests : IDisposable
     }
 
     [Fact]
+    public void ProjectLinks_MigrationPreservesCatalogTreeAndLocationsAndRollsBackOnFailure()
+    {
+        var folder = Guid.NewGuid();
+        var file = Guid.NewGuid();
+        using (var previous = new PersonalDatabase(Paths, targetVersion: 9))
+        {
+            using var command = previous.Connection.CreateCommand();
+            command.CommandText = """
+                INSERT INTO personal_catalog VALUES($folder,2,'Root','virtual_folder',NULL,NULL,'active','2026-01-01');
+                INSERT INTO personal_catalog VALUES($file,3,'Document','file_reference',NULL,$folder,'active','2026-01-01');
+                INSERT INTO personal_file_locations VALUES($location,$file,'C:\Docs\document.pdf');
+                """;
+            command.Parameters.AddWithValue("$folder", folder.ToString("D"));
+            command.Parameters.AddWithValue("$file", file.ToString("D"));
+            command.Parameters.AddWithValue("$location", Guid.NewGuid().ToString("D"));
+            command.ExecuteNonQuery();
+        }
+        Assert.Throws<IOException>(() => new PersonalDatabase(Paths, stage =>
+        {
+            if (stage == "migration-commit") throw new IOException();
+        }));
+        Assert.Equal(9, PersonalDatabaseValidation.ValidateFile(Paths.DatabasePath));
+        using var store = Open();
+        Assert.Equal(folder, store.CatalogItem(file)!.ParentId);
+        Assert.Equal(3, store.CatalogItem(file)!.Version);
+        Assert.Equal(@"C:\Docs\document.pdf", store.PersonalLocation(file)!.RawPath);
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task ProjectLinks_AttachRenameRelocateAndUnlinkWithoutDeletingFiles()
+    {
+        Directory.CreateDirectory(_root);
+        var path = Path.Combine(_root, "contract.pdf");
+        var moved = Path.Combine(_root, "renamed.pdf");
+        File.WriteAllText(path, "original");
+        using var store = Open();
+        var project = store.SaveProject(new(Guid.Empty, 0, "Files", null, DesktopProjectStatus.Active, null, null));
+        using var vm = new PersonalPlanningViewModel(store);
+        var files = vm.ProjectFiles;
+        Assert.True(files.CanAttachPaths);
+        await files.AttachPathsCommand.ExecuteAsync(new[] { path, _root, path });
+        Assert.Equal(2, files.Items.Count);
+        Assert.Equal(3, vm.SelectedProject!.Version);
+        Assert.Contains(files.Items, row => row.Catalog?.ItemType == "folder_reference");
+        files.Selected = files.Items.Single(row => row.Catalog?.ItemType == "file_reference");
+        var id = files.Selected.Link.TargetObjectId;
+        files.BeginInput(rename: true);
+        files.Input = "Договор";
+        await files.SubmitCommand.ExecuteAsync();
+        Assert.Equal("Договор", store.CatalogItem(id)!.Name);
+        File.Move(path, moved);
+        files.BeginInput(relocate: true);
+        files.Input = moved;
+        await files.SubmitCommand.ExecuteAsync();
+        Assert.Equal(moved, store.PersonalLocation(id)!.RawPath);
+        await files.RemoveCommand.ExecuteAsync(files.Selected);
+        Assert.Single(files.Items);
+        Assert.Equal("original", File.ReadAllText(moved));
+        Assert.Equal(2, store.Catalog().Count);
+        Assert.Equal(vm.SelectedProject.Version, store.Projects().Single(p => p.Id == project.Id).Version);
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task ProjectLinks_WebsitesAreValidatedDeduplicatedAndSurviveRestart()
+    {
+        const string address = "https://example.org/data?a=1";
+        using (var store = Open())
+        {
+            store.SaveProject(new(Guid.Empty, 0, "A", null, DesktopProjectStatus.Active, null, null));
+            using var vm = new PersonalPlanningViewModel(store);
+            var files = vm.ProjectFiles;
+            foreach (var invalid in new[] { "file:///C:/file", "javascript:alert(1)", "https://user:secret@example.org", "ftp://example.org" })
+            {
+                files.BeginInput();
+                files.Input = invalid;
+                await files.SubmitCommand.ExecuteAsync();
+                Assert.Empty(files.Items);
+            }
+            for (var n = 0; n < 2; n++)
+            {
+                files.BeginInput();
+                files.Input = address;
+                await files.SubmitCommand.ExecuteAsync();
+                Assert.Equal(address, Assert.Single(files.Items).Website);
+            }
+            var second = store.SaveProject(new(Guid.Empty, 0, "B", null, DesktopProjectStatus.Active, null, null));
+            vm.Refresh();
+            vm.SelectedProject = second;
+            Assert.Empty(files.Items);
+            Assert.Empty(files.Input);
+        }
+        using var reopened = Open();
+        Assert.Equal(address, Assert.Single(reopened.Catalog()).WebUrl);
+        Assert.Single(reopened.PersonalLinks(reopened.Projects().Single(p => p.Name == "A").Id).Items);
+    }
+
+    [Fact]
     public void Projects_CreateEditStatusLifecycleAndTaskRelationSurviveRestart()
     {
         PersonalProject project; DesktopTaskDto task;

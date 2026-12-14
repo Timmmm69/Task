@@ -11,19 +11,22 @@ namespace Task.Desktop.Work;
 public sealed record DesktopCatalogItem(Guid Id, long Version, string Name, string ItemType,
     string? Description, string? FileExtension, string LifecycleState, Guid? ParentId = null)
 {
+    public string? WebUrl { get; init; }
     public string DeleteLabel => ItemType switch
     {
+        "web_link" => "Удалить ссылку на сайт",
         "file_reference" => "Удалить ссылку на файл",
         "folder_reference" => "Удалить ссылку на папку",
         _ => "Удалить папку из каталога"
     };
     public string DeletedLabel => ItemType switch
     {
+        "web_link" => "Ссылка на сайт удалена",
         "file_reference" => "Ссылка на файл удалена",
         "folder_reference" => "Ссылка на папку удалена",
         _ => "Папка удалена из каталога"
     };
-    public string ItemTypeLabel => ItemType switch { "virtual_folder" => "Виртуальная папка", "folder_reference" => "Папка на диске", _ => "Файл" };
+    public string ItemTypeLabel => ItemType switch { "web_link" => "Сайт", "virtual_folder" => "Виртуальная папка", "folder_reference" => "Папка на диске", _ => "Файл" };
 }
 public sealed record DesktopContact(Guid Id, long Version, string DisplayName, string FirstName,
     string? LastName, string? Notes, string Status, string LifecycleState)
@@ -516,7 +519,7 @@ public sealed partial class DesktopWorkApiClient : IDesktopWorkApiClient
     private static long? ReadVersion(string? tag) => tag is { Length: >= 4 } && tag.StartsWith("\"v", StringComparison.Ordinal) && tag.EndsWith('"') && long.TryParse(tag.AsSpan(2, tag.Length - 3), out var value) ? value : null;
     private static string? Text(JsonNode n, string name) => n[name]?.GetValue<string>();
     private static DesktopCatalogItem? MapCatalog(JsonNode n) => Guid.TryParse(Text(n, "id"), out var id) && n["version"]?.GetValue<long>() is > 0 and var version && Text(n, "name") is { Length: > 0 } name && Text(n, "itemType") is { Length: > 0 } type
-        ? new(id, version, name, type, Text(n, "description"), Text(n, "fileExtension"), Text(n, "lifecycleState") ?? "active", n["parentItemId"] is null ? null : Guid.Parse(Text(n, "parentItemId")!)) : null;
+        ? new(id, version, name, type, Text(n, "description"), Text(n, "fileExtension"), Text(n, "lifecycleState") ?? "active", n["parentItemId"] is null ? null : Guid.Parse(Text(n, "parentItemId")!)) { WebUrl = Text(n, "webUrl") } : null;
     private static DesktopContact? MapContact(JsonNode n) => Guid.TryParse(Text(n, "id"), out var id) && n["version"]?.GetValue<long>() is > 0 and var version && Text(n, "displayName") is { Length: > 0 } display && Text(n, "firstName") is { Length: > 0 } first
         ? new(id, version, display, first, Text(n, "lastName"), Text(n, "notes"), Text(n, "status") ?? "active", Text(n, "lifecycleState") ?? "active")
         { Profile = n["profile"] is { } profile ? Task.Application.ProductData.CounterpartyProfile.Parse(profile.ToJsonString()) : new() } : null;
@@ -525,7 +528,8 @@ public sealed partial class DesktopWorkApiClient : IDesktopWorkApiClient
     private static DesktopNotification? MapNotification(JsonNode n) => Guid.TryParse(Text(n, "id"), out var id) && n["version"]?.GetValue<long>() is > 0 and var version && Text(n, "notificationType") is { Length: > 0 } notificationType && Text(n, "title") is { Length: > 0 } title && Text(n, "body") is { } body && DateTimeOffset.TryParse(Text(n, "notBefore"), out var at)
         ? new(id, version, notificationType, title, body, Text(n, "severity") ?? "info", Text(n, "status") ?? "pending", Guid.TryParse(Text(n, "sourceObjectId"), out var source) ? source : null, at, DateEither(n, "expiresAt", "expires_at"), n["actionPayload"] is { } payload ? Text(payload, "sourceObjectType") : null, n["actionPayload"] is { } actions && Guid.TryParse(Text(actions, "reminderId"), out var reminder) ? reminder : null, DateEither(n, "deliveredAt", "delivered_at")) : null;
     private static DesktopFileLocation? MapLocation(JsonNode n) => Guid.TryParse(Text(n, "id"), out var id) && n["version"]?.GetValue<long>() is > 0 and var version && Text(n, "locationType") is { Length: > 0 } type && Text(n, "rawPath") is { Length: > 0 } path && n["canOpenOnDevice"] is JsonValue flag && flag.TryGetValue<bool>(out var canOpen)
-        ? new(id, version, type, path, canOpen) : null;
+        ? new(id, version, type, path, canOpen, Bool(n, "isPrimary") ?? false,
+            Bool(n, "isEnabled") ?? true, Int(n, "priority") ?? 0) : null;
     private static DesktopLifecycleItem? MapLifecycle(JsonNode n) => Guid.TryParse(Text(n, "objectId"), out var id) && Text(n, "objectType") is { Length: > 0 } type && Text(n, "title") is { Length: > 0 } title && n["version"]?.GetValue<long>() is > 0 and var version && Text(n, "lifecycleState") is { Length: > 0 } lifecycle && DateTimeOffset.TryParse(Text(n, "updatedAt"), out var updated)
         ? new(id, type, title, version, lifecycle, updated,
             DateEither(n, "archivedAt", "archived_at"), DateEither(n, "deletedAt", "deleted_at"),

@@ -41,24 +41,44 @@ public sealed partial class PersonalTaskStore
             ("$id", item.Id.ToString("D")), ("$version", item.Version), ("$now", Instant(_clock.GetUtcNow())));
         if (c.ExecuteNonQuery() != 1) throw new PersonalVersionConflictException();
     }
-    public IReadOnlyList<DesktopCatalogItem> Catalog() => Locked<IReadOnlyList<DesktopCatalogItem>>(() =>
+    public IReadOnlyList<DesktopCatalogItem> Catalog() => ReadCatalog(null);
+    internal DesktopCatalogItem? CatalogItem(Guid id) => ReadCatalog(id).SingleOrDefault();
+
+    private IReadOnlyList<DesktopCatalogItem> ReadCatalog(Guid? id) => Locked<IReadOnlyList<DesktopCatalogItem>>(() =>
     {
-        using var c = Command("SELECT id,version,name,item_type,description,lifecycle,parent_id FROM personal_catalog WHERE lifecycle='active' ORDER BY name,id;");
+        using var c = Command("SELECT id,version,name,item_type,description,lifecycle,parent_id,web_url FROM personal_catalog WHERE lifecycle='active' " +
+            (id.HasValue ? "AND id=$id" : "ORDER BY name,id"));
+        if (id.HasValue) c.Parameters.AddWithValue("$id", id.Value.ToString("D"));
         using var r = c.ExecuteReader(); var rows = new List<DesktopCatalogItem>();
-        while (r.Read()) rows.Add(new(Guid.Parse(r.GetString(0)), r.GetInt64(1), r.GetString(2), r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4), null, r.GetString(5), r.IsDBNull(6) ? null : Guid.Parse(r.GetString(6))));
+        while (r.Read()) rows.Add(new(Guid.Parse(r.GetString(0)), r.GetInt64(1), r.GetString(2), r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4), null, r.GetString(5), r.IsDBNull(6) ? null : Guid.Parse(r.GetString(6))) { WebUrl = r.IsDBNull(7) ? null : r.GetString(7) });
         return rows;
     });
-    public DesktopCatalogItem CreateCatalog(string name, string itemType, string? description, Guid? parentId = null) => Locked(() =>
+    internal DesktopCatalogItem RenameCatalog(Guid id, long version, string name) => Locked(() =>
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 500) throw new ArgumentException("Проверьте название.");
+        using var tx = _database.Connection.BeginTransaction();
+        var item = RequireWorkspaceObject(id, version, tx);
+        if (item.ObjectType != "catalog_item" || item.Lifecycle != "active") throw new PersonalTransitionException();
+        using var c = Command("UPDATE personal_catalog SET name=$name WHERE id=$id;", tx,
+            ("$name", name.Trim()), ("$id", id.ToString("D")));
+        c.ExecuteNonQuery();
+        BumpWorkspaceObject(item, tx);
+        tx.Commit();
+        return CatalogItem(id)!;
+    });
+
+    public DesktopCatalogItem CreateCatalog(string name, string itemType, string? description, Guid? parentId = null, string? webUrl = null) => Locked(() =>
     {
         name = name.Trim();
-        if (name.Length is < 1 or > 500 || description?.Length > 10000 || itemType is not ("file_reference" or "folder_reference" or "virtual_folder"))
+        if (name.Length is < 1 or > 500 || description?.Length > 10000 || itemType is not ("file_reference" or "folder_reference" or "virtual_folder" or "web_link")
+            || (itemType == "web_link" ? ProjectWebLink.Parse(webUrl) is null : webUrl is not null))
             throw new ArgumentException("Проверьте название и тип записи каталога.");
         using var tx = _database.Connection.BeginTransaction();
         ValidateCatalogParent(parentId, tx);
         var id = Guid.NewGuid();
-        using var c = Command("INSERT INTO personal_catalog(id,version,name,item_type,description,parent_id,updated_at) VALUES($id,1,$name,$type,$description,$parent,$now);", tx,
-            ("$id", id.ToString("D")), ("$name", name), ("$type", itemType), ("$description", description), ("$parent", parentId?.ToString("D")), ("$now", Instant(_clock.GetUtcNow())));
-        c.ExecuteNonQuery(); tx.Commit(); return new DesktopCatalogItem(id, 1, name, itemType, description, null, "active", parentId);
+        using var c = Command("INSERT INTO personal_catalog(id,version,name,item_type,description,parent_id,updated_at,web_url) VALUES($id,1,$name,$type,$description,$parent,$now,$url);", tx,
+            ("$id", id.ToString("D")), ("$name", name), ("$type", itemType), ("$url", webUrl), ("$description", description), ("$parent", parentId?.ToString("D")), ("$now", Instant(_clock.GetUtcNow())));
+        c.ExecuteNonQuery(); tx.Commit(); return new DesktopCatalogItem(id, 1, name, itemType, description, null, "active", parentId) { WebUrl = webUrl };
     });
     private void ValidateCatalogParent(Guid? parent, SqliteTransaction tx)
     {

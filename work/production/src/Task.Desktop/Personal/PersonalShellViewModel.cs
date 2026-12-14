@@ -141,6 +141,7 @@ public sealed partial class PersonalShellViewModel : ViewModelBase, IDisposable
         if (type == "task") _requestedTaskId = id;
         SelectedSection = Sections.First(s => s.Route == route);
         SelectRequestedTask();
+        if (type == "catalog_item") Workspace?.RevealProjectFile(id);
         if (type == "project" && Planning is { } planning) planning.SelectedProject = planning.Projects.FirstOrDefault(p => p.Id == id);
         if (type == "calendar_event" && Calendar is { } calendar) _ = calendar.OpenEventByIdAsync(id);
     }

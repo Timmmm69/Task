@@ -1,4 +1,3 @@
-using Microsoft.Win32;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -26,17 +25,13 @@ public partial class TaskDocumentsView : UserControl
     private void PickFiles(object sender, RoutedEventArgs e)
     {
         if (Model is not { CanAttachPaths: true } model) return;
-        var dialog = new OpenFileDialog { Title = "Прикрепить файлы", Multiselect = true, DereferenceLinks = false };
-        if (dialog.ShowDialog(Window.GetWindow(this)) == true && Model == model)
-            model.AttachPathsCommand.Execute(dialog.FileNames);
+        if (AttachmentPicker.Pick(this, folders: false) is { } paths && Model == model) model.AttachPathsCommand.Execute(paths);
     }
 
     private void PickFolders(object sender, RoutedEventArgs e)
     {
         if (Model is not { CanAttachPaths: true } model) return;
-        var dialog = new OpenFolderDialog { Title = "Прикрепить папки", Multiselect = true, DereferenceLinks = false };
-        if (dialog.ShowDialog(Window.GetWindow(this)) == true && Model == model)
-            model.AttachPathsCommand.Execute(dialog.FolderNames);
+        if (AttachmentPicker.Pick(this, folders: true) is { } paths && Model == model) model.AttachPathsCommand.Execute(paths);
     }
 
     private void ShowPath(object sender, RoutedEventArgs e)

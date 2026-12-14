@@ -93,7 +93,7 @@ internal static class ModeSwitchGuard
                 () => projects.ChangeMemberRoleCommand.IsExecuting || projects.RemoveMemberCommand.IsExecuting || projects.ArchiveProjectCommand.IsExecuting, null);
         }
         if (shell.Projects?.Files is { } files)
-            Add("Связь проекта с файлом", () => files.Choosing, () => files.AddCommand.IsExecuting || files.RemoveCommand.IsExecuting, null, unconfirmed: () => files.HasUnconfirmedMutation);
+            Add("Связь проекта с файлом", () => files.Choosing || files.HasInput, () => files.IsWriting, null, unconfirmed: () => files.HasUnconfirmedMutation);
         if (shell.Projects?.Contacts is { } contacts)
             Add("Связь проекта с контрагентом", () => contacts.Choosing, () => contacts.AddCommand.IsExecuting || contacts.RemoveCommand.IsExecuting, null, unconfirmed: () => contacts.HasUnconfirmedMutation);
         if (shell.Inbox is { } inbox)

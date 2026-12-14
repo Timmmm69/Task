@@ -6,23 +6,43 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="Task.BooleanToVisibilityConverter"/>
     </UserControl.Resources>
-    <StackPanel>
-        <Border Style="{StaticResource Task.Files.Header}" Padding="0,12">
-            <StackPanel>
-                <TextBlock Style="{StaticResource Task.Files.Title}"><Run Text="Файлы проекта ("/><Run Text="{Binding Items.Count, Mode=OneWay}"/><Run Text=")"/></TextBlock>
-                <TextBlock Text="Файлы и папки, связанные с проектом" Style="{StaticResource Task.Files.Hint}"/>
-            </StackPanel>
-        </Border>
-        <WrapPanel Margin="0,12,0,0">
-            <Button Content="Связать файл" Command="{Binding ChooseCommand}" Style="{StaticResource Task.Files.PrimaryAction}" AutomationProperties.AutomationId="ProjectChooseFile"/>
-            <Button Content="Обновить файлы" Command="{Binding RefreshCommand}" Style="{StaticResource Task.Files.Action}"/>
+    <StackPanel Background="Transparent" AllowDrop="True" DragOver="DragPaths" Drop="DropPaths">
+        <WrapPanel>
+            <Button Content="Прикрепить ▾" Click="ShowMenu" IsEnabled="{Binding CanChoose}"
+                    Style="{StaticResource Task.Files.PrimaryAction}" AutomationProperties.AutomationId="ProjectChooseFile">
+                <Button.ContextMenu>
+                    <ContextMenu Placement="Bottom" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                        <MenuItem Header="Файлы…" Click="PickFiles" IsEnabled="{Binding CanAttachPaths}"/>
+                        <MenuItem Header="Папки…" Click="PickFolders" IsEnabled="{Binding CanAttachPaths}"/>
+                        <MenuItem Header="Путь или ссылка…" Click="EnterPath" IsEnabled="{Binding CanEnter}"/>
+                        <MenuItem Header="Из каталога…" Command="{Binding ChooseCommand}"/>
+                    </ContextMenu>
+                </Button.ContextMenu>
+            </Button>
+            <Button Content="Обновить" Command="{Binding RefreshCommand}" Style="{StaticResource Task.Files.Action}"/>
         </WrapPanel>
-        <TextBlock Text="{Binding Section.StatusText}" Style="{StaticResource Task.Files.Hint}" AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="ProjectFilesStatus"/>
-        <TextBlock Text="{Binding Message}" Style="{StaticResource Task.Files.Hint}" Margin="0,4,0,12" AutomationProperties.LiveSetting="Polite"/>
-        <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" MaxHeight="300" Style="{StaticResource Task.DataList}" BorderThickness="0"
+        <TextBlock Text="Перетащите сюда файлы или папки из Проводника" Style="{StaticResource Task.Files.Hint}"
+                   Visibility="{Binding CanAttachPaths, Converter={StaticResource Task.BooleanToVisibilityConverter}}" Margin="0,0,0,6"/>
+        <StackPanel x:Name="EntryPanel" Visibility="{Binding HasInput, Converter={StaticResource Task.BooleanToVisibilityConverter}}" Margin="0,6,0,4">
+            <TextBlock Text="{Binding InputHint}" Style="{StaticResource Task.Files.Label}"/>
+            <TextBox x:Name="Address" Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}" MaxLength="4096"
+                     Style="{StaticResource Task.Files.Text}" AutomationProperties.Name="{Binding InputHint}" KeyDown="InputKey" Margin="0,6,0,8"/>
+            <WrapPanel>
+                <Button Content="Сохранить" Command="{Binding SubmitCommand}" Style="{StaticResource Task.Files.PrimaryAction}"/>
+                <Button Content="Отменить" Click="Cancel" Style="{StaticResource Task.Files.Action}"/>
+            </WrapPanel>
+        </StackPanel>
+        <TextBlock Margin="0,0,0,6" Text="{Binding Section.StatusText}" Style="{StaticResource Task.Files.Hint}" AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="ProjectFilesStatus"/>
+        <TextBlock Text="{Binding Message}" Margin="0,4,0,8" AutomationProperties.LiveSetting="Polite">
+            <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Task.Files.Hint}">
+                <Style.Triggers><DataTrigger Binding="{Binding Message}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+            </Style></TextBlock.Style>
+        </TextBlock>
+        <ListBox KeyDown="RowKey" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" MaxHeight="300" Style="{StaticResource Task.DataList}" BorderThickness="0"
                  AutomationProperties.Name="Связанные объекты каталога" AutomationProperties.AutomationId="ProjectFilesList">
             <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem" BasedOn="{StaticResource Task.DataList.Item}">
                 <Setter Property="Padding" Value="12,10"/>
+                <EventSetter Event="MouseDoubleClick" Handler="OpenRow"/>
                 <Setter Property="AutomationProperties.Name"><Setter.Value><MultiBinding StringFormat="{}{0}, {1}"><Binding Path="Title"/><Binding Path="TypeLabel"/></MultiBinding></Setter.Value></Setter>
             </Style></ListBox.ItemContainerStyle>
             <ListBox.ItemTemplate><DataTemplate>
@@ -32,18 +52,32 @@
                     <StackPanel Grid.Column="1">
                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                         <TextBlock Text="{Binding TypeLabel}" Style="{StaticResource Task.Files.Hint}"/>
+                        <TextBlock Text="{Binding Website}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Website}">
+                            <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Task.Files.Hint}">
+                                <Style.Triggers><DataTrigger Binding="{Binding Website}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                            </Style></TextBlock.Style>
+                        </TextBlock>
                     </StackPanel>
                     <quick:QuickDeleteButton ToolTip="Удалить привязку" Subject="{Binding Title}" Confirmation="{Binding DataContext.RemoveConfirmation, RelativeSource={RelativeSource AncestorType=UserControl}}" Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Grid.Column="2"/>
                 </Grid>
             </DataTemplate></ListBox.ItemTemplate>
         </ListBox>
-        <WrapPanel Margin="0,12,0,0">
-            <Button Content="Открыть файл" Command="{Binding OpenCommand}" Style="{StaticResource Task.Files.PrimaryAction}"/>
-            <Button Content="Показать в каталоге" Command="{Binding NavigateCommand}" Style="{StaticResource Task.Files.Action}"/>
+        <WrapPanel Margin="0,8,0,0" Visibility="{Binding HasSelection, Converter={StaticResource Task.BooleanToVisibilityConverter}}">
+            <Button Content="Открыть" Command="{Binding OpenCommand}" Style="{StaticResource Task.Files.PrimaryAction}"/>
+            <Button Content="Ещё ▾" Click="ShowMenu" Style="{StaticResource Task.Files.Action}">
+                <Button.ContextMenu>
+                    <ContextMenu Placement="Bottom" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                        <MenuItem Header="Скопировать путь или адрес" Command="{Binding CopyCommand}"/>
+                        <MenuItem Header="Показать в каталоге" Command="{Binding NavigateCommand}"/>
+                        <MenuItem Header="Изменить название…" Click="Rename" IsEnabled="{Binding CanRename}"/>
+                        <MenuItem Header="Указать новый путь…" Click="Relocate" IsEnabled="{Binding CanRelocate}"/>
+                    </ContextMenu>
+                </Button.ContextMenu>
+            </Button>
         </WrapPanel>
         <Border Style="{StaticResource Task.Files.Panel}" Padding="0,16" BorderThickness="0,1,0,0" Margin="0,8,0,0" Visibility="{Binding Choosing, Converter={StaticResource Task.BooleanToVisibilityConverter}}">
             <StackPanel>
-                <TextBlock Text="Выбор файла из каталога" Style="{StaticResource Task.Files.Title}" Margin="0,0,0,12"/>
+                <TextBlock Text="Выбор из каталога" Style="{StaticResource Task.Files.Title}" Margin="0,0,0,12"/>
                 <ContentControl Content="{Binding Picker}"><ContentControl.ContentTemplate><DataTemplate><views:ObjectLinkTargetPickerView/></DataTemplate></ContentControl.ContentTemplate></ContentControl>
                 <Button Content="Подтвердить привязку" Command="{Binding AddCommand}" Style="{StaticResource Task.Files.PrimaryAction}" HorizontalAlignment="Left" Margin="0,12,0,0"/>
             </StackPanel>

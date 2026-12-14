@@ -467,6 +467,22 @@
                         </Border>
 
                         <Border Style="{StaticResource Project.Region}">
+                            <Expander Header="Файлы и ссылки" IsExpanded="False" Expanded="FilesExpanded" Collapsed="FilesCollapsed"
+                                AutomationProperties.AutomationId="ProjectFilesSection">
+                                <Expander.Style>
+                                    <Style TargetType="Expander" BasedOn="{StaticResource Project.Section}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding DataContext.Files, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Expander.Style>
+                                <views:ProjectFilesView DataContext="{Binding DataContext.Files, RelativeSource={RelativeSource AncestorType=UserControl}}" Margin="0,10,0,0"/>
+                            </Expander>
+                        </Border>
+
+                        <Border Style="{StaticResource Project.Region}">
                             <Expander Header="Связанные задачи" state:ViewState.Section="projects/v1/tasks" IsExpanded="True" Loaded="RelatedTasksExpansionChanged" Expanded="RelatedTasksExpansionChanged" Collapsed="RelatedTasksExpansionChanged" Style="{StaticResource Project.Section}">
                                 <StackPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
                                     <TextBlock Text="{Binding RelatedTasksStatusText}" TextWrapping="Wrap" Margin="0,0,0,8"
@@ -593,22 +609,6 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                 </StackPanel>
-                            </Expander>
-                        </Border>
-
-                        <Border Style="{StaticResource Project.Region}">
-                            <Expander Header="Файлы" IsExpanded="False" Expanded="FilesExpanded" Collapsed="FilesCollapsed"
-                                AutomationProperties.AutomationId="ProjectFilesSection">
-                                <Expander.Style>
-                                    <Style TargetType="Expander" BasedOn="{StaticResource Project.Section}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding DataContext.Files, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="{x:Null}">
-                                                <Setter Property="Visibility" Value="Collapsed"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Expander.Style>
-                                <views:ProjectFilesView DataContext="{Binding DataContext.Files, RelativeSource={RelativeSource AncestorType=UserControl}}" Margin="0,10,0,0"/>
                             </Expander>
                         </Border>
 

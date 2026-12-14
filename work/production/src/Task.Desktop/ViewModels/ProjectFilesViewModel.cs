@@ -10,17 +10,19 @@ public sealed record ProjectFileItem(DesktopObjectLink Link, DesktopCatalogItem?
     public string Title => Catalog?.Name ?? "Объект каталога недоступен";
     public string TypeLabel => Catalog?.ItemTypeLabel ?? "Объект каталога";
     public bool CanNavigate => Catalog is { LifecycleState: "active" };
-    public bool CanOpen => CanNavigate && Catalog?.ItemType is "file_reference" or "folder_reference";
+    public bool CanOpen => CanNavigate && (Catalog?.ItemType is "file_reference" or "folder_reference" ||
+        Catalog is { ItemType: "web_link" } && ProjectWebLink.Parse(Catalog.WebUrl) is not null);
+    public string? Website => Catalog?.ItemType == "web_link" ? ProjectWebLink.Parse(Catalog.WebUrl)?.AbsoluteUri : null;
 }
 
 /// <summary>Confirmed project_file snapshot. Paths are resolved only at the user's open action.</summary>
-public sealed class ProjectFilesViewModel : ViewModelBase, IDisposable, Controls.IQuickDeleteFeedback
+public sealed partial class ProjectFilesViewModel : ViewModelBase, IDisposable, Controls.IQuickDeleteFeedback
 {
     private readonly Infrastructure.ClosePendingOperations _closeOperations = new();
     internal bool HasUnconfirmedMutation => _closeOperations.HasPending;
 
     private readonly IDesktopObjectLinksClient _links;
-    private readonly IDesktopFileLocationsClient _catalog;
+    private readonly Func<Guid, CancellationToken, System.Threading.Tasks.Task<DesktopWorkResult<DesktopCatalogItem>>> _readItem;
     private readonly Func<Guid, CancellationToken, System.Threading.Tasks.Task<DesktopWorkResult<DesktopFileLocation?>>> _resolve;
     private readonly IFileAccessAdapter _files;
     private HashSet<string> _capabilities = new(StringComparer.OrdinalIgnoreCase);
@@ -36,11 +38,26 @@ public sealed class ProjectFilesViewModel : ViewModelBase, IDisposable, Controls
         ObjectLinkTargetPickerViewModel picker,
         Func<Guid, CancellationToken, System.Threading.Tasks.Task<DesktopWorkResult<DesktopFileLocation?>>> resolve,
         IFileAccessAdapter? files = null)
+        : this(links, catalog.GetCatalogItemAsync, picker, resolve, files) { }
+
+    internal ProjectFilesViewModel(Personal.PersonalWorkClient client)
+        : this(client, client.ReadCatalogItemAsync, new(client, PersonalCapabilities), client.ResolveLocationAsync, null) { }
+
+    private ProjectFilesViewModel(IDesktopObjectLinksClient links,
+        Func<Guid, CancellationToken, System.Threading.Tasks.Task<DesktopWorkResult<DesktopCatalogItem>>> readItem,
+        ObjectLinkTargetPickerViewModel picker,
+        Func<Guid, CancellationToken, System.Threading.Tasks.Task<DesktopWorkResult<DesktopFileLocation?>>> resolve,
+        IFileAccessAdapter? files)
     {
-        _links = links; _catalog = catalog; Picker = picker; _resolve = resolve;
+        _links = links; _readItem = readItem; Picker = picker; _resolve = resolve;
+        _work = links as IDesktopWorkApiClient;
+        if (_work is not null) _documents = new(_work, links);
+        AttachPathsCommand = new((value, ct) => AttachAsync((string[])value!, ct),
+            value => CanAttachPaths && value is string[] { Length: > 0 });
+        SubmitCommand = new(SubmitAsync, _ => CanSubmit && !string.IsNullOrWhiteSpace(Input));
         _files = files ?? new WindowsFileAccessAdapter();
         RefreshCommand = new((_, ct) => RunAsync(() => _links.GetLinksAsync(_project!.Id, ct), false, ct), _ => CanUse && !IsBusy);
-        ChooseCommand = new((_, _) => { Choosing = true; return AsyncTask.CompletedTask; }, _ => CanMutate("ObjectLink.Create"));
+        ChooseCommand = new((_, _) => { EndInput(); Choosing = true; return AsyncTask.CompletedTask; }, _ => CanMutate("ObjectLink.Create"));
         AddCommand = new(AddAsync, _ => CanMutate("ObjectLink.Create") && Picker.State == ObjectLinkTargetPickerState.Selected
             && Picker.CanQuery && Picker.SelectedTarget is { ObjectType: "catalog_item" } target && target.ObjectId != _project?.Id
             && !Items.Any(row => row.Link.TargetObjectId == target.ObjectId));
@@ -50,6 +67,7 @@ public sealed class ProjectFilesViewModel : ViewModelBase, IDisposable, Controls
         NavigateCommand = new((_, ct) => UseTargetAsync(false, ct), _ => CanUse && !IsBusy && _snapshot && ConfirmedSelection && Selected!.CanNavigate);
         OpenCommand = new((_, ct) => UseTargetAsync(true, ct), _ => CanUse && !IsBusy && _snapshot && ConfirmedSelection
             && Selected!.CanOpen && Has("FileReference.Open"));
+        CopyCommand = new((_, ct) => UseTargetAsync(true, ct, copy: true), _ => OpenCommand.CanExecute(null));
         foreach (var command in Commands) command.CanExecuteChanged += ExecutionChanged;
         Picker.PropertyChanged += PickerChanged;
         _linkState.Changed += NotifyCommands;
@@ -69,7 +87,7 @@ public sealed class ProjectFilesViewModel : ViewModelBase, IDisposable, Controls
     public ProjectFileItem? Selected
     {
         get => _selected;
-        set { if (ReferenceEquals(_selected, value)) return; _selected = value; OnPropertyChanged(); NotifyCommands(); }
+        set { if (ReferenceEquals(_selected, value)) return; _selected = value; OnPropertyChanged(); if (_editTarget is not null) EndInput(); NotifyCommands(); }
     }
     public string Message { get => _message; private set => SetProperty(ref _message, value); }
     public bool Choosing { get => _choosing; private set => SetProperty(ref _choosing, value); }
@@ -88,7 +106,7 @@ public sealed class ProjectFilesViewModel : ViewModelBase, IDisposable, Controls
     public AsyncCommand RemoveCommand { get; }
     public AsyncCommand NavigateCommand { get; }
     public AsyncCommand OpenCommand { get; }
-    private IEnumerable<AsyncCommand> Commands => [RefreshCommand, ChooseCommand, AddCommand, RemoveCommand, NavigateCommand, OpenCommand];
+    private IEnumerable<AsyncCommand> Commands => [RefreshCommand, ChooseCommand, AddCommand, RemoveCommand, NavigateCommand, OpenCommand, AttachPathsCommand, SubmitCommand, CopyCommand];
 
     public void SetContext(DesktopProjectDto? project, IEnumerable<string> capabilities, bool ready, bool online, bool writable)
     {
@@ -113,7 +131,7 @@ public sealed class ProjectFilesViewModel : ViewModelBase, IDisposable, Controls
         foreach (var command in Commands) command.Cancel();
         Section.Cancel();
         if (_project is not null) Section.SetState(ProjectSectionState.Cancelled, false);
-        Picker.Cancel(); Items = []; Selected = null; Choosing = false; Message = "";
+        EndInput(); Picker.Cancel(); Items = []; Selected = null; Choosing = false; Message = "";
     }
 
     private bool Current(long generation, CancellationToken ct) => generation == _generation && !ct.IsCancellationRequested && CanUse;
@@ -128,10 +146,10 @@ public sealed class ProjectFilesViewModel : ViewModelBase, IDisposable, Controls
         try
         {
             // Revalidate metadata, type and lifecycle; the POST enforces target update and project/object scope.
-            var result = await _catalog.GetCatalogItemAsync(target, ct);
+            var result = await _readItem(target, ct);
             if (!Current(generation, ct)) return;
             if (result is not DesktopWorkResult<DesktopCatalogItem>.Succeeded { Value.LifecycleState: "active" } item
-                || item.Value.Id != target || item.Value.ItemType is not ("file_reference" or "folder_reference" or "virtual_folder"))
+                || item.Value.Id != target || item.Value.ItemType is not ("file_reference" or "folder_reference" or "virtual_folder" or "web_link"))
             { TargetFailure(result); return; }
             await RunAsync(() => _links.AddLinkAsync(source, version, target, "project_file", ct), true, ct);
         }
@@ -175,7 +193,7 @@ public sealed class ProjectFilesViewModel : ViewModelBase, IDisposable, Controls
             var rows = new List<ProjectFileItem>();
             foreach (var link in success.Value.Items.Where(link => link.SourceObjectId == source && link.LinkType == "project_file"))
             {
-                var metadata = await _catalog.GetCatalogItemAsync(link.TargetObjectId, request.Token);
+                var metadata = await _readItem(link.TargetObjectId, request.Token);
                 if (!Current(generation, request.Token)) return;
                 if (metadata is DesktopWorkResult<DesktopCatalogItem>.AuthenticationFailure) { Expire(); return; }
                 var item = metadata is DesktopWorkResult<DesktopCatalogItem>.Succeeded read && read.Value.Id == link.TargetObjectId
@@ -191,8 +209,10 @@ public sealed class ProjectFilesViewModel : ViewModelBase, IDisposable, Controls
             Items = rows; _snapshot = true;
             Selected = Items.FirstOrDefault();
             Section.SetState(rows.Any(row => row.Catalog is null) ? ProjectSectionState.PartialAccess
-                : rows.Count == 0 ? ProjectSectionState.Empty : ProjectSectionState.Loaded, true);
-            Message = mutation ? "Связи подтверждены сервером. Файлы и объекты каталога не изменены." : "";
+                : rows.Count == 0 ? ProjectSectionState.Empty : ProjectSectionState.Loaded, true,
+                rows.Count == 0 ? "Здесь пока нет файлов и ссылок." : rows.All(row => row.Catalog is not null)
+                    ? $"Файлов и ссылок: {rows.Count}" : null);
+            Message = mutation ? removed.HasValue ? "Привязка удалена. Запись в каталоге сохранена." : "Ссылка добавлена." : "";
             if (mutation) { Choosing = false; Picker.ClearSelection(); }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
@@ -200,23 +220,48 @@ public sealed class ProjectFilesViewModel : ViewModelBase, IDisposable, Controls
         finally { Section.FinishRequest(request); NotifyCommands(); }
     }
 
-    private async AsyncTask UseTargetAsync(bool open, CancellationToken ct)
+    private async AsyncTask UseTargetAsync(bool open, CancellationToken ct, bool copy = false)
     {
         var generation = _generation; var row = Selected!; var id = row.Link.TargetObjectId;
         try
         {
-            var result = await _catalog.GetCatalogItemAsync(id, ct);
+            var result = await _readItem(id, ct);
             if (!Current(generation, ct)) return;
             if (result is not DesktopWorkResult<DesktopCatalogItem>.Succeeded { Value.LifecycleState: "active" } item || item.Value.Id != id)
             { TargetFailure(result); return; }
             if (!open) { OpenObjectRequested?.Invoke("catalog_item", id); return; }
+            if (!ReferenceEquals(row, Selected) || !Has("FileReference.Open")) return;
+            if (item.Value.ItemType == "web_link")
+            {
+                var address = ProjectWebLink.Parse(item.Value.WebUrl);
+                if (address is null || address.AbsoluteUri != row.Website)
+                { Message = "Адрес недоступен или изменился. Обновите список."; return; }
+                if (copy) { System.Windows.Clipboard.SetText(address.AbsoluteUri); Message = "Адрес скопирован."; }
+                else
+                {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(address.AbsoluteUri) { UseShellExecute = true });
+                    Message = "";
+                }
+                return;
+            }
             if (item.Value.ItemType is not ("file_reference" or "folder_reference")) { Message = "У объекта нет файлового расположения."; return; }
             var resolved = await _resolve(id, ct);
-            if (!Current(generation, ct) || !Has("FileReference.Open")) return;
+            if (!Current(generation, ct) || !ReferenceEquals(row, Selected) || !Has("FileReference.Open")) return;
             if (resolved is DesktopWorkResult<DesktopFileLocation?>.AuthenticationFailure) { Expire(); return; }
             if (resolved is DesktopWorkResult<DesktopFileLocation?>.Succeeded location)
-                Message = location.Value is { CanOpenOnDevice: true, IsEnabled: true, RawPath: { Length: > 0 } path }
-                    ? _files.Open(path).Message : "На этом компьютере нет доступного расположения файла.";
+            {
+                if (location.Value is not { CanOpenOnDevice: true, IsEnabled: true, RawPath: { Length: > 0 } path })
+                { Message = "Нет доступного расположения. Укажите новый путь или проверьте доступ."; return; }
+                bool StillSelected() => Current(generation, ct) && ReferenceEquals(row, Selected);
+                if (copy) await CatalogPathClipboard.CopyAsync(path, StillSelected, text => Message = text);
+                else
+                {
+                    var outcome = _files is WindowsFileAccessAdapter windows
+                        ? await AsyncTask.Run(() => windows.OpenReference(path, item.Value.ItemType == "folder_reference", ct), ct)
+                        : _files.Open(path);
+                    if (StillSelected()) Message = outcome.Message + (outcome.Status == FileOpenStatus.NotFound && CanRelocate ? " Укажите новый путь." : "");
+                }
+            }
             else Message = resolved is DesktopWorkResult<DesktopFileLocation?>.Forbidden ? "Нет доступа к открытию файла."
                 : "Не удалось подтвердить расположение файла. Проверьте подключение и повторите попытку.";
         }
@@ -275,7 +320,12 @@ public sealed class ProjectFilesViewModel : ViewModelBase, IDisposable, Controls
     {
         if (_notifying) return;
         _notifying = true;
-        try { foreach (var command in Commands) command.RaiseCanExecuteChanged(); }
+        try
+        {
+            foreach (var name in new[] { nameof(CanChoose), nameof(CanAttachPaths), nameof(CanRename), nameof(CanRelocate), nameof(CanEnter), nameof(HasSelection) })
+                OnPropertyChanged(name);
+            foreach (var command in Commands) command.RaiseCanExecuteChanged();
+        }
         finally { _notifying = false; }
     }
     public void Dispose()

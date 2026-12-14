@@ -25,7 +25,7 @@ public sealed partial class PersonalWorkspaceViewModel
     private bool _catalogEverywhere, _replacingCatalogRows;
     private readonly Dictionary<Guid, string> _catalogPathDrafts = [];
     public IReadOnlyList<PersonalCatalogRow> VisibleCatalogRows => _visibleCatalogRows;
-    public IReadOnlyList<string> CatalogTypeFilters { get; } = ["Все типы", "Файл", "Папка на диске", "Виртуальная папка"];
+    public IReadOnlyList<string> CatalogTypeFilters { get; } = ["Все типы", "Файл", "Папка на диске", "Виртуальная папка", "Сайт"];
     public IReadOnlyList<string> CatalogSortOrders { get; } = ["Название: А–Я", "Название: Я–А", "Тип и название"];
     public string CatalogQuery { get => _catalogQuery; set { if (SetProperty(ref _catalogQuery, value)) FilterCatalog(); } }
     public string CatalogTypeFilter { get => _catalogType; set { if (value is not null && SetProperty(ref _catalogType, value)) FilterCatalog(); } }
@@ -55,7 +55,7 @@ public sealed partial class PersonalWorkspaceViewModel
         }
     }
     public bool HasCatalogSelection => CatalogSelection is not null;
-    public bool CanEditCatalogPath => CatalogSelection is { IsFolder: false };
+    public bool CanEditCatalogPath => CatalogSelection?.Source.ItemType is "file_reference" or "folder_reference";
     public bool CanCopyCatalogPath => CatalogSelection is { CopyAllowed: true, Path: { Length: > 0 } path }
         && Work.CatalogPathClipboard.IsAvailable(path);
     public string CatalogPathDraft
@@ -116,8 +116,8 @@ public sealed partial class PersonalWorkspaceViewModel
             var allowLocal = _store.WorkspaceSettings().AllowLocalPaths;
             _catalogRows = Hub.Catalog.Select(item =>
             {
-                var location = item.ItemType == "virtual_folder" ? null : _store.PersonalLocation(item.Id);
-                return new PersonalCatalogRow(item, location?.RawPath ?? "", Location(item))
+                var location = item.ItemType is "virtual_folder" or "web_link" ? null : _store.PersonalLocation(item.Id);
+                return new PersonalCatalogRow(item, item.ItemType == "web_link" ? ProjectWebLink.Parse(item.WebUrl)?.AbsoluteUri ?? "" : location?.RawPath ?? "", Location(item))
                 {
                     ParentLocation = item.ParentId is { } parent && items.TryGetValue(parent, out var folder) ? Location(folder) : "Каталог",
                     CopyAllowed = location is { CanOpenOnDevice: true, IsEnabled: true } && (location.LocationType != "local_path" || allowLocal)
@@ -168,6 +168,15 @@ public sealed partial class PersonalWorkspaceViewModel
         finally { _replacingCatalogRows = false; }
         foreach (var name in new[] { nameof(CatalogCountText), nameof(ShowCatalogEmpty), nameof(CatalogEmptyTitle), nameof(CatalogEmptyHint), nameof(CatalogLocation), nameof(CanGoCatalogUp), nameof(HasCatalogFilters), nameof(ShowCatalogFilterReset) }) OnPropertyChanged(name);
     }
+    internal void RevealProjectFile(Guid id)
+    {
+        Refresh();
+        if (_catalogRows.FirstOrDefault(row => row.Id == id) is not { } item) return;
+        ResetCatalogFilters();
+        BrowseCatalogFolder(item.Source.ParentId);
+        CatalogSelection = item;
+    }
+
     public void ResetCatalogFilters()
     {
         _catalogQuery = ""; _catalogType = "Все типы"; _catalogSort = "Название: А–Я"; _catalogEverywhere = false;

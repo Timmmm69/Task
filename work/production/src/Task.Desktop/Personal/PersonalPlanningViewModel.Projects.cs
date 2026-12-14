@@ -22,7 +22,8 @@ public sealed partial class PersonalPlanningViewModel
     public IReadOnlyList<PersonalProject> VisibleProjects { get => _visibleProjects; private set => SetProperty(ref _visibleProjects, value); }
     public IReadOnlyList<PersonalTaskItem> RelatedProjectTasks { get => _relatedProjectTasks; private set => SetProperty(ref _relatedProjectTasks, value); }
     public AsyncCommand OpenProjectTaskCommand { get; }
-    public bool CanSelectProject => !IsBusy && !IsProjectEditing;
+    public ProjectFilesViewModel ProjectFiles { get; }
+    public bool CanSelectProject => !IsBusy && !IsProjectEditing && !ProjectFiles.IsWriting;
     public bool HasProjectSelection => SelectedProject is not null;
     public bool HasProjectFilters => !string.IsNullOrWhiteSpace(ProjectSearch) || ProjectStatusFilter != 0 || ProjectSort != 0;
     public bool ShowProjectEmpty => VisibleProjects.Count == 0 && !IsBusy && !_projectLoadFailed;
@@ -89,6 +90,12 @@ public sealed partial class PersonalPlanningViewModel
 
     private void UpdateProjectDetails()
     {
+        var current = SelectedProject;
+        ProjectFiles.SetContext(current is null ? null : new(current.Id, Guid.Empty, current.Version, current.Name,
+            current.Description, Guid.Empty, null, current.Status, current.StartDate, current.PlannedEndDate,
+            current.ActualEndAt, current.DefaultTimeZone, current.ColorCode, current.Lifecycle),
+            ProjectFilesViewModel.PersonalCapabilities, true, true, true);
+        if (!ProjectFiles.IsBusy) _ = ProjectFiles.RefreshCommand.ExecuteAsync();
         RelatedProjectTasks = SelectedProject is { } project && _tasksByProject.TryGetValue(project.Id, out var tasks) ? tasks : [];
         foreach (var property in new[] { nameof(HasProjectSelection), nameof(NoRelatedProjectTasks), nameof(ProjectTaskSummary), nameof(ProjectDescriptionText) }) OnPropertyChanged(property);
     }

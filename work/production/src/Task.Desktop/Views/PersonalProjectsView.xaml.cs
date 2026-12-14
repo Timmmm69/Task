@@ -12,6 +12,16 @@ public partial class PersonalProjectsView : System.Windows.Controls.UserControl
         SizeChanged += (_, _) => UpdateBrowserLayout();
         BodyScroll.SizeChanged += (_, _) => UpdateBrowserLayout();
     }
+    private void ShowProjectFiles(object sender, RoutedEventArgs e)
+    {
+        if (ReferenceEquals(e.OriginalSource, ProjectFilesSection))
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (ProjectFilesSection.IsExpanded)
+                    ProjectInfoScroll.ScrollToVerticalOffset(ProjectInfoScroll.VerticalOffset +
+                        ProjectFilesSection.TranslatePoint(new Point(), ProjectInfoScroll).Y);
+            });
+    }
     private void UpdateBrowserLayout()
     {
         if (BodyScroll.ActualHeight <= 0) return;

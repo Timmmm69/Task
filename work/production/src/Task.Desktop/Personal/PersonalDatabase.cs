@@ -7,7 +7,7 @@ namespace Task.Desktop.Personal;
 internal sealed class PersonalDatabase : IDisposable
 {
     internal const int ApplicationId = 0x54534B50;
-    internal const int CurrentSchemaVersion = 9;
+    internal const int CurrentSchemaVersion = 10;
     internal SqliteConnection Connection { get; }
 
     public PersonalDatabase(PersonalDataPaths paths, Action<string>? fault = null, bool restoring = false, int targetVersion = CurrentSchemaVersion)
@@ -153,6 +153,12 @@ internal sealed class PersonalDatabase : IDisposable
             command.CommandText = "ALTER TABLE personal_contacts ADD COLUMN profile TEXT NOT NULL DEFAULT '{}'; PRAGMA user_version=9;";
             command.ExecuteNonQuery();
             PersonalTaskStore.MigrateSuppliers(Connection, transaction);
+            version = 9;
+        }
+        if (version == 9 && targetVersion >= 10)
+        {
+            command.CommandText = PersonalWorkspaceMigration.WebLinks;
+            command.ExecuteNonQuery();
         }
         command.CommandText = "SELECT value FROM personal_metadata WHERE key='PersonalActorId';";
         if (!Guid.TryParse(command.ExecuteScalar()?.ToString(), out var actor) || actor == Guid.Empty)

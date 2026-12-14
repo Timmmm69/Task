@@ -16,6 +16,21 @@ public sealed class CatalogPathAddition(IDesktopWorkApiClient client, Func<strin
     private readonly Dictionary<(Guid? Parent, string Path), CatalogPathResult> _attempts = [];
     private readonly SemaphoreSlim _gate = new(1, 1);
 
+    internal static async System.Threading.Tasks.Task<DesktopLocationDraft?> LocationAsync(IDesktopWorkApiClient client, string path, CancellationToken ct)
+    {
+        DesktopLocationDraft? draft = new("local_path", path, 0, true, true);
+        if (path.StartsWith(@"\\") && client is IDesktopFileLocationsClient locations)
+        {
+            var resources = await locations.GetNetworkResourcesAsync(ct).ConfigureAwait(true);
+            var resource = resources is DesktopWorkResult<IReadOnlyList<Task.Desktop.Administration.DesktopNetworkResource>>.Succeeded read
+                ? read.Value.Where(r => r.Status == "active" && r.RootPath is not null && FileLocationPolicy.ValidateUnc(path, [r.RootPath]).IsValid)
+                    .OrderByDescending(r => r.RootPath!.Length).FirstOrDefault() : null;
+            if (resource is null) return null;
+            draft = draft with { LocationType = "unc_path", NetworkResourceId = resource.Id };
+        }
+        return draft;
+    }
+
     public static string? Normalize(string? raw)
     {
         if (raw is null || !WindowsFileAccessAdapter.IsAllowedPath(raw) || raw.Any(char.IsControl)
@@ -55,16 +70,8 @@ public sealed class CatalogPathAddition(IDesktopWorkApiClient client, Func<strin
                 Guid? createdId = null;
                 try
                 {
-                    DesktopLocationDraft? draft = new("local_path", path, 0, true, true);
-                    if (path.StartsWith(@"\\") && client is IDesktopFileLocationsClient locations)
-                    {
-                        var resources = await locations.GetNetworkResourcesAsync(ct).ConfigureAwait(true);
-                        var resource = resources is DesktopWorkResult<IReadOnlyList<Task.Desktop.Administration.DesktopNetworkResource>>.Succeeded read
-                            ? read.Value.Where(r => r.Status == "active" && r.RootPath is not null && FileLocationPolicy.ValidateUnc(path, [r.RootPath]).IsValid)
-                                .OrderByDescending(r => r.RootPath!.Length).FirstOrDefault() : null;
-                        if (resource is null) { results.Add(Fail("Нет доступного разрешённого сетевого ресурса.")); continue; }
-                        draft = draft with { LocationType = "unc_path", NetworkResourceId = resource.Id };
-                    }
+                    var draft = await LocationAsync(client, path, ct);
+                    if (draft is null) { results.Add(Fail("Нет доступного разрешённого сетевого ресурса.")); continue; }
                     // Authorize UNC roots before any SMB metadata access. Attributes may
                     // involve SMB: keep this I/O off the dispatcher, without reading bytes.
                     var attributes = await System.Threading.Tasks.Task.Run(() => (readAttributes ?? File.GetAttributes)(path), ct).ConfigureAwait(true);

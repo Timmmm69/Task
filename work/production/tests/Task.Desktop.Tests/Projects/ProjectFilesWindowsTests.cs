@@ -4,6 +4,8 @@ using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using Task.Desktop.Personal;
+using Task.Desktop.Projects;
 using Task.Desktop.ViewModels;
 using Task.Desktop.Views;
 using AsyncTask = System.Threading.Tasks.Task;
@@ -51,7 +53,7 @@ public sealed partial class ProjectsViewModelTests
                     var view = new ProjectsView { DataContext = vm };
                     window = new Window { Content = view, Width = 1120, Height = 820, Title = "Варава Дент · Project files test" };
                     window.Show(); PumpProject();
-                    var expander = ProjectDescendants<Expander>(view).Single(e => Equals(e.Header, "Файлы"));
+                    var expander = ProjectDescendants<Expander>(view).Single(e => Equals(e.Header, "Файлы и ссылки"));
                     Assert.True(expander.IsVisible); Assert.Equal(0, work.ReadCalls);
                     var provider = (IExpandCollapseProvider)new ExpanderAutomationPeer(expander).GetPattern(PatternInterface.ExpandCollapse);
                     provider.Expand(); await vm.CurrentFilesOperation; PumpProject();
@@ -60,7 +62,7 @@ public sealed partial class ProjectsViewModelTests
                     var container = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
                     Assert.Equal("Договор, Файл", System.Windows.Automation.AutomationProperties.GetName(container));
                     Assert.Contains(ProjectDescendants<TextBlock>(expander), block => block.Text == "Договор");
-                    var open = ProjectDescendants<Button>(expander).Single(button => Equals(button.Content, "Открыть файл"));
+                    var open = ProjectDescendants<Button>(expander).Single(button => Equals(button.Content, "Открыть"));
                     Assert.True(open.IsEnabled); open.BringIntoView(); PumpProject(); Assert.True(open.Focus());
                     Assert.True(open.MoveFocus(new System.Windows.Input.TraversalRequest(System.Windows.Input.FocusNavigationDirection.Next)));
                     SaveProjectFrame(view, "project-files-loaded.png");
@@ -72,6 +74,32 @@ public sealed partial class ProjectsViewModelTests
                     Assert.False(open.IsEnabled);
                     provider.Collapse(); PumpProject(); Assert.Empty(files.Items);
                     provider.Expand(); await vm.CurrentFilesOperation; PumpProject(); Assert.Single(files.Items);
+                    var directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Task-files-" + Guid.NewGuid().ToString("N"));
+                    using var store = new PersonalTaskStore(new PersonalDataPaths(directory));
+                    store.SaveProject(new(Guid.Empty, 0, "Ремонт кабинета", "Подготовить документы и смету.",
+                        DesktopProjectStatus.Active, new(2026, 12, 10), new(2026, 12, 28)));
+                    using var personal = new PersonalPlanningViewModel(store);
+                    app.Resources["Task.BooleanToVisibilityConverter"] = new BooleanToVisibilityConverter();
+                    var personalView = new PersonalProjectsView { DataContext = personal };
+                    window.Content = personalView;
+                    PumpProject();
+                    var section = ProjectDescendants<Expander>(personalView).Single(e => Equals(e.Header, "Файлы и ссылки"));
+                    section.IsExpanded = true;
+                    PumpProject();
+                    var panel = ProjectDescendants<ProjectFilesView>(section).Single();
+                    Assert.Same(personal.ProjectFiles, panel.DataContext);
+                    personal.ProjectFiles.BeginInput();
+                    personal.ProjectFiles.Input = "https://example.org/documents";
+                    PumpProject();
+                    Assert.True(panel.Address.IsVisible);
+                    panel.Address.BringIntoView();
+                    PumpProject();
+                    SaveProjectFrame(personalView, "personal-project-input.png");
+                    await personal.ProjectFiles.SubmitCommand.ExecuteAsync();
+                    PumpProject();
+                    Assert.Single(ProjectDescendants<ListBox>(panel).Single().Items);
+                    Assert.False(panel.Address.IsVisible);
+                    SaveProjectFrame(personalView, "personal-project-files.png");
                     done.SetResult();
                 }
                 catch (Exception e) { done.SetException(e); }

@@ -4,7 +4,7 @@ using Task.Desktop.Work;
 namespace Task.Desktop.Personal;
 
 /// <summary>Local use-case adapter. No transport, authentication or server resolution.</summary>
-public sealed class PersonalWorkClient(PersonalTaskStore store) : IDesktopWorkApiClient, IDesktopObjectLinksClient, IPartyClient
+public sealed class PersonalWorkClient(PersonalTaskStore store) : IDesktopWorkApiClient, IDesktopObjectLinksClient, IPartyClient, IProjectCatalog, IDesktopObjectLinkTargetSearchClient
 {
     public System.Threading.Tasks.Task<DesktopWorkResult<DesktopContactDetails>> GetContactAsync(Guid id, CancellationToken cancellationToken = default) =>
         Run(() => new DesktopContactDetails(store.Contacts().SingleOrDefault(c => c.Id == id) ?? throw new PersonalTaskNotFoundException(), null), cancellationToken);
@@ -12,6 +12,31 @@ public sealed class PersonalWorkClient(PersonalTaskStore store) : IDesktopWorkAp
         Run(() => details with { Contact = store.SaveParty(details.Contact) }, cancellationToken);
     public System.Threading.Tasks.Task<DesktopWorkResult<DesktopContact>> CreatePartyAsync(DesktopContact party, CancellationToken token) =>
         Run(() => store.SaveParty(party with { Id = Guid.Empty }), token);
+
+    internal System.Threading.Tasks.Task<DesktopWorkResult<DesktopCatalogItem>> ReadCatalogItemAsync(Guid id, CancellationToken token) =>
+        Run(() => store.CatalogItem(id) ?? throw new PersonalTaskNotFoundException(), token);
+
+    System.Threading.Tasks.Task<DesktopWorkResult<DesktopCatalogItem>> IProjectCatalog.CreateWebsiteAsync(Uri address, CancellationToken token) =>
+        Run(() => store.CreateCatalog(address.Host, "web_link", null, webUrl: address.AbsoluteUri), token);
+
+    System.Threading.Tasks.Task<DesktopWorkResult<DesktopCatalogItem>> IProjectCatalog.RenameAsync(Guid id, long version, string name, CancellationToken token) =>
+        Run(() => store.RenameCatalog(id, version, name), token);
+
+    public async System.Threading.Tasks.Task<DesktopWorkResult<IReadOnlyList<DesktopSearchResult>>> SearchTargetsAsync(
+        string query, IReadOnlyCollection<string> types, string? cursor, CancellationToken cancellationToken = default)
+    {
+        var offset = 0;
+        if (!types.Contains("catalog_item") || cursor is not null && (!int.TryParse(cursor, out offset) || offset < 0))
+            return new DesktopWorkResult<IReadOnlyList<DesktopSearchResult>>.ValidationFailure("Проверьте параметры поиска.");
+        var result = await GetCatalogAsync(cancellationToken);
+        if (result is not DesktopWorkResult<IReadOnlyList<DesktopCatalogItem>>.Succeeded catalog)
+            return new DesktopWorkResult<IReadOnlyList<DesktopSearchResult>>.ServerUnavailable();
+        var items = catalog.Value.Where(row => row.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase))
+            .Skip(offset).Take(51).ToArray();
+        return new DesktopWorkResult<IReadOnlyList<DesktopSearchResult>>.Succeeded(items.Take(50)
+            .Select(row => new DesktopSearchResult(row.Id, "catalog_item", row.Name, row.ParentId, row.Version, default)).ToArray())
+        { NextCursor = items.Length > 50 ? (offset + 50).ToString() : null };
+    }
 
     private static System.Threading.Tasks.Task<DesktopWorkResult<T>> Run<T>(Func<T> action, CancellationToken ct = default)
     {
