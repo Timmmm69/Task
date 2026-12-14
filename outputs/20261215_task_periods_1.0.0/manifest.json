@@ -1,0 +1,73 @@
+{
+  "product": "Task",
+  "version": "1.0.0",
+  "date": "2026-12-15",
+  "branch": "codex/task-ranges-series",
+  "base": "cc2a4f9691880fae8e7c731075920cbb95bbf84b",
+  "implementation": [
+    "2863852da64b4533e767f9286d0bac954d5f6a27",
+    "1626f199b9c084bc1076aea6d44f6654a56b4474"
+  ],
+  "files": [
+    {
+      "path": "screens/corporate-event.png",
+      "bytes": 76234,
+      "sha256": "57c70ce771d2902ac137c2ce31c12d1c0cacf8f6187c96675f065ee39c904593"
+    },
+    {
+      "path": "screens/corporate-month.png",
+      "bytes": 50954,
+      "sha256": "72e0cb66e031e1a3ce7fbb90e4f0a726599dee5c44601d59f0fe2cf0d270f80b"
+    },
+    {
+      "path": "screens/corporate-range.png",
+      "bytes": 126325,
+      "sha256": "83cd5cd2cf64acb4b5b0b9f3f13d6c95efef5b05c255f5f6ac84cf4bfc7e0d0b"
+    },
+    {
+      "path": "screens/corporate-scope.png",
+      "bytes": 11046,
+      "sha256": "dd69ddc693eb8fcd8f456151481424fd76a3aaa252c1585b3ff55e9ac0aa0d5d"
+    },
+    {
+      "path": "screens/corporate-task.png",
+      "bytes": 136451,
+      "sha256": "a6a11160b24ea937a84455400ba687c843bf7b204e67e4bc563a8ef735166bde"
+    },
+    {
+      "path": "screens/personal-event.png",
+      "bytes": 99860,
+      "sha256": "82231cd0657869cf642752ab540fa6d2318013e9e9edd7ce078b2ad04c2f32e4"
+    },
+    {
+      "path": "screens/personal-month.png",
+      "bytes": 55923,
+      "sha256": "509ae2be43bf11014e9dd6ba6d45528ed1967279accef70a7993b87515659942"
+    },
+    {
+      "path": "screens/personal-range.png",
+      "bytes": 120633,
+      "sha256": "665346ecccfeec9493220cdae50138b42d0587a13bcd5396d53313a371ff752e"
+    },
+    {
+      "path": "screens/personal-scope.png",
+      "bytes": 11079,
+      "sha256": "5ce79acbcb996766068b8778e03db04d23a2c1ff8453452917f979418b9168cf"
+    },
+    {
+      "path": "screens/personal-task.png",
+      "bytes": 127603,
+      "sha256": "d8b1f3a99b24eb740af48568e35a45d6917a816a0530dba8575d638796621ee9"
+    },
+    {
+      "path": "validation-report.md",
+      "bytes": 11930,
+      "sha256": "841dbf7f55ad6731ae8aa405f840bdf50f83c9fa86b0bd8ce9095033992ba1d5"
+    },
+    {
+      "path": "VERSION",
+      "bytes": 7,
+      "sha256": "4ca8bbd3c595ee306226c6996b32b8d47a900217c55a7ed0cfc868ee444f34f1"
+    }
+  ]
+}
